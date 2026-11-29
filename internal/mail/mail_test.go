@@ -112,6 +112,19 @@ func TestExtractCode(t *testing.T) {
 	}
 }
 
+// A Greenhouse board (29/11/2026) asks for the security code in
+// Portuguese, and the e-mail says "código", never "code".
+func TestPortugueseSecurityCodeMail(t *testing.T) {
+	m := Message{From: "Acme <no-reply@us.greenhouse-mail.io>", Subject: "Código de segurança da sua candidatura",
+		Text: "Copie e cole este código no campo de código de segurança da sua candidatura:\n\nXy7Kp2Qa\n\nObrigado!"}
+	if !IsCodeMail(m) {
+		t.Error("Portuguese security code e-mail not recognized")
+	}
+	if got, ok := ExtractCode(m); !ok || got != "Xy7Kp2Qa" {
+		t.Errorf("ExtractCode = %q, %v", got, ok)
+	}
+}
+
 // fakeSMTP accepts one message without TLS (localhost only).
 func fakeSMTP(t *testing.T) (string, *string) {
 	t.Helper()
