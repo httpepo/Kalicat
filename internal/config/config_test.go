@@ -244,3 +244,70 @@ func TestExampleMemoryBudget(t *testing.T) {
 		t.Error("num_ctx 1024 must be refused: it truncates the auditor prompt")
 	}
 }
+
+// One place decides which floor a job gets, for the
+// salary filter and for the salary expectation answers.
+func TestSalaryFloorFor(t *testing.T) {
+	f := SalaryFloor{Remote: map[string]float64{"USD": 72000}, Onsite: map[string]float64{"USD": 200000, "GBP": 70000}}
+	cases := []struct {
+		region, currency string
+		want             float64
+		ok               bool
+	}{
+		{"remote:United States", "USD", 72000, true},
+		{"onsite:San Francisco", "USD", 200000, true},
+		{"onsite:London", "GBP", 70000, true},
+		{"remote:Europe", "GBP", 0, false},
+		{"onsite:London", "CHF", 0, false},
+	}
+	for _, c := range cases {
+		if got, ok := f.For(c.region, c.currency); got != c.want || ok != c.ok {
+			t.Errorf("For(%q, %q) = %v %v, want %v %v", c.region, c.currency, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+// The apps the candidate published go on the resume as projects.
+func TestMasterCVProjects(t *testing.T) {
+	base := `
+personal:
+  name: "Ana Souza"
+  email: "ana@souza.dev"
+skills:
+  - name: Swift
+projects:
+`
+	write := func(projects string) string {
+		p := filepath.Join(t.TempDir(), "master_cv.yaml")
+		os.WriteFile(p, []byte(base+projects), 0o600)
+		return p
+	}
+	cv, err := LoadMasterCV(write(`  - name: "Paddle Log"
+    role: "Developer"
+    platforms: ["watchOS", "iOS"]
+    url: "https://apps.apple.com/app/paddle-log/id0000000003"
+    summary: "Apple Watch log of canoe trips."
+    skills: ["watchOS", "Objective-C"]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cv.Projects) != 1 || cv.Projects[0].Platforms[0] != "watchOS" || cv.Projects[0].Skills[1] != "Objective-C" {
+		t.Errorf("projects = %+v", cv.Projects)
+	}
+	for name, bad := range map[string]string{
+		"no summary":     "  - name: \"Kite Fight\"\n",
+		"no name":        "  - summary: \"A board game for two.\"\n",
+		"plain http url": "  - name: \"Kite Fight\"\n    summary: \"A board game for two.\"\n    url: \"http://example.org\"\n",
+	} {
+		if _, err := LoadMasterCV(write(bad)); err == nil {
+			t.Errorf("%s: loaded", name)
+		}
+	}
+}
+
+func TestResumeDefaults(t *testing.T) {
+	if got := DefaultEngine().Resume.MaxProjects; got != 3 {
+		t.Errorf("resume.max_projects = %d, want 3", got)
+	}
+}
