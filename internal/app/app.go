@@ -60,11 +60,11 @@ func (a *App) Collector() *collector.Collector {
 	return collector.New(a.Store, a.Rules(), a.Engine().Sources, a.Log)
 }
 
-// LLM builds the Ollama client.
+// LLM builds the oMLX client.
 func (a *App) LLM() *llm.Client {
 	l := a.Engine().LLM
-	c := llm.New(l.BaseURL, l.ChatModel, l.EmbeddingModel, l.RerankerURL, time.Duration(l.TimeoutSeconds)*time.Second)
-	c.NumCtx, c.KeepAlive = l.NumCtx, l.KeepAlive
+	c := llm.New(l.BaseURL, l.ChatModel, l.RerankerURL, time.Duration(l.TimeoutSeconds)*time.Second)
+	c.APIKey = l.APIKey
 	return c
 }
 
@@ -101,7 +101,7 @@ func (a *App) Matcher() *matcher.Matcher {
 	ont := a.Ontology()
 	return &matcher.Matcher{Store: a.Store, CV: a.Config.CV, QA: a.Config.QA, Rules: a.Config.Rules,
 		Settings: a.Engine().Matching, Application: a.Engine().Application, LLM: model,
-		EmbedModel: a.Engine().LLM.EmbeddingModel, Resume: a.Resume(model, ont), Log: a.Log, Ontology: ont}
+		Resume: a.Resume(model, ont), Log: a.Log, Ontology: ont}
 }
 
 // Requeuer builds the requeue of FAILED jobs, with the rules and the resume

@@ -18,9 +18,8 @@ func newMatchCmd(g *globals) *cobra.Command {
 		Use:   "match",
 		Short: "Rank collected jobs and compile tailored resumes",
 		Long: `Runs the matching funnel over the collected postings — MinHash/LSH dedup,
-negative gate + Tversky index with must-have coverage, BM25F + embeddings fused
-with RRF (boosting postings under 4h old), the optional cross-encoder and the
-local LLM auditor (ALTA_ADERENCIA, REVISAO_MANUAL_GEO, GAP_PARCIAL,
+negative gate + Tversky index with must-have coverage, BM25F ranking (boosting
+postings under 4h old), the optional cross-encoder and the local LLM auditor (ALTA_ADERENCIA, REVISAO_MANUAL_GEO, GAP_PARCIAL,
 REJEITADA) — then compiles a tailored Typst resume for each approved job and
 queues it for the applicator. --limit caps the approvals of this run; the
 remaining daily capacity caps it too.`,
@@ -84,25 +83,13 @@ func matchOnce(cmd *cobra.Command, g *globals, limit int) error {
 	res, err := a.Matcher().Run(cmd.Context(), limit)
 	printf(cmd, "considered %d · stale %d · gated %d · low coverage %d · no application channel %d · duplicates merged %d\n",
 		res.Considered, res.Stale, res.Gated, res.Rejected, res.NoChannel, res.Duplicates)
-	printf(cmd, "ranked %d (dense=%v, reranked=%v) · capacity %d · audited %d\n",
-		res.Ranked, res.DenseUsed, res.Reranked, res.Capacity, res.Audited)
+	printf(cmd, "ranked %d (reranked=%v) · capacity %d · audited %d\n",
+		res.Ranked, res.Reranked, res.Capacity, res.Audited)
 	printf(cmd, "queued %d · review geo %d · partial gap %d · rejected by auditor %d\n",
 		res.Queued, res.ReviewGeo, res.GapPartial, res.AuditRejected)
 	if len(res.Errors) > 0 {
 		printf(cmd, "warnings:\n  %s\n", strings.Join(res.Errors, "\n  "))
 	}
 	alertReview(cmd, a, res.ReviewIDs)
-	if budget := a.Engine().LLM.MemoryBudgetGB; budget > 0 && res.Audited+res.Ranked > 0 {
-		if f, ferr := a.LLM().MeasureFootprint(cmd.Context(), budget); ferr == nil && len(f.Models) > 0 {
-			switch {
-			case len(f.OnCPU) > 0:
-				printf(cmd, "memory: %.1f GB, but %s — see `job-engine onboard`\n", f.TotalGB, strings.Join(f.OnCPU, ", "))
-			case f.Over:
-				printf(cmd, "memory: %.1f GB, above the %.0f GB budget (llm.memory_budget_gb)\n", f.TotalGB, budget)
-			default:
-				printf(cmd, "memory: %.1f GB of %.0f GB, 100%% in fast memory\n", f.TotalGB, budget)
-			}
-		}
-	}
 	return err
 }

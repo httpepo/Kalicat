@@ -161,14 +161,6 @@ func (f *fakeLLM) TwoStep(_ context.Context, _, prompt string, _ json.RawMessage
 	return "no", json.Unmarshal(b, out)
 }
 
-func (f *fakeLLM) Embed(_ context.Context, texts []string) ([][]float32, error) {
-	out := make([][]float32, len(texts))
-	for i, t := range texts {
-		out[i] = []float32{float32(strings.Count(t, "Swift")), 1}
-	}
-	return out, nil
-}
-
 func (f *fakeLLM) Rerank(context.Context, string, []string) ([]float64, error) {
 	return nil, llm.ErrNoReranker
 }
@@ -220,12 +212,12 @@ func TestPipeline(t *testing.T) {
 	resume := &fakeResume{}
 	eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
 	m := &Matcher{Store: store, CV: testCV(), Rules: rules, Settings: eng.Matching, Application: eng.Application,
-		LLM: fake, EmbedModel: "test", Resume: resume}
+		LLM: fake, Resume: resume}
 	res, err := m.Run(ctx, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Stale != 1 || res.Gated != 1 || res.Rejected != 1 || res.NoChannel != 1 || res.Queued != 1 || res.ReviewGeo != 1 || !res.DenseUsed {
+	if res.Stale != 1 || res.Gated != 1 || res.Rejected != 1 || res.NoChannel != 1 || res.Queued != 1 || res.ReviewGeo != 1 {
 		t.Errorf("result = %+v", res)
 	}
 	check := func(j *job.Job, want job.Status) {
@@ -283,7 +275,7 @@ func TestGeoReviewInEnglishIsApplied(t *testing.T) {
 	resume := &fakeResume{}
 	eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
 	m := &Matcher{Store: store, CV: testCV(), Rules: rules, Settings: eng.Matching, Application: eng.Application,
-		LLM: fake, EmbedModel: "test", Resume: resume}
+		LLM: fake, Resume: resume}
 	res, err := m.Run(ctx, 20)
 	if err != nil {
 		t.Fatal(err)
@@ -338,7 +330,7 @@ func TestIgnoredGapsNeitherLowerTheCoverageNorReachTheAuditorAsGaps(t *testing.T
 		"iOS Engineer": {Category: AltaAderencia, Confidence: 0.95, EvidenceSkills: []string{"Swift"}}}}}
 	eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
 	m := &Matcher{Store: store, CV: testCV(), Rules: rules, Settings: eng.Matching, Application: eng.Application,
-		LLM: llm, EmbedModel: "test", Resume: &fakeResume{}}
+		LLM: llm, Resume: &fakeResume{}}
 	if _, err := m.Run(ctx, 20); err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +380,7 @@ func TestPipelineIgnoresTheAgeOfJobsSentAgain(t *testing.T) {
 	}}
 	eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
 	m := &Matcher{Store: store, CV: testCV(), Rules: rules, Settings: eng.Matching, Application: eng.Application,
-		LLM: fake, EmbedModel: "test", Resume: &fakeResume{}}
+		LLM: fake, Resume: &fakeResume{}}
 	res, err := m.Run(ctx, 20)
 	if err != nil {
 		t.Fatal(err)
@@ -577,7 +569,7 @@ func TestTailoringNotesAreStoredWithTheAudit(t *testing.T) {
 	llm := &fakeLLM{verdicts: map[string]Verdict{"Senior iOS Engineer": {Category: AltaAderencia, Confidence: 0.95, EvidenceSkills: []string{"Swift"}}}}
 	eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
 	m := &Matcher{Store: store, CV: testCV(), Rules: rules, Settings: eng.Matching, Application: eng.Application,
-		LLM: llm, EmbedModel: "test", Resume: &noteResume{}}
+		LLM: llm, Resume: &noteResume{}}
 	if _, err := m.Run(ctx, 20); err != nil {
 		t.Fatal(err)
 	}

@@ -70,8 +70,7 @@ func project(t *testing.T) string {
 		}
 		os.WriteFile(filepath.Join(dir, "config", name+".example.yaml"), data, 0o644)
 	}
-	// Never talk to a real local Ollama from the tests (onboard would load
-	// the models to measure their memory).
+	// Never talk to a real local oMLX from the tests.
 	os.WriteFile(filepath.Join(dir, "config", "engine.yaml"), []byte("llm:\n  base_url: \"http://127.0.0.1:9\"\n"), 0o600)
 	return dir
 }
@@ -87,8 +86,8 @@ func TestOnboardCreatesConfigsAndReportsPlaceholders(t *testing.T) {
 			t.Errorf("%s not created", name)
 		}
 	}
-	if !strings.Contains(out, "Ollama not reachable") {
-		t.Errorf("the test engine.yaml points Ollama to a closed port:\n%s", out)
+	if !strings.Contains(out, "is oMLX running?") {
+		t.Errorf("the test engine.yaml points oMLX to a closed port:\n%s", out)
 	}
 	if !fileExists(filepath.Join(dir, "data", "jobs.db")) {
 		t.Error("database not created")

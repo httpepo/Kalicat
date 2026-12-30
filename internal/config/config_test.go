@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -44,10 +45,10 @@ func TestMissingEngineFileUsesDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.Paths.Database != "data/jobs.db" || e.Application.CooldownDays != 120 || e.LLM.ChatModel != "qwen3:8b" {
+	if e.Paths.Database != "data/jobs.db" || e.Application.CooldownDays != 120 || e.LLM.ChatModel != "gemma-4-12B-it-oQ4e-mtp" {
 		t.Errorf("defaults: %+v %+v", e.Paths, e.Application)
 	}
-	if e.LLM.NumCtx != 8192 || e.LLM.KeepAlive != "5m" || e.LLM.MemoryBudgetGB != 0 {
+	if e.LLM.BaseURL != "http://127.0.0.1:8000" || e.LLM.TimeoutSeconds != 300 || e.LLM.APIKeyEnv != "OMLX_API_KEY" {
 		t.Errorf("llm defaults: %+v", e.LLM)
 	}
 }
@@ -295,18 +296,29 @@ func TestCooldownBelowDocumentedMinimumFails(t *testing.T) {
 	}
 }
 
-func TestExampleMemoryBudget(t *testing.T) {
+func TestLLMAPIKey(t *testing.T) {
 	e, err := LoadEngine(filepath.Join(exampleDir, "engine.example.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.LLM.MemoryBudgetGB != 16 || e.LLM.ChatModel != "qwen3:8b" || e.LLM.NumCtx != 8192 {
-		t.Errorf("example llm = %+v", e.LLM)
+	if !strings.Contains(e.LLM.APIKeyCommand, "job-engine-omlx") {
+		t.Errorf("the example must read the key from the Keychain: %q", e.LLM.APIKeyCommand)
 	}
-	path := filepath.Join(t.TempDir(), "engine.yaml")
-	os.WriteFile(path, []byte("llm:\n  num_ctx: 1024\n"), 0o644)
-	if _, err := LoadEngine(path); err == nil {
-		t.Error("num_ctx 1024 must be refused: it truncates the auditor prompt")
+	t.Setenv("KALICO_TEST_KEY", "from env")
+	cases := map[string]struct {
+		llm  LLM
+		want string
+		fail bool
+	}{
+		"environment first":  {llm: LLM{APIKeyEnv: "KALICO_TEST_KEY", APIKeyCommand: "echo from command"}, want: "from env"},
+		"then the command":   {llm: LLM{APIKeyEnv: "KALICO_TEST_UNSET", APIKeyCommand: "echo from command"}, want: "from command"},
+		"server without key": {llm: LLM{APIKeyEnv: "KALICO_TEST_UNSET"}},
+		"failing command":    {llm: LLM{APIKeyCommand: "exit 44"}, fail: true},
+	}
+	for name, tc := range cases {
+		if key, err := tc.llm.APIKey(context.Background()); key != tc.want || (err != nil) != tc.fail {
+			t.Errorf("%s: key %q, err %v", name, key, err)
+		}
 	}
 }
 

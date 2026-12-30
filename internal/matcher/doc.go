@@ -5,8 +5,8 @@
 //     ATS URL or email address.
 //  2. Negative gate (React Native, Flutter, ...) and the asymmetric Tversky
 //     index (α = 0.1, β = 0.9) with ≥ 75% must-have coverage.
-//  3. Hybrid retrieval: field-weighted BM25F plus dense embeddings, fused with
-//     Reciprocal Rank Fusion (k = 60) and boosted for postings under 4h old.
+//  3. Keyword ranking: field-weighted BM25F, turned into a score with Reciprocal
+//     Rank Fusion (k = 60) and boosted for postings under 4h old.
 //  4. Cross-encoder reranking and the LLM auditor (ALTA_ADERENCIA,
 //     REVISAO_MANUAL_GEO, GAP_PARCIAL, REJEITADA).
 package matcher

@@ -21,7 +21,6 @@ import (
 // LLM is what the matcher needs from the local model server.
 type LLM interface {
 	TwoStepLLM
-	Embed(ctx context.Context, texts []string) ([][]float32, error)
 	Rerank(ctx context.Context, query string, docs []string) ([]float64, error)
 }
 
@@ -39,7 +38,6 @@ type Matcher struct {
 	Settings    config.Matching
 	Application config.Application
 	LLM         LLM
-	EmbedModel  string
 	Resume      ResumeBuilder
 	Log         *slog.Logger
 	Ontology    *Ontology
@@ -49,7 +47,7 @@ type Matcher struct {
 type Result struct {
 	Considered, Duplicates, Stale, Gated, Rejected, NoChannel, Ranked int
 	Audited, Queued, ReviewGeo, GapPartial, AuditRejected             int
-	DenseUsed, Reranked                                               bool
+	Reranked                                                          bool
 	Capacity                                                          int
 	Errors                                                            []string
 	ReviewIDs                                                         []int64 // jobs sent to REVIEW_GEO in this run
@@ -147,21 +145,12 @@ func (m *Matcher) Run(ctx context.Context, limit int) (Result, error) {
 		return res, nil
 	}
 
-	// Stage 3: BM25F + dense embeddings fused with RRF, boosted when fresh.
-	profile := m.profileQuery()
+	// Stage 3: BM25F ranks through RRF, boosted when fresh.
 	jobsOnly := make([]*job.Job, len(survivors))
 	for i, c := range survivors {
 		jobsOnly[i] = c.job
 	}
-	rankings := [][]int{Ranks(BM25F(jobsOnly, append(m.CV.SkillNames(), m.CV.Titles...), m.Settings.BM25F))}
-	if dense, err := m.denseScores(ctx, profile, jobsOnly); err != nil {
-		m.Log.Warn("dense ranking unavailable, using BM25F only", "err", err)
-		res.Errors = append(res.Errors, "embeddings: "+err.Error())
-	} else {
-		rankings = append(rankings, Ranks(dense))
-		res.DenseUsed = true
-	}
-	fused := RRF(m.Settings.RRFK, rankings...)
+	fused := RRF(m.Settings.RRFK, Ranks(BM25F(jobsOnly, append(m.CV.SkillNames(), m.CV.Titles...), m.Settings.BM25F)))
 	for i, c := range survivors {
 		c.score = fused[i]
 		if c.job.Age(now) <= ideal {
@@ -176,7 +165,7 @@ func (m *Matcher) Run(ctx context.Context, limit int) (Result, error) {
 
 	// Stage 4: cross-encoder over the top N, then the LLM auditor.
 	top := survivors[:min(len(survivors), m.Settings.RerankTop)]
-	if reranked, err := m.rerank(ctx, profile, top); err == nil {
+	if reranked, err := m.rerank(ctx, m.profileQuery(), top); err == nil {
 		top = reranked
 		res.Reranked = true
 	} else if !errors.Is(err, llm.ErrNoReranker) {
@@ -207,7 +196,7 @@ func (m *Matcher) Run(ctx context.Context, limit int) (Result, error) {
 		if err != nil {
 			res.Errors = append(res.Errors, fmt.Sprintf("audit #%d: %v", c.job.ID, err))
 			if failures++; failures >= 2 {
-				return res, fmt.Errorf("auditor failing repeatedly (is Ollama running with %s?): %w", "the chat model", err)
+				return res, fmt.Errorf("auditor failing repeatedly (is oMLX running with %s?): %w", "the chat model", err)
 			}
 			continue
 		}
@@ -325,52 +314,6 @@ func (m *Matcher) capacity(ctx context.Context, limit int) (int, error) {
 func (m *Matcher) profileQuery() string {
 	p := m.CV.Personal
 	return strings.Join([]string{p.Headline, strings.Join(m.CV.Titles, ", "), strings.Join(m.CV.SkillNames(), ", "), m.CV.Summary}, "\n")
-}
-
-func embedText(j *job.Job) string {
-	return textutil.Truncate(j.Title+"\n"+mustHaveText(j)+"\n"+j.Description, 2000)
-}
-
-func (m *Matcher) denseScores(ctx context.Context, profile string, jobs []*job.Job) ([]float64, error) {
-	pv, err := m.LLM.Embed(ctx, []string{profile})
-	if err != nil {
-		return nil, err
-	}
-	vecs := make([][]float32, len(jobs))
-	var missing []int
-	for i, j := range jobs {
-		v, ok, err := m.Store.GetEmbedding(ctx, j.ID, m.EmbedModel)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			vecs[i] = v
-		} else {
-			missing = append(missing, i)
-		}
-	}
-	for start := 0; start < len(missing); start += 16 {
-		end := min(start+16, len(missing))
-		texts := make([]string, 0, end-start)
-		for _, i := range missing[start:end] {
-			texts = append(texts, embedText(jobs[i]))
-		}
-		out, err := m.LLM.Embed(ctx, texts)
-		if err != nil {
-			return nil, err
-		}
-		for k, i := range missing[start:end] {
-			vecs[i] = out[k]
-			if err := m.Store.PutEmbedding(ctx, jobs[i].ID, m.EmbedModel, out[k]); err != nil {
-				return nil, err
-			}
-		}
-	}
-	scores := make([]float64, len(jobs))
-	for i := range jobs {
-		scores[i] = Cosine(pv[0], vecs[i])
-	}
-	return scores, nil
 }
 
 func (m *Matcher) rerank(ctx context.Context, query string, top []*candidate) ([]*candidate, error) {

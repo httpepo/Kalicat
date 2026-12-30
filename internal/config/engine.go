@@ -210,26 +210,20 @@ type Discovery struct {
 // On reports whether discovery is enabled (default true).
 func (d Discovery) On() bool { return d.Enabled == nil || *d.Enabled }
 
-// LLM configures the local Ollama server and the optional reranker.
+// LLM configures the local oMLX server and the optional reranker.
 type LLM struct {
-	BaseURL        string `yaml:"base_url"`
-	EmbeddingModel string `yaml:"embedding_model"`
-	ChatModel      string `yaml:"chat_model"`
+	BaseURL   string `yaml:"base_url"`
+	ChatModel string `yaml:"chat_model"`
 	// RerankerURL is an optional llama.cpp server started with --reranking
 	// and a cross-encoder such as bge-reranker-v2-m3 (stage 4).
 	RerankerURL    string `yaml:"reranker_url"`
 	TimeoutSeconds int    `yaml:"timeout_seconds"`
-	// NumCtx is the chat context window in tokens: the auditor prompt (CV +
-	// posting) needs ~4–5k, and Ollama silently cuts prompts longer than it.
-	// The KV cache Ollama reserves grows with it.
-	NumCtx int `yaml:"num_ctx"`
-	// KeepAlive is how long Ollama keeps a model loaded after a request
-	// ("5m"); the memory is given back between hourly cycles.
-	KeepAlive string `yaml:"keep_alive"`
-	// MemoryBudgetGB caps the memory the Ollama models may take (0 = no
-	// check). onboard and match measure the loaded models against it and
-	// against the golden rule of documentation §4 (100% in fast memory).
-	MemoryBudgetGB float64 `yaml:"memory_budget_gb"`
+	APIKeyEnv      string `yaml:"api_key_env"`
+	APIKeyCommand  string `yaml:"api_key_command"`
+}
+
+func (l LLM) APIKey(ctx context.Context) (string, error) {
+	return secret(ctx, l.APIKeyEnv, "llm.api_key_command", l.APIKeyCommand)
 }
 
 // Mail configures the dedicated mailbox (never the personal one).
@@ -255,23 +249,29 @@ func (m Mail) Configured() bool {
 // running PasswordCommand (e.g. the macOS Keychain `security` tool). It is
 // never stored in YAML.
 func (m Mail) Password(ctx context.Context) (string, error) {
-	if m.PasswordEnv != "" {
-		if p := os.Getenv(m.PasswordEnv); p != "" {
-			return p, nil
+	p, err := secret(ctx, m.PasswordEnv, "mail.password_command", m.PasswordCommand)
+	if err == nil && p == "" {
+		err = fmt.Errorf("mail password not found: set $%s or mail.password_command", m.PasswordEnv)
+	}
+	return p, err
+}
+
+func secret(ctx context.Context, env, commandKey, command string) (string, error) {
+	if env != "" {
+		if v := os.Getenv(env); v != "" {
+			return v, nil
 		}
 	}
-	if m.PasswordCommand != "" {
-		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		out, err := exec.CommandContext(ctx, "/bin/sh", "-c", m.PasswordCommand).Output()
-		if err != nil {
-			return "", fmt.Errorf("mail.password_command: %w", err)
-		}
-		if p := strings.TrimSpace(string(out)); p != "" {
-			return p, nil
-		}
+	if command == "" {
+		return "", nil
 	}
-	return "", fmt.Errorf("mail password not found: set $%s or mail.password_command", m.PasswordEnv)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "/bin/sh", "-c", command).Output()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", commandKey, err)
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 // Browser configures go-rod.
@@ -427,12 +427,10 @@ func (e *Engine) applyDefaults() {
 	setInt(&s.Discovery.MaxPagesPerPattern, 3)
 
 	l := &e.LLM
-	setStr(&l.BaseURL, "http://localhost:11434")
-	setStr(&l.EmbeddingModel, "qwen3-embedding:0.6b")
-	setStr(&l.ChatModel, "qwen3:8b")
+	setStr(&l.BaseURL, "http://127.0.0.1:8000")
+	setStr(&l.ChatModel, "gemma-4-12B-it-oQ4e-mtp")
 	setInt(&l.TimeoutSeconds, 300)
-	setInt(&l.NumCtx, 8192)
-	setStr(&l.KeepAlive, "5m")
+	setStr(&l.APIKeyEnv, "OMLX_API_KEY")
 
 	m := &e.Mail
 	setInt(&m.IMAPPort, 993)
@@ -493,12 +491,6 @@ func (e *Engine) validate() error {
 	}
 	if e.Matching.MinCoverage > 1 || e.Matching.DedupJaccard > 1 {
 		v.addf("matching ratios must be between 0 and 1")
-	}
-	if e.LLM.NumCtx < 2048 {
-		v.addf("llm.num_ctx below 2048 tokens truncates the auditor prompt")
-	}
-	if e.LLM.MemoryBudgetGB < 0 {
-		v.addf("llm.memory_budget_gb must be >= 0 (0 = no check)")
 	}
 	return v.err()
 }

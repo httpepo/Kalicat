@@ -148,14 +148,6 @@ func TestJobLifecycle(t *testing.T) {
 	if counts[job.StatusQueued] != 2 || counts[job.StatusDuplicate] != 1 {
 		t.Errorf("counts = %v", counts)
 	}
-
-	if err := s.PutEmbedding(ctx, j.ID, "m", []float32{0.5, -1, 2}); err != nil {
-		t.Fatal(err)
-	}
-	v, ok, err := s.GetEmbedding(ctx, j.ID, "m")
-	if err != nil || !ok || len(v) != 3 || v[1] != -1 {
-		t.Errorf("embedding = %v %v %v", v, ok, err)
-	}
 }
 
 func TestApplicationsCapAndCooldown(t *testing.T) {

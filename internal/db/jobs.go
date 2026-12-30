@@ -3,10 +3,8 @@ package db
 import (
 	"context"
 	"database/sql"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -335,32 +333,4 @@ func (s *Store) CountByStatus(ctx context.Context) (map[job.Status]int, error) {
 
 func placeholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
-}
-
-// GetEmbedding returns a cached embedding.
-func (s *Store) GetEmbedding(ctx context.Context, jobID int64, model string) ([]float32, bool, error) {
-	var blob []byte
-	err := s.db.QueryRowContext(ctx, `SELECT vector FROM embeddings WHERE job_id = ? AND model = ?`, jobID, model).Scan(&blob)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	v := make([]float32, len(blob)/4)
-	for i := range v {
-		v[i] = math.Float32frombits(binary.LittleEndian.Uint32(blob[i*4:]))
-	}
-	return v, true, nil
-}
-
-// PutEmbedding caches an embedding.
-func (s *Store) PutEmbedding(ctx context.Context, jobID int64, model string, v []float32) error {
-	blob := make([]byte, len(v)*4)
-	for i, f := range v {
-		binary.LittleEndian.PutUint32(blob[i*4:], math.Float32bits(f))
-	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO embeddings (job_id, model, vector) VALUES (?, ?, ?)
-		ON CONFLICT(job_id, model) DO UPDATE SET vector = excluded.vector`, jobID, model, blob)
-	return err
 }
