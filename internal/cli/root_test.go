@@ -12,7 +12,7 @@ import (
 func TestCommandTree(t *testing.T) {
 	root := newRootCmd()
 	for _, path := range [][]string{{"onboard"}, {"import"}, {"sync-visa-db"}, {"collect"}, {"match"}, {"apply"}, {"requeue"}, {"mark-applied"},
-		{"status"}, {"pause"}, {"resume"}, {"launchd", "install"}, {"launchd", "uninstall"}, {"launchd", "print"}} {
+		{"jobs"}, {"status"}, {"pause"}, {"resume"}, {"launchd", "install"}, {"launchd", "uninstall"}, {"launchd", "print"}} {
 		cmd, _, err := root.Find(path)
 		if err != nil || cmd.Name() != path[len(path)-1] {
 			t.Errorf("subcommand %q is not registered (err: %v)", strings.Join(path, " "), err)

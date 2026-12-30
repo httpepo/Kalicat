@@ -318,6 +318,46 @@ func (s *Store) DecisionsSince(ctx context.Context, since time.Time, statuses ..
 	return out, rows.Err()
 }
 
+type UnsentJob struct {
+	ID                               int64
+	Status                           job.Status
+	Reason                           string
+	Company, Title, Location, Source string
+	ApplyURL, URL, ApplyEmail        string
+	PostedAt                         time.Time
+}
+
+func (s *Store) UnsentJobs(ctx context.Context, since time.Time, statuses, atAnyAge []job.Status) ([]UnsentJob, error) {
+	var args []any
+	for _, st := range statuses {
+		args = append(args, string(st))
+	}
+	args = append(args, since.Unix())
+	for _, st := range atAnyAge {
+		args = append(args, string(st))
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, status, reason, company, title, location, source, apply_url, url, apply_email,
+		`+effectivePublished+` AS posted_at FROM jobs WHERE status IN (`+placeholders(len(statuses))+`)
+		AND (first_seen_at >= ? OR status IN (`+placeholders(len(atAnyAge))+`)) ORDER BY posted_at DESC, id DESC`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []UnsentJob
+	for rows.Next() {
+		var j UnsentJob
+		var status string
+		var posted int64
+		if err := rows.Scan(&j.ID, &status, &j.Reason, &j.Company, &j.Title, &j.Location, &j.Source, &j.ApplyURL, &j.URL,
+			&j.ApplyEmail, &posted); err != nil {
+			return nil, err
+		}
+		j.Status, j.PostedAt = job.Status(status), time.Unix(posted, 0)
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
 // JobsSeenSince lists non-duplicate jobs first seen at or after since (the
 // deduplication window).
 func (s *Store) JobsSeenSince(ctx context.Context, since time.Time) ([]*job.Job, error) {

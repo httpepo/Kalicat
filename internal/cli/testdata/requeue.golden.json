@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "results": [
+    {
+      "id": 1,
+      "company": "Atlas Grocery",
+      "title": "Swift Engineer",
+      "status": "NEW",
+      "detail": "reopen 1: back to matching",
+      "error": ""
+    },
+    {
+      "id": 2,
+      "company": "Kite Freight",
+      "title": "Java Engineer",
+      "status": "SKIPPED_RULES",
+      "detail": "stack: none of Swift mentioned",
+      "error": ""
+    },
+    {
+      "id": 3,
+      "company": "Papaya Travel",
+      "title": "Swift Engineer",
+      "status": "QUEUED",
+      "detail": "",
+      "error": "job #3 is QUEUED: requeue takes FAILED, GAP_PARTIAL, REVIEW_GEO, SKIPPED_TEXTAREAS, SKIPPED_LOW_CONFIDENCE and REJECTED jobs"
+    },
+    {
+      "id": 9,
+      "company": "",
+      "title": "",
+      "status": "",
+      "detail": "",
+      "error": "job #9 not found"
+    }
+  ]
+}

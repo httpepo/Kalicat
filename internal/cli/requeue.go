@@ -12,7 +12,7 @@ import (
 )
 
 func newRequeueCmd(g *globals) *cobra.Command {
-	var failed bool
+	var failed, asJSON bool
 	cmd := &cobra.Command{
 		Use:   "requeue <job id>... | --failed",
 		Short: "Send FAILED, reviewed or answered jobs to the queue again, or REJECTED jobs back to matching",
@@ -35,7 +35,10 @@ gate or the coverage rejected.
 --failed takes every FAILED job except those already requeued %d times and the
 "unconfirmed after submit" ones, which may have reached the company: requeue
 them by id once you have checked the mailbox or the ATS. The apply daemon runs
---failed by itself the first time a new build starts.`, applicator.RequeueLimit),
+--failed by itself the first time a new build starts.
+
+With --json it prints one JSON object (schema 1) for the macOS app, with what
+happened to each job, and exits 0 even when some were not requeued.`, applicator.RequeueLimit),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if failed == (len(args) > 0) {
 				return errors.New("give the job ids or --failed")
@@ -50,6 +53,9 @@ them by id once you have checked the mailbox or the ATS. The apply daemon runs
 			}
 			defer a.Close()
 			q := a.Requeuer()
+			if asJSON {
+				return printJobResults(cmd, mapped(q.RequeueIDs(cmd.Context(), ids), requeueResult))
+			}
 			if !failed {
 				return reportRequeued(cmd, q.RequeueIDs(cmd.Context(), ids))
 			}
@@ -62,7 +68,17 @@ them by id once you have checked the mailbox or the ATS. The apply daemon runs
 	}
 	cmd.Flags().BoolVar(&failed, "failed", false,
 		fmt.Sprintf("requeue every FAILED job (up to %d times each, never the unconfirmed ones)", applicator.RequeueLimit))
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the result of each job as JSON")
+	cmd.MarkFlagsMutuallyExclusive("failed", "json")
 	return cmd
+}
+
+func requeueResult(r applicator.Requeued) jobResult {
+	out := jobResult{ID: r.JobID, Company: r.Company, Title: r.Title, Status: r.Status, Detail: r.Detail}
+	if r.Err != nil {
+		out.Error = r.Err.Error()
+	}
+	return out
 }
 
 func jobIDs(args []string) ([]int64, error) {

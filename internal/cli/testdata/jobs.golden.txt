@@ -1,0 +1,20 @@
+Jobs without an application (18; newest first)
+  ID  GROUP      AGE     COMPANY           TITLE                   WHY
+  1   queue      1h00m   Meridian Rail     Senior iOS Engineer     
+  2   queue      3h00m   Papaya Travel     iOS Engineer, Growth    meets essentially all must-haves
+  3   needs_you  7h00m   Vela Robotics     iOS Engineer            the posting asks for work authorization in Germany
+  4   failed     8h00m   Kite Freight      iOS Engineer            fill "School": no option matches
+  5   unfit      10h00m  Atlas Grocery     Mobile Engineer         coverage 58% < 75% (missing Kotlin, GraphQL); tversky 0.52
+  6   needs_you  11h00m  Cedar Bank        Senior Mobile Engineer  one must-have missing: GraphQL
+  7   needs_you  12h00m  Tern Weather      iOS Engineer            3 required free-text questions (max 2)
+  8   needs_you  13h00m  Harbor Lane       iOS Developer           "Notice period" answered with confidence 0.55 (< 0.80)
+  9   needs_you  14h00m  Opal Dental       iOS Developer           no automatic application channel: domain outside the whitelist (https:…
+  10  needs_you  15h00m  Basil Kitchens    iOS Engineer            the form asks for a password (account wall)
+  11  needs_you  16h00m  Drift Cinema      Senior iOS Engineer     requires video introduction
+  12  needs_you  17h00m  Paper Crane       iOS Engineer, Tools     required file upload "Portfolio": only the resume is uploaded automati…
+  13  out        19h00m  Pebble Legal      iOS Engineer            on-site in Austin: city not allowed
+  14  needs_you  20h00m  Juniper Fit       Senior iOS Engineer     after submit: hCaptcha
+  15  failed     22h00m  Marble Games      iOS Engineer, Tools     unconfirmed after submit: no confirmation after submit
+  16  out        2d0h    Norte Pagamentos  iOS Engineer, Checkout  applied to Norte Pagamentos on 2026-11-20 (cooldown 120 days)
+  17  out        40d0h   Quill & Co        Mobile Engineer (iOS)   no longer accepting applications
+  18  needs_you  45d0h   Tidewater Maps    iOS Engineer, Offline   geographic concern

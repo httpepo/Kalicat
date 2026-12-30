@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-13T15:00:00-03:00",
+  "cooldown_days": 120,
+  "jobs": [
+    {
+      "id": 1,
+      "status": "NEW",
+      "group": "queue",
+      "company": "Meridian Rail",
+      "title": "Senior iOS Engineer",
+      "location": "Remote, Europe",
+      "source": "greenhouse",
+      "link": "https://jobs.example.com/meridianrail",
+      "posted_at": "2026-12-13T14:00:00-03:00",
+      "reason": "",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 2,
+      "status": "QUEUED",
+      "group": "queue",
+      "company": "Papaya Travel",
+      "title": "iOS Engineer, Growth",
+      "location": "Remote",
+      "source": "ashby",
+      "link": "https://jobs.ashbyhq.com/papaya/2",
+      "posted_at": "2026-12-13T12:00:00-03:00",
+      "reason": "meets essentially all must-haves",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 3,
+      "status": "REVIEW_GEO",
+      "group": "needs_you",
+      "company": "Vela Robotics",
+      "title": "iOS Engineer",
+      "location": "Berlin",
+      "source": "greenhouse",
+      "link": "https://jobs.example.com/velarobotics",
+      "posted_at": "2026-12-13T08:00:00-03:00",
+      "reason": "the posting asks for work authorization in Germany",
+      "after_submit": false,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 4,
+      "status": "FAILED",
+      "group": "failed",
+      "company": "Kite Freight",
+      "title": "iOS Engineer",
+      "location": "Remote, US",
+      "source": "greenhouse",
+      "link": "https://jobs.example.com/kitefreight",
+      "posted_at": "2026-12-13T07:00:00-03:00",
+      "reason": "fill \"School\": no option matches",
+      "after_submit": false,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 5,
+      "status": "REJECTED",
+      "group": "unfit",
+      "company": "Atlas Grocery",
+      "title": "Mobile Engineer",
+      "location": "Remote",
+      "source": "greenhouse",
+      "link": "https://jobs.example.com/atlasgrocery",
+      "posted_at": "2026-12-13T05:00:00-03:00",
+      "reason": "coverage 58% < 75% (missing Kotlin, GraphQL); tversky 0.52",
+      "after_submit": false,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 6,
+      "status": "GAP_PARTIAL",
+      "group": "needs_you",
+      "company": "Cedar Bank",
+      "title": "Senior Mobile Engineer",
+      "location": "Remote, Portugal",
+      "source": "lever",
+      "link": "https://jobs.example.com/cedarbank",
+      "posted_at": "2026-12-13T04:00:00-03:00",
+      "reason": "one must-have missing: GraphQL",
+      "after_submit": false,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 7,
+      "status": "SKIPPED_TEXTAREAS",
+      "group": "needs_you",
+      "company": "Tern Weather",
+      "title": "iOS Engineer",
+      "location": "Remote",
+      "source": "ashby",
+      "link": "https://jobs.example.com/ternweather",
+      "posted_at": "2026-12-13T03:00:00-03:00",
+      "reason": "3 required free-text questions (max 2)",
+      "after_submit": false,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 8,
+      "status": "SKIPPED_LOW_CONFIDENCE",
+      "group": "needs_you",
+      "company": "Harbor Lane",
+      "title": "iOS Developer",
+      "location": "",
+      "source": "lever",
+      "link": "https://jobs.example.com/harborlane",
+      "posted_at": "2026-12-13T02:00:00-03:00",
+      "reason": "\"Notice period\" answered with confidence 0.55 (< 0.80)",
+      "after_submit": false,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 9,
+      "status": "SKIPPED_DOMAIN",
+      "group": "needs_you",
+      "company": "Opal Dental",
+      "title": "iOS Developer",
+      "location": "Remote, LATAM",
+      "source": "himalayas",
+      "link": "https://jobs.example.com/opaldental",
+      "posted_at": "2026-12-13T01:00:00-03:00",
+      "reason": "no automatic application channel: domain outside the whitelist (https://jobs.example.com/opaldental)",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 10,
+      "status": "SKIPPED_LOGIN",
+      "group": "needs_you",
+      "company": "Basil Kitchens",
+      "title": "iOS Engineer",
+      "location": "Lisbon",
+      "source": "workable",
+      "link": "https://jobs.example.com/basilkitchens",
+      "posted_at": "2026-12-13T00:00:00-03:00",
+      "reason": "the form asks for a password (account wall)",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 11,
+      "status": "SKIPPED_MEDIA",
+      "group": "needs_you",
+      "company": "Drift Cinema",
+      "title": "Senior iOS Engineer",
+      "location": "Remote",
+      "source": "lever",
+      "link": "https://jobs.example.com/driftcinema",
+      "posted_at": "2026-12-12T23:00:00-03:00",
+      "reason": "requires video introduction",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 12,
+      "status": "SKIPPED_FORMAT",
+      "group": "needs_you",
+      "company": "Paper Crane",
+      "title": "iOS Engineer, Tools",
+      "location": "Remote",
+      "source": "teamtailor",
+      "link": "https://jobs.example.com/papercrane",
+      "posted_at": "2026-12-12T22:00:00-03:00",
+      "reason": "required file upload \"Portfolio\": only the resume is uploaded automatically",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 13,
+      "status": "SKIPPED_RULES",
+      "group": "out",
+      "company": "Pebble Legal",
+      "title": "iOS Engineer",
+      "location": "Austin",
+      "source": "greenhouse",
+      "link": "https://jobs.example.com/pebblelegal",
+      "posted_at": "2026-12-12T20:00:00-03:00",
+      "reason": "on-site in Austin: city not allowed",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 14,
+      "status": "SKIPPED_CAPTCHA",
+      "group": "needs_you",
+      "company": "Juniper Fit",
+      "title": "Senior iOS Engineer",
+      "location": "Remote",
+      "source": "lever",
+      "link": "https://jobs.example.com/juniperfit",
+      "posted_at": "2026-12-12T19:00:00-03:00",
+      "reason": "after submit: hCaptcha",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 15,
+      "status": "FAILED",
+      "group": "failed",
+      "company": "Marble Games",
+      "title": "iOS Engineer, Tools",
+      "location": "Remote",
+      "source": "ashby",
+      "link": "https://jobs.example.com/marblegames",
+      "posted_at": "2026-12-12T17:00:00-03:00",
+      "reason": "unconfirmed after submit: no confirmation after submit",
+      "after_submit": true,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 16,
+      "status": "SKIPPED_COOLDOWN",
+      "group": "out",
+      "company": "Norte Pagamentos",
+      "title": "iOS Engineer, Checkout",
+      "location": "Remote, Brazil",
+      "source": "lever",
+      "link": "https://jobs.example.com/nortepagamentos",
+      "posted_at": "2026-12-11T15:00:00-03:00",
+      "reason": "applied to Norte Pagamentos on 2026-11-20 (cooldown 120 days)",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 17,
+      "status": "SKIPPED_CLOSED",
+      "group": "out",
+      "company": "Quill & Co",
+      "title": "Mobile Engineer (iOS)",
+      "location": "Lisbon",
+      "source": "hackernews",
+      "link": "jobs@quill.example",
+      "posted_at": "2026-11-03T15:00:00-03:00",
+      "reason": "no longer accepting applications",
+      "after_submit": false,
+      "actions": [
+        "mark_applied"
+      ]
+    },
+    {
+      "id": 18,
+      "status": "REVIEW_GEO",
+      "group": "needs_you",
+      "company": "Tidewater Maps",
+      "title": "iOS Engineer, Offline",
+      "location": "Dublin",
+      "source": "ashby",
+      "link": "https://jobs.example.com/tidewatermaps",
+      "posted_at": "2026-10-29T15:00:00-03:00",
+      "reason": "geographic concern",
+      "after_submit": false,
+      "actions": [
+        "requeue",
+        "mark_applied"
+      ]
+    }
+  ]
+}
