@@ -1,0 +1,181 @@
+# Resume of Ana Souza, an invented person used by the tests.
+#
+# Everything here is made up: people, companies, apps and numbers.
+# The words in parentheses name the items a comment is about.
+
+personal:
+  # Name as printed on the resume.
+  first_name: "Ana"
+  last_name: Souza
+  name: "Ana Souza"
+  headline: 'Senior iOS Engineer'
+  email: ana@souza.dev          # the one the forms get
+  phone: "+55 41 90000-0000"
+  location: "Curitiba, PR, Brazil"
+  city: Curitiba
+  region: "PR"
+  # country_code: "BR"
+  country: Brazil
+  years_of_experience: 8        # full years
+
+  # Links are printed as plain text.
+  links:
+    github: "https://github.com/ana-souza-invented"
+    linkedin: "https://www.linkedin.com/in/ana-souza-invented"
+    # mastodon: "https://example.org/@ana"
+    portfolio: "https://souza.dev"
+    website: https://souza.dev/blog#top
+    # dribbble: "https://example.org/ana"
+  current_company: "Independent"
+  current_title: "iOS Consultant"
+
+# Three lines at most. The tailoring may only use facts from below.
+summary: >-
+  iOS engineer with 8 years shipping Swift and SwiftUI apps to the App Store,
+  from a two-person startup to a bank with 4 million customers. Cares about
+  startup time, accessibility and small releases.
+
+# The first one is the default.
+titles:
+  - "Senior iOS Engineer"
+  - "iOS Engineer"
+  # (Mobile Engineer) only for teams that also ship Android
+  - Mobile Engineer (iOS)
+  # - "Tech Lead"
+
+# Canonical names first. Aliases let the matcher map synonyms.
+skills:
+  # (Apple Swift, Objective-C) Languages.
+  - name: "Swift 6"
+    aliases: ["Swift", "Apple Swift"]
+    years: 8
+  - name: Objective-C
+    years: 2.5
+
+  # (Swift UI, Cocoa Touch, Combine) Apple frameworks.
+  - name: "SwiftUI"
+    aliases: ["Swift UI"]
+    years: 5
+  - name: "UIKit"
+    aliases: [Cocoa Touch]
+  - {name: "Combine", aliases: [], years: 4}
+
+  # (Swift Concurrency, SemVer) Everything else.
+  - name: "Swift Concurrency"
+    aliases:
+      - "async/await"
+      # (structured concurrency) the wording of most postings
+      - "structured concurrency"
+      # - "actors (Swift Concurrency)"
+  # (SemVer) looks like numbers and must stay text
+  - name: "SemVer"
+    aliases: ["1.10", "2018-03-01", "yes"]    # (SemVer) quoted on purpose
+  - name: "CI/CD"
+    # years: 6 (CI/CD)
+  # - name: "Fastlane"
+  #   years: 3
+
+experience:
+  # (Berlin) Most recent first.
+  - company: "Vela Robotics"
+    title: "Senior iOS Engineer"
+    location: "Berlin, Germany"
+    start: "Jan 2022"             # (Berlin) dates are printed as written
+    end: "Present"
+    bullets:
+      # (cold start) measured with MetricKit, week 12 against week 20
+      - text: "Cut the cold start from 2.4 s to 0.9 s by moving 14 initializers off the main thread."
+        skills: ["Swift 6", "Instruments"]
+      - "Led the move of 60 screens to SwiftUI: no release was late."
+      # - "Mentored 3 interns (Berlin)."
+      # (Berlin) waiting for the final number before using this one
+      # - text: "Raised the crash-free rate to 99.9% (Berlin)."
+      #   skills: ["Swift 6 (Berlin)"]
+
+      # (fleet map) the number is from the public report
+      - text: >-
+          Built the fleet map used by 1,200 operators, with offline tiles
+          and live positions over WebSocket.
+        skills:
+          - "UIKit"
+          - "Core Location"
+      - >-
+        Wrote the release checklist
+        that 5 teams adopted.
+
+  # (Lisbon) The bank. Names of internal systems stay out.
+  - company: 'Lumen Bank'
+    title: iOS Engineer
+    location: "Lisbon, Portugal"
+    start: "Mar 2019"
+    end: "Dec 2021"
+    bullets:
+      - "Shipped instant transfers to 4 million customers."   # (instant transfers) press release
+      - "Raised the unit test coverage of the payments module from 31% to 78%"
+
+      # (accessibility audit) external audit, May 2020
+      - text: 'Fixed the 42 findings of an accessibility audit in one quarter.'
+        skills: ["Accessibility"]
+
+  - company: "Coral Health"
+    title: "Junior iOS Developer"
+    location: "Curitiba, Brazil"
+    start: "2018"
+    end: "Feb 2019"
+    bullets: []
+    # (Coral Health) the bullets are still to be written
+
+# Optional: each resume shows the ones closest to the job.
+projects:
+  # (Tide Table) most downloaded
+  - name: "Tide Table"
+    role: "Developer"             # (Tide Table) or "Contributor"
+    platforms: ["iOS", "watchOS"]
+    url: "https://apps.apple.com/app/id0000000001"
+    start: "2018"
+    end: "2020"
+    summary: "Tides and moon phases for surfers, 30 thousand downloads 🌊."
+    skills: ["SwiftUI", "WidgetKit"]
+
+  - name: "Pão de Queijo Timer"
+    platforms: [iOS]
+    url: https://apps.apple.com/app/id0000000002
+    start: "2021"
+    summary: "Oven timer with Live Activities."
+    skills:
+      - "ActivityKit"
+  # - name: "Unpublished game"
+
+education:
+  - institution: "Federal University of Nowhere"
+    degree: "B.Sc. in Computer Science"
+    start: 2014
+    end: "2018"
+  - institution: "Open Course Platform"   # (Open Course) no degree
+    degree: ""
+
+awards:
+  # (Hackathon) team of four
+  - "Hackathon winner, Invented City 2025"
+  - Best accessibility app 2020
+
+volunteering:
+  - role: "Organizer"
+    organization: "Invented iOS Meetup"
+    start: "Mar 2024"
+    end: "Present"
+  - role: 'Teaching assistant'
+    organization: "Federal University of Nowhere"
+
+languages:
+  - name: "Portuguese"
+    level: "Native"
+  - name: "English"
+    level: "Fluent"
+  - name: "Norwegian"
+    level: "no"                   # (Norwegian) the word, not a boolean
+
+certifications:
+- "Certified Invented Developer, 2023"
+- Accessibility Specialist
+# End of the file. Nothing after this line.

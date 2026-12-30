@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "version": "232cf4b2eebd0130bfb1fe16dfab4d0a238a51dac98bbb2d3991b9f627a2d0c7",
+  "cv": {
+    "personal": {
+      "first_name": "Ana",
+      "last_name": "Souza",
+      "name": "Ana Souza",
+      "headline": "Senior iOS Engineer",
+      "email": "ana@souza.dev",
+      "phone": "+55 41 90000-0000",
+      "location": "Curitiba, PR, Brazil",
+      "city": "Curitiba",
+      "region": "PR",
+      "country": "Brazil",
+      "links": {
+        "github": "https://github.com/ana-souza-invented",
+        "linkedin": "https://www.linkedin.com/in/ana-souza-invented",
+        "portfolio": "https://souza.dev",
+        "website": "https://souza.dev/blog#top"
+      },
+      "years_of_experience": 8,
+      "current_company": "Independent",
+      "current_title": "iOS Consultant"
+    },
+    "summary": "iOS engineer with 8 years shipping Swift and SwiftUI apps to the App Store, from a two-person startup to a bank with 4 million customers. Cares about startup time, accessibility and small releases.",
+    "titles": [
+      "Senior iOS Engineer",
+      "iOS Engineer",
+      "Mobile Engineer (iOS)"
+    ],
+    "skills": [
+      {
+        "name": "Swift 6",
+        "aliases": [
+          "Swift",
+          "Apple Swift"
+        ],
+        "years": 8
+      },
+      {
+        "name": "Objective-C",
+        "aliases": [],
+        "years": 2.5
+      },
+      {
+        "name": "SwiftUI",
+        "aliases": [
+          "Swift UI"
+        ],
+        "years": 5
+      },
+      {
+        "name": "UIKit",
+        "aliases": [
+          "Cocoa Touch"
+        ]
+      },
+      {
+        "name": "Combine",
+        "aliases": [],
+        "years": 4
+      },
+      {
+        "name": "Swift Concurrency",
+        "aliases": [
+          "async/await",
+          "structured concurrency"
+        ]
+      },
+      {
+        "name": "SemVer",
+        "aliases": [
+          "1.10",
+          "2018-03-01",
+          "yes"
+        ]
+      },
+      {
+        "name": "CI/CD",
+        "aliases": []
+      }
+    ],
+    "experience": [
+      {
+        "company": "Vela Robotics",
+        "title": "Senior iOS Engineer",
+        "location": "Berlin, Germany",
+        "start": "Jan 2022",
+        "end": "Present",
+        "bullets": [
+          {
+            "text": "Cut the cold start from 2.4 s to 0.9 s by moving 14 initializers off the main thread.",
+            "skills": [
+              "Swift 6",
+              "Instruments"
+            ]
+          },
+          {
+            "text": "Led the move of 60 screens to SwiftUI: no release was late.",
+            "skills": []
+          },
+          {
+            "text": "Built the fleet map used by 1,200 operators, with offline tiles and live positions over WebSocket.",
+            "skills": [
+              "UIKit",
+              "Core Location"
+            ]
+          },
+          {
+            "text": "Wrote the release checklist that 5 teams adopted.",
+            "skills": []
+          }
+        ]
+      },
+      {
+        "company": "Lumen Bank",
+        "title": "iOS Engineer",
+        "location": "Lisbon, Portugal",
+        "start": "Mar 2019",
+        "end": "Dec 2021",
+        "bullets": [
+          {
+            "text": "Shipped instant transfers to 4 million customers.",
+            "skills": []
+          },
+          {
+            "text": "Raised the unit test coverage of the payments module from 31% to 78%",
+            "skills": []
+          },
+          {
+            "text": "Fixed the 42 findings of an accessibility audit in one quarter.",
+            "skills": [
+              "Accessibility"
+            ]
+          }
+        ]
+      },
+      {
+        "company": "Coral Health",
+        "title": "Junior iOS Developer",
+        "location": "Curitiba, Brazil",
+        "start": "2018",
+        "end": "Feb 2019",
+        "bullets": []
+      }
+    ],
+    "education": [
+      {
+        "institution": "Federal University of Nowhere",
+        "degree": "B.Sc. in Computer Science",
+        "start": "2014",
+        "end": "2018"
+      },
+      {
+        "institution": "Open Course Platform"
+      }
+    ],
+    "awards": [
+      "Hackathon winner, Invented City 2025",
+      "Best accessibility app 2020"
+    ],
+    "volunteering": [
+      {
+        "role": "Organizer",
+        "organization": "Invented iOS Meetup",
+        "start": "Mar 2024",
+        "end": "Present"
+      },
+      {
+        "role": "Teaching assistant",
+        "organization": "Federal University of Nowhere"
+      }
+    ],
+    "languages": [
+      {
+        "name": "Portuguese",
+        "level": "Native"
+      },
+      {
+        "name": "English",
+        "level": "Fluent"
+      },
+      {
+        "name": "Norwegian",
+        "level": "no"
+      }
+    ],
+    "certifications": [
+      "Certified Invented Developer, 2023",
+      "Accessibility Specialist"
+    ],
+    "projects": [
+      {
+        "name": "Tide Table",
+        "role": "Developer",
+        "platforms": [
+          "iOS",
+          "watchOS"
+        ],
+        "url": "https://apps.apple.com/app/id0000000001",
+        "start": "2018",
+        "end": "2020",
+        "summary": "Tides and moon phases for surfers, 30 thousand downloads 🌊.",
+        "skills": [
+          "SwiftUI",
+          "WidgetKit"
+        ]
+      },
+      {
+        "name": "Pão de Queijo Timer",
+        "platforms": [
+          "iOS"
+        ],
+        "url": "https://apps.apple.com/app/id0000000002",
+        "start": "2021",
+        "summary": "Oven timer with Live Activities.",
+        "skills": [
+          "ActivityKit"
+        ]
+      }
+    ]
+  },
+  "problems": []
+}
