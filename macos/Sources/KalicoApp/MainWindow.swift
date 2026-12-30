@@ -41,6 +41,7 @@ struct MainWindow: View {
                 get: { model.screen }, set: { model.screen = $0 ?? model.screen },
             )) { screen in
                 Label(screen.title, systemImage: screen.symbol)
+                    .badge(screen == .jobs ? jobs.needsYouCount : 0)
             }
             .navigationSplitViewColumnWidth(190)
             .safeAreaInset(edge: .bottom) {
@@ -48,7 +49,7 @@ struct MainWindow: View {
             }
         } detail: {
             switch model.screen {
-            case .jobs: JobsView(model: model, jobs: jobs)
+            case .jobs: JobsView(jobs: jobs)
             case .status: StatusView(model: model)
             }
         }
@@ -59,6 +60,11 @@ struct MainWindow: View {
         )
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeOcclusionStateNotification)) { _ in
             isVisible = NSApplication.shared.occlusionState.contains(.visible)
+        }
+        .task(id: model.databaseStamp) {
+            if model.databaseStamp != nil {
+                await jobs.refreshIfChanged()
+            }
         }
         .task { await model.reload() }
         .task(id: isVisible) {

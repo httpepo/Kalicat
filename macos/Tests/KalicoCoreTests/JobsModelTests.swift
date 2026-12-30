@@ -67,6 +67,15 @@ struct JobsModelTests {
         #expect(model.rows.map(\.company) == ["Cedar Bank"])
     }
 
+    @Test func theCountOfTheSidebarDoesNotDependOnTheGroupOnScreen() async throws {
+        #expect(model.needsYouCount == 0)
+
+        try list(vela, cedar, tern.merging(queued) { _, new in new })
+        await model.refresh()
+        model.group = .queue
+        #expect(model.needsYouCount == 2)
+    }
+
     @Test func anOpenQuestionKeepsItsJobsWhenTheListChangesUnderIt() async throws {
         try list(vela, cedar)
         await model.refresh()

@@ -3,7 +3,6 @@ import KalicoCore
 import SwiftUI
 
 struct JobsView: View {
-    let model: KalicoModel
     @Bindable var jobs: JobsModel
 
     var body: some View {
@@ -53,9 +52,6 @@ struct JobsView: View {
             actions: { _ in }, message: { failure in Text(failure.message) },
         )
         .task { await jobs.refresh() }
-        .onChange(of: model.databaseStamp) {
-            Task { await jobs.refreshIfChanged() }
-        }
     }
 
     @ViewBuilder

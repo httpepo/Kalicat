@@ -50,6 +50,10 @@ public final class JobsModel {
         report?[group] ?? []
     }
 
+    public var needsYouCount: Int {
+        report?[.needsYou].count ?? 0
+    }
+
     public var isAsking: Bool {
         get { asking != nil }
         set {
