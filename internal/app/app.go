@@ -31,11 +31,13 @@ type App struct {
 	Log    *slog.Logger
 }
 
+const OnboardHint = "(run `job-engine onboard` to create the files from the examples)"
+
 // Open loads the configuration files listed in needs and opens the database.
 func Open(ctx context.Context, configDir string, needs config.Needs, log *slog.Logger) (*App, error) {
 	b, err := config.LoadBundle(configDir, needs)
 	if err != nil {
-		return nil, fmt.Errorf("%w\n(run `job-engine onboard` to create the files from the examples)", err)
+		return nil, fmt.Errorf("%w\n%s", err, OnboardHint)
 	}
 	store, err := db.Open(ctx, b.Engine.Paths.Database)
 	if err != nil {

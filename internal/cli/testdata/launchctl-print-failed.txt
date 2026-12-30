@@ -1,0 +1,70 @@
+gui/599/com.jobengine.apply = {
+	active count = 0
+	path = /Users/ana/Library/LaunchAgents/com.jobengine.apply.plist
+	type = LaunchAgent
+	state = spawn scheduled
+
+	program = /Applications/Kalico.app/Contents/Helpers/job-engine
+	arguments = {
+		/Applications/Kalico.app/Contents/Helpers/job-engine
+		--config
+		/Users/ana/Library/Application Support/Kalico/config
+		apply
+		--daemon
+	}
+
+	working directory = /Users/ana/Library/Application Support/Kalico
+
+	stdout path = /Users/ana/Library/Application Support/Kalico/data/logs/apply.log
+	stderr path = /Users/ana/Library/Application Support/Kalico/data/logs/apply.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.AbCdEfGhIj/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => com.jobengine.apply
+	}
+
+	domain = gui/599 [100099]
+	asid = 100099
+	minimum runtime = 300
+	exit timeout = 5
+	runs = 1
+	last exit code = 1
+
+	semaphores = {
+		successful exit => 0
+	}
+
+	resource coalition = {
+		ID = 60892
+		type = resource
+		state = active
+		active count = 1
+		name = com.jobengine.apply
+	}
+
+	jetsam coalition = {
+		ID = 60893
+		type = jetsam
+		state = active
+		active count = 1
+		name = com.jobengine.apply
+	}
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	sanitizer flags = 0x0
+
+	properties = runatload | inferred program
+}

@@ -16,7 +16,7 @@ SIGN_NAME := com.jobengine.job-engine
 export CGO_ENABLED := 0
 
 .DEFAULT_GOAL := build
-.PHONY: help build build-all run test vet fmt check tidy clean
+.PHONY: help build build-all app run test vet fmt check tidy clean
 
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -33,6 +33,9 @@ build-all: ## Cross-compile for macOS (arm64, amd64) and Linux (amd64, arm64)
 		GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags '$(LDFLAGS)' \
 			-o bin/$(BINARY)-$$os-$$arch ./cmd/job-engine || exit 1; \
 	done
+
+app: ## Build macos/build/Kalico.app with the engine inside (needs Xcode)
+	./macos/scripts/build-app.sh
 
 run: build ## Build and run, e.g. make run ARGS="collect"
 	./bin/$(BINARY) $(ARGS)

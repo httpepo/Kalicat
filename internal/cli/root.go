@@ -55,6 +55,7 @@ Typical cycle:  onboard → sync-visa-db → collect → match → apply --daemo
 
 	root.AddCommand(
 		newOnboardCmd(g),
+		newImportCmd(),
 		newSyncVisaDBCmd(g),
 		newCollectCmd(g),
 		newMatchCmd(g),
@@ -63,6 +64,8 @@ Typical cycle:  onboard → sync-visa-db → collect → match → apply --daemo
 		newRequeueCmd(g),
 		newMarkAppliedCmd(g),
 		newStatusCmd(g),
+		newPauseCmd(g),
+		newResumeCmd(g),
 		newLaunchdCmd(g),
 	)
 	return root

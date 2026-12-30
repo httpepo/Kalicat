@@ -1,5 +1,7 @@
 # Build output
 /bin/
+/macos/.build/
+/macos/build/
 
 # Runtime state: SQLite DB, Chrome profile, generated resumes, USCIS CSV
 /data/*
