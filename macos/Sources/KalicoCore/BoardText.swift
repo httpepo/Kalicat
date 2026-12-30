@@ -29,8 +29,12 @@ extension Board.Card {
         }
     }
 
+    public var tag: String? {
+        expired ? "Expirou" : nil
+    }
+
     public var spokenState: String {
-        [column.title, reply?.kind.title, note].compactMap(\.self).joined(separator: ". ")
+        [column.title, tag, reply?.kind.title, note].compactMap(\.self).joined(separator: ". ")
     }
 }
 

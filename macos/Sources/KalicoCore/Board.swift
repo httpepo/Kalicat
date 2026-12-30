@@ -21,6 +21,7 @@ public struct Board: Decodable, Equatable, Sendable {
         public let link: String?
         public let channel: String
         public internal(set) var column: Column
+        public internal(set) var expired: Bool
         public internal(set) var note: String?
         public let appliedAt: Date
         public let confirmedAt: Date?

@@ -11,7 +11,9 @@ public struct BoardEdit: Equatable, Sendable {
     func apply(to cards: inout [Board.Card]) {
         guard let index = cards.firstIndex(where: { $0.id == card.id }) else { return }
         switch change {
-        case let .move(column): cards[index].column = column
+        case let .move(column):
+            cards[index].column = column
+            cards[index].expired = false
         case let .note(text): cards[index].note = text.isEmpty ? nil : text
         case .remove: cards.remove(at: index)
         }

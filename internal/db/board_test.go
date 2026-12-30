@@ -121,6 +121,7 @@ func TestMigrationPutsExistingApplicationsOnTheBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Now = func() time.Time { return time.Unix(300, 0) }
 	cards, err := s.Cards(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -156,6 +157,176 @@ func TestMigrationPutsExistingApplicationsOnTheBoard(t *testing.T) {
 	for _, table := range tables {
 		if after := dumpTable(t, again, table); after != before[table] {
 			t.Errorf("the second open changed %s:\nbefore:\n%s\nafter:\n%s", table, before[table], after)
+		}
+	}
+}
+
+func TestCardsMovedBeforeTheMoveHadADateGetAMonth(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "jobs.db")
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, _ := engineCard(t, s, "Acme", job.StatusSubmitted, "sent by e-mail")
+	untouched, _ := engineCard(t, s, "Beta", job.StatusSubmitted, "sent by e-mail")
+	for _, stmt := range []string{
+		`UPDATE applications SET started_at = 0`,
+		`UPDATE applications SET stage = 'interview' WHERE company_key = 'acme'`,
+		`ALTER TABLE applications DROP COLUMN staged_at`,
+		`DELETE FROM schema_migrations WHERE version = 6`,
+	} {
+		if _, err := s.SQL().ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+	if s, err = Open(ctx, path); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	updated := time.Now()
+	for _, c := range []struct {
+		id      int64
+		days    int
+		column  job.Column
+		expired bool
+	}{
+		{untouched, 0, job.ColumnClosed, true},
+		{moved, 0, job.ColumnInterview, false},
+		{moved, 27, job.ColumnInterview, false},
+		{moved, 32, job.ColumnClosed, true},
+	} {
+		s.Now = func() time.Time { return updated.AddDate(0, 0, c.days) }
+		if got := cardsByID(t, s)[c.id]; got.Column != c.column || got.Expired != c.expired {
+			t.Errorf("%s, %d days after the update: %s, expired %v; want %s, %v", got.Company, c.days, got.Column, got.Expired, c.column, c.expired)
+		}
+	}
+}
+
+type news func(t *testing.T, s *Store, c Card)
+
+func placed(to job.Column) news {
+	return func(t *testing.T, s *Store, c Card) {
+		t.Helper()
+		if err := s.MoveCard(context.Background(), c.ID, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func answeredWith(kind job.ReplyKind) news {
+	return func(t *testing.T, s *Store, c Card) {
+		t.Helper()
+		saveReply(t, s, Reply{MessageID: c.Company + string(kind), ApplicationID: c.ID, Kind: kind, ReceivedAt: s.Now()})
+	}
+}
+
+func confirmed(t *testing.T, s *Store, c Card) {
+	t.Helper()
+	if err := s.ConfirmApplication(context.Background(), c.ID, c.JobID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func noted(t *testing.T, s *Store, c Card) {
+	t.Helper()
+	if err := s.SetCardNote(context.Background(), c.ID, "Call Ana"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestACardExpiresAMonthAfterItsLastNews(t *testing.T) {
+	sent := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	answered := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	fromSent, fromNews := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC), time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	for name, c := range map[string]struct {
+		news    news
+		column  job.Column
+		lastDay time.Time
+		expires bool
+	}{
+		"no news":                {func(*testing.T, *Store, Card) {}, job.ColumnSent, fromSent, true},
+		"a note":                 {noted, job.ColumnSent, fromSent, true},
+		"an unrelated e-mail":    {answeredWith(job.ReplyOther), job.ColumnSent, fromSent, true},
+		"a confirmation":         {confirmed, job.ColumnConfirmed, fromNews, true},
+		"an invitation":          {answeredWith(job.ReplyInterview), job.ColumnInterview, fromNews, true},
+		"an offer":               {answeredWith(job.ReplyOffer), job.ColumnOffer, fromNews, true},
+		"moved to its own place": {placed(job.ColumnSent), job.ColumnSent, fromNews, true},
+		"moved to interview":     {placed(job.ColumnInterview), job.ColumnInterview, fromNews, true},
+		"a refusal":              {answeredWith(job.ReplyRejection), job.ColumnClosed, fromNews, false},
+		"closed by the user":     {placed(job.ColumnClosed), job.ColumnClosed, fromNews, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, now := newStore(t)
+			*now = sent
+			id, _ := engineCard(t, s, "Acme", job.StatusSubmitted, "sent by e-mail")
+			*now = answered
+			c.news(t, s, cardsByID(t, s)[id])
+			*now = c.lastDay
+			if got := cardsByID(t, s)[id]; got.Column != c.column || got.Expired {
+				t.Errorf("a month after: %s, expired %v; want %s", got.Column, got.Expired, c.column)
+			}
+			*now = c.lastDay.Add(time.Second)
+			if got := cardsByID(t, s)[id]; got.Column != job.ColumnClosed || got.Expired != c.expires {
+				t.Errorf("past a month: %s, expired %v; want closed, expired %v", got.Column, got.Expired, c.expires)
+			}
+		})
+	}
+}
+
+func TestNewsBringsAnExpiredCardBack(t *testing.T) {
+	for name, c := range map[string]struct {
+		placed  job.Column
+		news    news
+		column  job.Column
+		expired bool
+	}{
+		"a note does not":                {"", noted, job.ColumnClosed, true},
+		"an unrelated e-mail does not":   {"", answeredWith(job.ReplyOther), job.ColumnClosed, true},
+		"a late confirmation":            {"", confirmed, job.ColumnConfirmed, false},
+		"a late invitation":              {"", answeredWith(job.ReplyInterview), job.ColumnInterview, false},
+		"a late refusal":                 {"", answeredWith(job.ReplyRejection), job.ColumnClosed, false},
+		"the user":                       {"", placed(job.ColumnConfirmed), job.ColumnConfirmed, false},
+		"the user closes it":             {"", placed(job.ColumnClosed), job.ColumnClosed, false},
+		"an offer after an interview":    {job.ColumnInterview, answeredWith(job.ReplyOffer), job.ColumnInterview, false},
+		"a refusal after an interview":   {job.ColumnInterview, answeredWith(job.ReplyRejection), job.ColumnClosed, false},
+		"a new date after an interview":  {job.ColumnInterview, placed(job.ColumnInterview), job.ColumnInterview, false},
+		"a confirmation after one moved": {job.ColumnOffer, confirmed, job.ColumnOffer, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, now := newStore(t)
+			id, _ := engineCard(t, s, "Acme", job.StatusSubmitted, "sent by e-mail")
+			if c.placed != "" {
+				placed(c.placed)(t, s, Card{ID: id})
+			}
+			*now = now.AddDate(0, 2, 0)
+			if got := cardsByID(t, s)[id]; got.Column != job.ColumnClosed || !got.Expired {
+				t.Fatalf("after two silent months: %s, expired %v", got.Column, got.Expired)
+			}
+			c.news(t, s, cardsByID(t, s)[id])
+			if got := cardsByID(t, s)[id]; got.Column != c.column || got.Expired != c.expired {
+				t.Errorf("%s, expired %v; want %s, %v", got.Column, got.Expired, c.column, c.expired)
+			}
+		})
+	}
+}
+
+func TestAnOldApplicationAddedNowExpiresUnlessTheUserPlacesIt(t *testing.T) {
+	s, now := newStore(t)
+	applied := now.AddDate(0, -2, 0)
+	for _, c := range []struct {
+		stage   job.Column
+		column  job.Column
+		expired bool
+	}{
+		{"", job.ColumnClosed, true},
+		{job.ColumnInterview, job.ColumnInterview, false},
+		{job.ColumnClosed, job.ColumnClosed, false},
+	} {
+		id := handCard(t, s, AppliedByHand{Company: "Acme", Title: "iOS Engineer", Stage: c.stage, AppliedAt: applied})
+		if got := cardsByID(t, s)[id]; got.Column != c.column || got.Expired != c.expired {
+			t.Errorf("added in %q: %s, expired %v; want %s, %v", c.stage, got.Column, got.Expired, c.column, c.expired)
 		}
 	}
 }
