@@ -273,7 +273,14 @@ var (
 		"cannot sponsor", "can t sponsor", "can not sponsor", "do not sponsor", "does not sponsor",
 		"will not sponsor", "won t sponsor", "not able to sponsor", "not offer visa", "not offer sponsorship",
 		"without sponsorship", "sponsorship is not available", "sponsorship not available",
-		"not eligible for sponsorship", "not provide sponsorship", "not provide visa", "no relocation"}
+		"not eligible for sponsorship", "not provide sponsorship", "not provide visa", "no relocation",
+		"not eligible for visa sponsorship", "not now or in the future require sponsorship", "not currently able to sponsor",
+		"without the need for new visa sponsorship", "without the need for visa sponsorship", "without the need for sponsorship",
+		"without visa sponsorship", "without current or future visa sponsorship", "without current or future sponsorship",
+		"without future sponsorship", "without company sponsorship", "without employer sponsorship",
+		"unable to offer visa sponsorship", "unable to offer sponsorship", "unable to provide visa sponsorship",
+		"unable to provide sponsorship", "unable to provide relocation or visa sponsorship",
+		"visa sponsorship is unavailable", "sponsorship will not be provided"}
 )
 
 func offersSponsorship(text string) bool {
@@ -362,6 +369,11 @@ func checkRegion(r config.RemoteRegion, p *job.Posting, lang, padded string) str
 	}
 	if term, ok := blocked(padded, r.BlockTerms); ok {
 		return fmt.Sprintf("%s: blocked term %q", r.Label(), term)
+	}
+	if r.VisaCheckMode == config.VisaRefusalOnly {
+		if phrase, refused := textutil.ContainsAnyPhrase(padded, visaNegative); refused {
+			return fmt.Sprintf("%s: the description refuses sponsorship (%q)", r.Label(), phrase)
+		}
 	}
 	if r.OnlyLargeCompanies && !largeCompany(p, r.LargeCompanyWhitelist) {
 		return fmt.Sprintf("%s: %s is not in large_company_whitelist", r.Label(), p.Company)

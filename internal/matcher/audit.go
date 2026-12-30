@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/httpepo/kalico/internal/config"
@@ -142,7 +143,10 @@ Think step by step in plain text:
 1. List the job's must-have requirements.
 2. For each one, cite the evidence in the candidate profile using the exact skill names written there, or mark it as a gap.
 3. Check location, time-zone, citizenship, clearance and work-authorization constraints for a candidate based where the profile says.
-4. Conclude with exactly one category:
+   A posting that does not mention visa sponsorship has not refused it: needing sponsorship or relocation is then unclear
+   eligibility, never a missing requirement.
+4. Conclude with exactly one category. The must-haves and the seniority decide first; unclear eligibility only turns
+   ALTA_ADERENCIA into REVISAO_MANUAL_GEO:
    ALTA_ADERENCIA — meets essentially all must-haves and nothing blocks the candidate's location.
    REVISAO_MANUAL_GEO — strong technical fit, but location or work-authorization eligibility is unclear.
    GAP_PARCIAL — relevant, but one or more must-haves are missing.
@@ -163,8 +167,9 @@ Also state your confidence between 0 and 1.`
 }
 
 // validate applies the deterministic checks: the category must be known,
-// every cited technology must exist in master_cv.yaml, the confidence must
-// reach the threshold and a geographic concern blocks automatic approval.
+// unclear eligibility alone never rejects, every cited technology must exist
+// in master_cv.yaml, the confidence must reach the threshold and a geographic
+// concern blocks automatic approval.
 func (a *Auditor) validate(v *Verdict) {
 	switch v.Category {
 	case AltaAderencia, RevisaoManualGeo, GapParcial, Rejeitada:
@@ -172,6 +177,10 @@ func (a *Auditor) validate(v *Verdict) {
 		v.Overridden = fmt.Sprintf("unknown category %q", v.Category)
 		v.Category = GapParcial
 		return
+	}
+	if v.Category == Rejeitada && onlyEligibilityMissing(v.MissingSkills) {
+		v.Overridden = "only the location or the work authorization is in doubt: " + strings.Join(v.MissingSkills, "; ")
+		v.Category = RevisaoManualGeo
 	}
 	if v.Category != AltaAderencia {
 		return
@@ -213,6 +222,20 @@ func (a *Auditor) validate(v *Verdict) {
 		v.Overridden = "geographic concern"
 		v.Category = RevisaoManualGeo
 	}
+}
+
+var (
+	eligibilityGap = regexp.MustCompile(`(?i)\b(based in|home base|located in|location|reside|relocat\w*|visa|sponsorship|authori[sz]ation|authori[sz]ed|eligible to work|ability to work in|right to work)\b`)
+	citizenshipGap = regexp.MustCompile(`(?i)\b(citizen\w*|clearance)\b`)
+)
+
+func onlyEligibilityMissing(missing []string) bool {
+	for _, m := range missing {
+		if !eligibilityGap.MatchString(m) || citizenshipGap.MatchString(m) {
+			return false
+		}
+	}
+	return len(missing) > 0
 }
 
 // StatusFor maps an audit category to a job status.

@@ -515,6 +515,31 @@ func TestRejectedBySkillsMeansTheGateOrTheCoverage(t *testing.T) {
 	}
 }
 
+func TestAuditorCannotRejectOnUnclearEligibilityAlone(t *testing.T) {
+	a := &Auditor{CV: testCV(), Ontology: NewOntology(testCV()), MinConfidence: 0.8}
+	cases := []struct {
+		name     string
+		category string
+		missing  []string
+		want     string
+	}{
+		{"only the location", Rejeitada, []string{"Based in the United States"}, RevisaoManualGeo},
+		{"location and authorization", Rejeitada, []string{"Home base in the US/Canada", "Authorized to work in the US (requires visa sponsorship)"}, RevisaoManualGeo},
+		{"seniority too", Rejeitada, []string{"10+ years of Software development experience", "Ability to work in the United States"}, Rejeitada},
+		{"citizenship", Rejeitada, []string{"US citizenship"}, Rejeitada},
+		{"citizenship and location", Rejeitada, []string{"U.S. citizen based in Virginia"}, Rejeitada},
+		{"nothing listed", Rejeitada, nil, Rejeitada},
+		{"a missing technology", GapParcial, []string{"Kubernetes"}, GapParcial},
+	}
+	for _, c := range cases {
+		v := &Verdict{Category: c.category, Confidence: 1, MissingSkills: c.missing}
+		a.validate(v)
+		if v.Category != c.want {
+			t.Errorf("%s: %s (%s), want %s", c.name, v.Category, v.Overridden, c.want)
+		}
+	}
+}
+
 func TestAuditorValidation(t *testing.T) {
 	a := &Auditor{CV: testCV(), Ontology: NewOntology(testCV()), MinConfidence: 0.8}
 	v := &Verdict{Category: AltaAderencia, Confidence: 0.9, EvidenceSkills: []string{"Swift", "iOS development", "5 years of experience"}}

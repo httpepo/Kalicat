@@ -129,6 +129,7 @@ type RemoteRegion struct {
 	BlockTerms            []string `yaml:"block_terms"`
 	OnlyLargeCompanies    bool     `yaml:"only_large_companies"`
 	LargeCompanyWhitelist []string `yaml:"large_company_whitelist"`
+	VisaCheckMode         string   `yaml:"visa_check_mode"`
 }
 
 // Label is "region:Europe" or "country:Portugal".
@@ -205,6 +206,9 @@ func (r *ProfileRules) validate() error {
 			if len(l) != 2 {
 				v.addf("remote.allowed_regions[%d].allowed_languages: %q is not an ISO 639-1 code", i, l)
 			}
+		}
+		if rr.VisaCheckMode != "" && rr.VisaCheckMode != VisaRefusalOnly {
+			v.addf("remote.allowed_regions[%d].visa_check_mode must be empty or %q", i, VisaRefusalOnly)
 		}
 		if rr.OnlyLargeCompanies && len(rr.LargeCompanyWhitelist) == 0 {
 			v.addf("remote.allowed_regions[%d]: only_large_companies needs large_company_whitelist", i)

@@ -262,6 +262,55 @@ func TestVisaRefusalOnlyMode(t *testing.T) {
 	}
 }
 
+func TestSponsorshipRefusalsAsCompaniesWriteThem(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	e.Rules.WorkplaceRules.OnsiteOrHybrid.Allowed = []config.OnsiteCity{
+		{Country: "United States", RequireVisaSponsorship: true, VisaCheckMode: config.VisaRefusalOnly}}
+	e.Rules.WorkplaceRules.Remote.AllowedRegions = []config.RemoteRegion{
+		{Country: "United States", VisaCheckMode: config.VisaRefusalOnly}, {Region: "Worldwide"}}
+	refusals := []string{
+		"Applicants must have work authorization that does not now or in the future require sponsorship of a visa.",
+		"You must be work authorized in the United States without the need for new visa sponsorship.",
+		"This role is not eligible for visa sponsorship, including H-1B transfers.",
+		"We're unable to offer visa sponsorship for this role.",
+		"Please note we are unable to provide relocation or visa sponsorship for this position.",
+		"Candidates must be able to work there without visa sponsorship or relocation assistance.",
+		"Authorization to work in the United States without current or future visa sponsorship.",
+		"Legally authorized to work on a continuing and permanent basis without company sponsorship.",
+		"Must be authorized to work in the United States without future sponsorship needed.",
+		"Work authorization is required - visa sponsorship is unavailable.",
+		"Relocation assistance or visa sponsorship will not be provided for this role.",
+		"We are not currently able to sponsor visas for fellows.",
+		"The company will not sponsor individuals for H-1B CAP applications.",
+	}
+	open := []string{
+		"",
+		"You must be authorized to work in the United States.",
+		"We do sponsor visas! However, we aren't able to successfully sponsor visas for every role and every candidate.",
+		"We sponsor H1B, O1, EB1, L1. We can't guarantee sponsorship for every role.",
+		"We do sponsor and take over sponsorship of employment visas for this role.",
+		"Flexible time off, wellness resources, and company-sponsored team events.",
+	}
+	check := func(text, loc string, wp job.Workplace, accept bool) {
+		t.Helper()
+		p := posting("iOS Engineer", loc, wp, now.Add(-time.Hour))
+		p.Description += " " + text
+		if d := e.Evaluate(ctx, p, now); d.Accept != accept || (!accept && !strings.Contains(d.Reason, "refuses sponsorship")) {
+			t.Errorf("%s %s: %q: %+v", wp, loc, text, d)
+		}
+	}
+	for _, text := range refusals {
+		check(text, "Austin, TX", job.OnSite, false)
+		check(text, "Remote - US", job.Remote, false)
+		check(text, "Anywhere", job.Remote, true)
+	}
+	for _, text := range open {
+		check(text, "Austin, TX", job.OnSite, true)
+		check(text, "Remote - US", job.Remote, true)
+	}
+}
+
 func TestOptionalSalaryFloorRejectsNothing(t *testing.T) {
 	ctx := context.Background()
 	e, now := engine(t, "en")

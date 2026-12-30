@@ -354,6 +354,14 @@ func TestOptionalRulesLoad(t *testing.T) {
 	if _, err := load(`"uscis_db_or_jd_mention"`, `"whatever"`); err == nil {
 		t.Error("an unknown visa_check_mode loaded")
 	}
+	remote := "      - country: \"Portugal\"\n"
+	r, err = load(remote, remote+"        visa_check_mode: \"jd_refusal\"\n")
+	if err != nil || r.WorkplaceRules.Remote.AllowedRegions[1].VisaCheckMode != VisaRefusalOnly {
+		t.Errorf("remote jd_refusal: %v", err)
+	}
+	if _, err := load(remote, remote+"        visa_check_mode: \"uscis_db\"\n"); err == nil {
+		t.Error("a remote entry loaded with a mode it does not support")
+	}
 }
 
 // One place decides which floor a job gets, for the
