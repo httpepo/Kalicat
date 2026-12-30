@@ -80,7 +80,6 @@ struct MainWindow: View {
                 await jobs.refreshIfChanged()
             }
         }
-        .task { await model.reload() }
         .task(id: isVisible) {
             if isVisible {
                 await model.followEngine()
