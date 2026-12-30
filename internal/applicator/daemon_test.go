@@ -135,6 +135,15 @@ func TestRestartedDaemonDropsTheTimeOfTheOneBefore(t *testing.T) {
 	eventually(t, "the old time to go", func() bool { return !savedNextApplication(t, r.Store).After(time.Now()) })
 }
 
+func TestDaemonStoppedDuringAQueryEndsWithoutAnError(t *testing.T) {
+	r := emailRunner(t, t.TempDir(), &fakeMailbox{})
+	ctx, cancel := context.WithCancel(context.Background())
+	r.Changed = func() bool { cancel(); return false }
+	if err := r.Daemon(ctx); err != nil {
+		t.Errorf("Daemon = %v, want nil once it is stopped", err)
+	}
+}
+
 func TestPausedDaemonTakesNoJobWhenTheConfigurationChanges(t *testing.T) {
 	ctx := context.Background()
 	r := emailRunner(t, t.TempDir(), &fakeMailbox{})

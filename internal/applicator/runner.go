@@ -909,7 +909,12 @@ func (r *Runner) CheckConfirmations(ctx context.Context) (int, error) {
 // Daemon applies continuously: freshest jobs first, one every 20–40 minutes
 // (random jitter), up to max_per_day per local day. It returns when ctx is
 // cancelled (SIGTERM from launchd).
-func (r *Runner) Daemon(ctx context.Context) error {
+func (r *Runner) Daemon(ctx context.Context) (err error) {
+	defer func() {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			err = nil
+		}
+	}()
 	excluded := map[int64]bool{}
 	day := r.now().In(r.loc()).YearDay()
 	r.saveNextApplication(ctx, r.now())
@@ -973,9 +978,6 @@ func (r *Runner) Daemon(ctx context.Context) error {
 		} else {
 			sleep(ctx, 2*time.Second)
 		}
-	}
-	if errors.Is(ctx.Err(), context.Canceled) {
-		return nil
 	}
 	return ctx.Err()
 }
