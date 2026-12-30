@@ -15,7 +15,7 @@ const (
 	ATSPersonio   = "personio"
 	ATSTeamtailor = "teamtailor"
 	ChannelEmail  = "email"
-	ChannelManual = "manual" // applied by hand, recorded with `job-engine mark-applied`
+	ChannelManual = "manual"
 )
 
 // ATSRef identifies a posting on a supported ATS.

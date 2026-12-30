@@ -140,3 +140,84 @@ func TestDedupPrefersTheCopyTheRulesAccept(t *testing.T) {
 		t.Errorf("Paris copy: %s %q, its rules decision must stay", g.Status, g.Reason)
 	}
 }
+
+func TestDedupMergesALaterPostingIntoAnApplicationAddedByHand(t *testing.T) {
+	ctx := context.Background()
+	store, err := db.Open(ctx, filepath.Join(t.TempDir(), "jobs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	now := time.Now()
+	store.Now = func() time.Time { return now }
+	id, err := store.AddCard(ctx, db.AppliedByHand{Company: "Acme", Title: "Senior iOS Engineer", AppliedAt: now.AddDate(0, 0, -30)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Hour)
+	posting := &job.Job{Posting: job.Posting{Source: "greenhouse", ATS: "greenhouse", ExternalID: "1", CompanySlug: "acme",
+		Company: "Acme, Inc.", Title: "Senior iOS engineer", Description: "Build our apps in Swift and SwiftUI.",
+		ApplyURL: "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", PublishedAt: now}, Status: job.StatusNew}
+	if err := store.InsertJob(ctx, posting); err != nil {
+		t.Fatal(err)
+	}
+	if merged, err := Dedup(ctx, store, 7*24*time.Hour, 0.8); err != nil || merged != 1 {
+		t.Fatalf("Dedup = %d, %v; want the posting merged", merged, err)
+	}
+	cards, err := store.Cards(ctx)
+	if err != nil || len(cards) != 1 || cards[0].ID != id || !cards[0].AddedByHand {
+		t.Fatalf("board = %+v, %v; want the application added by hand", cards, err)
+	}
+	if g, _ := store.GetJob(ctx, posting.ID); g.Status != job.StatusDuplicate || g.CanonicalID != cards[0].JobID {
+		t.Errorf("posting: %s of #%d, want DUPLICATE of #%d", g.Status, g.CanonicalID, cards[0].JobID)
+	}
+	if g, _ := store.GetJob(ctx, cards[0].JobID); g.Status != job.StatusSubmitted {
+		t.Errorf("job added by hand: %s, want SUBMITTED", g.Status)
+	}
+	if err := store.RemoveCard(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := store.GetJob(ctx, posting.ID); g.Status != job.StatusNew {
+		t.Errorf("posting once the application is removed: %s, want NEW", g.Status)
+	}
+}
+
+func TestDedupKeepsTheCardOfAnApplicationMergedIntoAQueuedPosting(t *testing.T) {
+	ctx := context.Background()
+	store, err := db.Open(ctx, filepath.Join(t.TempDir(), "jobs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	now := time.Now().Truncate(time.Second)
+	store.Now = func() time.Time { return now }
+	queued := &job.Job{Posting: job.Posting{Source: "greenhouse", ATS: "greenhouse", ExternalID: "1", CompanySlug: "acme",
+		Company: "Acme", Title: "Senior iOS Engineer", ApplyURL: "https://boards.greenhouse.io/embed/job_app?for=acme&token=1",
+		PublishedAt: now}, Status: job.StatusQueued}
+	if err := store.InsertJob(ctx, queued); err != nil {
+		t.Fatal(err)
+	}
+	id, err := store.AddCard(ctx, db.AppliedByHand{Company: "Acme", Title: "Senior iOS Engineer", AppliedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if merged, err := Dedup(ctx, store, 7*24*time.Hour, 0.8); err != nil || merged != 1 {
+		t.Fatalf("Dedup = %d, %v; want the job added by hand merged", merged, err)
+	}
+	cards, err := store.Cards(ctx)
+	if err != nil || len(cards) != 1 || cards[0].ID != id || cards[0].Column != job.ColumnSent {
+		t.Fatalf("board = %+v, %v; want the application added by hand in sent", cards, err)
+	}
+	if g, _ := store.GetJob(ctx, cards[0].JobID); g.Status != job.StatusDuplicate || g.CanonicalID != queued.ID {
+		t.Errorf("job added by hand: %s of #%d, want DUPLICATE of #%d", g.Status, g.CanonicalID, queued.ID)
+	}
+	if last, ok, err := store.LastSubmissionTo(ctx, queued.CompanyKey); err != nil || !ok || !last.Equal(now) {
+		t.Errorf("LastSubmissionTo = %v %v %v; want the cooldown to hold the queued posting", last, ok, err)
+	}
+	if err := store.RemoveCard(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := store.GetJob(ctx, queued.ID); g.Status != job.StatusQueued {
+		t.Errorf("queued posting once the application is removed: %s, want QUEUED", g.Status)
+	}
+}
