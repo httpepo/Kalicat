@@ -53,6 +53,14 @@ struct KalicoHomeTests {
         #expect(home.configStamp != config)
     }
 
+    @Test func openingTheDatabaseToReadIsNotAChange() throws {
+        try write("db", to: home.folder.appending(path: "data/jobs.db"))
+        let closed = home.databaseStamp
+
+        try write("", to: home.folder.appending(path: "data/jobs.db-wal"))
+        #expect(home.databaseStamp == closed)
+    }
+
     @Test(arguments: ["data/jobs.db-wal", "data/jobs.db"])
     func aWriteToTheDatabaseIsNoticed(_ file: String) async throws {
         #expect(try await isNoticed(home.databaseChanges(latency: 0.1), writing: file, within: .seconds(10)))

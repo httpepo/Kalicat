@@ -31,7 +31,7 @@ struct AttentionSection: View {
                     }
                 } action: {
                     if let fix = item.fix {
-                        FixButton(fix: fix, home: model.home)
+                        FixButton(fix: fix, model: model)
                     }
                 }
             }
@@ -47,15 +47,21 @@ private struct FixButton: View {
     private static let modelApp = "app.omlx"
 
     let fix: Attention.Fix
-    let home: KalicoHome
+    let model: KalicoModel
+    @Environment(JobsModel.self) private var jobs
 
     var body: some View {
         switch fix {
         case let .edit(file):
-            Button(file.editTitle) { open(home.url(of: file)) }
+            Button(file.editTitle) { open(model.home.url(of: file)) }
         case .openModelApp:
             if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.modelApp) {
                 Button("Abrir oMLX") { open(app) }
+            }
+        case let .openJobs(group):
+            Button(group == .failed ? "Ver as falhas" : "Ver as vagas") {
+                jobs.group = group
+                model.screen = .jobs
             }
         }
     }

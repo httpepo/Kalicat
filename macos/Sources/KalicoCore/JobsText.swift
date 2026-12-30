@@ -1,0 +1,176 @@
+extension JobGroup {
+    public var title: String {
+        switch self {
+        case .needsYou: "Precisa de você"
+        case .queue: "Na fila"
+        case .failed: "Falharam"
+        case .unfit: "Não combinaram"
+        case .out: "Fora das regras"
+        }
+    }
+
+    public var emptyTitle: String {
+        switch self {
+        case .needsYou: "Nada precisa de você"
+        case .queue: "Nenhuma vaga na fila"
+        case .failed: "Nenhum envio falhou"
+        case .unfit: "Nenhuma vaga recusada pelo currículo"
+        case .out: "Nenhuma vaga fora das regras"
+        }
+    }
+
+    public var emptyText: String {
+        switch self {
+        case .needsYou: "Vagas com uma dúvida ou um formulário que só você resolve aparecem aqui."
+        case .queue: "Vagas novas esperam a avaliação aqui. As que combinam com seu currículo ficam até o envio."
+        case .failed: "Quando um envio dá erro, a vaga aparece aqui com o motivo."
+        case .unfit: "Vagas dos últimos \(JobsReport.days) dias que pedem o que seu currículo não tem aparecem aqui."
+        case .out:
+            "Vagas dos últimos \(JobsReport.days) dias recusadas pelas suas regras, já fechadas ou de empresas "
+                + "que já têm seu currículo aparecem aqui."
+        }
+    }
+}
+
+extension JobStatus {
+    var why: String {
+        switch self {
+        case .new: "Ainda vai ser avaliada"
+        case .queued: "Vai ser enviada"
+        case .reviewGeo: "Dúvida de local ou visto"
+        case .gapPartial: "Falta um requisito"
+        case .skippedTextareas: "Pede respostas escritas"
+        case .skippedLowConfidence: "Falta uma resposta pronta"
+        case .skippedDomain: "Só dá para enviar à mão"
+        case .skippedCaptcha: "Pediu captcha ou código SMS"
+        case .skippedLogin: "Pede uma conta no site"
+        case .skippedMedia: "Pede vídeo ou teste"
+        case .skippedFormat: "Pede outro arquivo"
+        case .failed: "O envio deu erro"
+        case .rejected: "Não combina com o currículo"
+        case .skippedRules: "Não passou nas suas regras"
+        case .skippedCooldown: "A empresa já tem seu currículo"
+        case .skippedClosed: "A vaga já fechou"
+        }
+    }
+}
+
+extension FoundJob {
+    public var why: String {
+        afterSubmit ? "Pode ter chegado à empresa" : status.why
+    }
+}
+
+extension JobAction {
+    public func title(in group: JobGroup) -> String {
+        switch self {
+        case .requeue: group == .unfit ? "Avaliar de novo" : "Mandar para a fila"
+        case .markApplied: "Já me candidatei"
+        }
+    }
+}
+
+extension JobCommand {
+    private var isReevaluation: Bool {
+        jobs.first?.group == .unfit
+    }
+
+    private var count: String {
+        Phrasing.count(jobs.count, "vaga", "vagas")
+    }
+
+    public var title: String {
+        action.title(in: isReevaluation ? .unfit : .queue)
+    }
+
+    public var progress: String {
+        switch action {
+        case .requeue: "Mandando \(count) para \(isReevaluation ? "avaliação" : "a fila")…"
+        case .markApplied: "Marcando \(count)…"
+        }
+    }
+
+    public var question: String {
+        switch (action, jobs.count) {
+        case (.requeue, 1): "Enviar de novo para \(jobs[0].company)?"
+        case (.requeue, _): "Mandar \(count) para a fila?"
+        case (.markApplied, 1): "Você já se candidatou a esta vaga?"
+        case (.markApplied, _): "Você já se candidatou a estas \(count)?"
+        }
+    }
+
+    public func warning(cooldownDays: Int, _ phrasing: Phrasing) -> String {
+        switch action {
+        case .requeue:
+            let companies = jobs.filter(\.afterSubmit).map(\.company)
+            let mayHaveArrived = companies.count == 1
+                ? "A candidatura para \(phrasing.list(companies)) pode ter chegado."
+                : "As candidaturas para \(phrasing.list(companies)) podem ter chegado."
+            return "\(mayHaveArrived) Confira seu e-mail antes, para não enviar o currículo duas vezes."
+        case .markApplied:
+            let companies = phrasing.list(jobs.map(\.company))
+            let leaves = jobs.count == 1 ? "A vaga sai desta lista." : "As vagas saem desta lista."
+            return "O Kalico não vai enviar currículo para \(companies) nos próximos \(cooldownDays) dias. \(leaves)"
+        }
+    }
+
+    fileprivate var whatFailed: String {
+        switch action {
+        case .requeue: isReevaluation ? "mandar para avaliação" : "mandar para a fila"
+        case .markApplied: "marcar"
+        }
+    }
+
+    fileprivate func refused(_ refusals: Int) -> String {
+        let (one, many) = switch action {
+        case .requeue:
+            isReevaluation
+                ? ("não voltou para avaliação", "não voltaram para avaliação")
+                : ("não foi para a fila", "não foram para a fila")
+        case .markApplied: ("não foi marcada", "não foram marcadas")
+        }
+        guard jobs.count > 1 else { return "A vaga \(one)" }
+        return Phrasing.count(refusals, "de \(count) \(one)", "de \(count) \(many)")
+    }
+}
+
+public struct JobsFailure: Equatable, Sendable {
+    public let title: String
+    public let message: String
+}
+
+extension JobsFailure {
+    private static let mostListed = 5
+    private static let longestReason = 160
+
+    init?(_ command: JobCommand, _ outcome: Result<[JobResult], EngineError>) {
+        switch outcome {
+        case let .failure(error):
+            self.init(title: "Não foi possível \(command.whatFailed)", message: error.explanation)
+        case let .success(results):
+            let refusals = zip(command.jobs, results).compactMap { job, result in
+                result.refusal.map { "\(job.company), \(job.title): \(Self.cut($0))" }
+            }
+            guard !refusals.isEmpty else { return nil }
+            let unlisted = refusals.count - Self.mostListed
+            let lines = refusals.prefix(Self.mostListed) + (unlisted > 0 ? ["E mais \(unlisted)."] : [])
+            self.init(title: command.refused(refusals.count), message: lines.joined(separator: "\n"))
+        }
+    }
+
+    private static func cut(_ reason: String) -> String {
+        reason.count > longestReason ? reason.prefix(longestReason) + "…" : reason
+    }
+}
+
+extension JobResult {
+    fileprivate var refusal: String? {
+        if !error.isEmpty {
+            error
+        } else if status == JobStatus.skippedRules.rawValue {
+            "fora das suas regras (\(detail))"
+        } else {
+            nil
+        }
+    }
+}

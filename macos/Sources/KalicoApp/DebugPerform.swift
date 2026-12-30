@@ -17,6 +17,9 @@ enum DebugPerform {
             describe(model)
             return model.statusError == nil && (try? model.setup?.get()) != nil
         }
+        if let isDone = await performOnJobs(action, model) {
+            return isDone
+        }
         guard let command = Command(action) else {
             print("unknown action \(action)")
             return false
@@ -32,6 +35,31 @@ enum DebugPerform {
         case nil:
             return false
         }
+    }
+
+    private static func performOnJobs(_ action: String, _ model: KalicoModel) async -> Bool? {
+        let parts = action.split(separator: ":", maxSplits: 1).map(String.init)
+        guard let name = parts.first, ["jobs", "requeue", "mark-applied"].contains(name) else { return nil }
+        let jobs = JobsModel(engine: model.engine, home: model.home)
+        await jobs.refresh()
+        if name != "jobs" {
+            let ids = parts.dropFirst().joined().split(separator: ",").compactMap { FoundJob.ID($0) }
+            let action: JobAction = name == "requeue" ? .requeue : .markApplied
+            await jobs.perform(JobCommand(action: action, jobs: jobs.jobs(Set(ids))))
+        }
+        for group in JobGroup.allCases {
+            print("\(group.title) \(jobs.report?[group].count ?? 0)")
+            for job in jobs.report?[group] ?? [] {
+                print("- #\(job.id) \(job.company), \(job.title). \(job.why)")
+            }
+        }
+        if let error = jobs.reportError {
+            print(error.explanation)
+        }
+        if let failure = jobs.failure {
+            print("\(failure.title)\n\(failure.message)")
+        }
+        return jobs.reportError == nil && jobs.failure == nil
     }
 
     private static func describe(_ model: KalicoModel) {

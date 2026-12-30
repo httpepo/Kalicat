@@ -33,6 +33,7 @@ final class KalicoModel {
 
     let home: KalicoHome
     let examples: URL
+    var screen = Screen.status
     private(set) var isReady: Bool
     private(set) var status: EngineStatus?
     private(set) var statusError: EngineError?
@@ -40,11 +41,11 @@ final class KalicoModel {
     private(set) var isCheckingSetup = false
     private(set) var running: Command?
     private(set) var failure: CommandFailure?
+    private(set) var databaseStamp: FileStamp?
 
-    @ObservationIgnored private let engine: EngineClient
+    @ObservationIgnored let engine: EngineClient
     @ObservationIgnored private let statusRefresh = SerialRefresh()
     @ObservationIgnored private let setupRefresh = SerialRefresh()
-    @ObservationIgnored private var databaseStamp: FileStamp?
     @ObservationIgnored private var lastSetupRun: SetupRun?
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment, bundle: Bundle = .main) {
@@ -54,6 +55,9 @@ final class KalicoModel {
         let executable = environment["KALICO_ENGINE"].map { URL(filePath: $0) }
             ?? bundle.bundleURL.appending(path: "Contents/Helpers/job-engine")
         engine = EngineClient(executable: executable, home: home.folder)
+        #if DEBUG
+        screen = environment["KALICO_SCREEN"].flatMap(Screen.init) ?? screen
+        #endif
     }
 
     var health: Health? {

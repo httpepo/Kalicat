@@ -3,7 +3,7 @@ import Foundation
 public struct EngineClient: Sendable {
     private let executable: URL
     private let home: URL
-    private let timeout: Duration
+    let timeout: Duration
     private let importTimeout: Duration
 
     public init(
@@ -59,7 +59,7 @@ public struct EngineClient: Sendable {
         try await EngineProcess.text(run(arguments, timeout: timeout))
     }
 
-    private func run(_ arguments: [String], timeout: Duration) async throws(EngineError) -> Data {
+    func run(_ arguments: [String], timeout: Duration) async throws(EngineError) -> Data {
         try await EngineProcess(executable: executable, home: home, arguments: arguments, timeout: timeout).run()
     }
 }

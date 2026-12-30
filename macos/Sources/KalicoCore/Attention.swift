@@ -22,6 +22,7 @@ public struct Attention: Equatable, Identifiable, Sendable {
     public enum Fix: Equatable, Sendable {
         case edit(ConfigFile)
         case openModelApp
+        case openJobs(JobGroup)
     }
 
     public let id: Subject
@@ -123,7 +124,7 @@ extension Attention {
         return Attention(
             id: .failedApplications, severity: .problem,
             title: Phrasing.count(status.failed.count, "candidatura falhou", "candidaturas falharam"),
-            detail: sentences.joined(separator: " "),
+            detail: sentences.joined(separator: " "), fix: .openJobs(.failed),
         )
     }
 
@@ -147,6 +148,7 @@ extension Attention {
             id: .review, severity: .warning,
             title: Phrasing.count(status.review.count, "vaga espera sua decisão", "vagas esperam sua decisão"),
             detail: "\(phrasing.list(status.review.map(\.company))). A dúvida é sobre local, visto ou requisitos.",
+            fix: .openJobs(.needsYou),
         )
     }
 

@@ -92,6 +92,11 @@ copy counts: editing `config/` here no longer changes what the app does.
 turns the two agents below on and off. They keep working after you close the app. **Pausar envios**
 finishes the application in progress and holds the next ones, while the search for jobs goes on.
 
+**Vagas** lists the jobs found in the last 30 days that did not get your resume, with the reason, in
+five groups: those that need you, the queue, those that failed, those your resume does not fit and
+those outside your rules. Queued, failed and held jobs stay in the list however old they are. You can
+open a posting, send jobs to the queue again, or say that you applied to them yourself.
+
 oMLX and Chrome stay separate apps, and `typst` and `pdftotext` still come from Homebrew. Status
 says when one of them is missing.
 
@@ -107,12 +112,14 @@ says when one of them is missing.
 ./bin/job-engine mark-applied 42         # you applied to job 42 by hand: SUBMITTED, company cooldown
 ./bin/job-engine status                  # quota, pipeline, queue, failed jobs, applications, sources, breakers
 ./bin/job-engine status --review         # jobs the auditor left for you (REVIEW_GEO, GAP_PARTIAL)
+./bin/job-engine jobs                    # every job without an application and why (--days 30)
 ./bin/job-engine pause                   # hold the next applications; collect and match go on
 ./bin/job-engine resume                  # apply again
 ./bin/job-engine import ~/old/kalico     # copy the config/ and data/ of another folder into this one
 ```
 
-`status --json` and `onboard --json` print the same reports for programs. The app reads them.
+`status`, `onboard` and `jobs` print the same reports for programs with `--json`, and `requeue <id>...`
+and `mark-applied <id>...` one result per job. The app reads them.
 
 Run a few `--dry-run`s first and look at the screenshots before letting it submit.
 
@@ -327,7 +334,7 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
 ```text
 cmd/job-engine/        entry point (signal-aware context)
 internal/cli/          Cobra commands: onboard, sync-visa-db, collect, match, apply, requeue, mark-applied,
-                       status, pause, resume, import, launchd
+                       jobs, status, pause, resume, import, launchd
 internal/app/          wiring of config, database and services
 internal/config/       strict YAML loaders + validation (unknown keys are errors)
 internal/db/           SQLite (modernc, WAL), migrations, jobs, applications, boards, visa, breakers
