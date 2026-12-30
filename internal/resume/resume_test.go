@@ -40,7 +40,7 @@ func testJob() *job.Job {
 func TestApplyKeepsOnlyCVContent(t *testing.T) {
 	c := cv()
 	ont := matcher.NewOntology(c)
-	p := &Tailoring{Title: "Staff iOS Architect", Summary: []string{"Kotlin expert with 12 years of SwiftUI."},
+	p := &Tailoring{Title: "Staff iOS Architect", Summary: []RewordedBullet{{ID: "cv", Text: "Kotlin expert with 12 years of SwiftUI."}},
 		SkillsOrder: []string{"SwiftUI", "Rust", "spm"}}
 	p.Bullets = []RewordedBullet{{ID: "e0b1"}, {ID: "e9b9"}}
 	sel := applyTo(c, ont, testJob(), p)
@@ -57,9 +57,9 @@ func TestApplyKeepsOnlyCVContent(t *testing.T) {
 	if ids := bulletIDs(sel.Bullets[0]); ids != "e0b1,e0b0,e0b2" {
 		t.Errorf("bullets = %s", ids)
 	}
-	good := &Tailoring{Title: "mobile engineer (ios)", Summary: []string{"SwiftUI and Swift engineer with 8 years of iOS apps."}}
+	good := &Tailoring{Title: "mobile engineer (ios)", Summary: []RewordedBullet{{ID: "cv", Text: "SwiftUI and Swift engineer with 8 years of iOS apps."}}}
 	sel = applyTo(c, ont, testJob(), good)
-	if sel.Title != "Mobile Engineer (iOS)" || sel.Summary != good.Summary[0] {
+	if sel.Title != "Mobile Engineer (iOS)" || sel.Summary != good.Summary[0].Text {
 		t.Errorf("valid proposal rejected: %+v", sel)
 	}
 	det := applyTo(c, ont, testJob(), nil)

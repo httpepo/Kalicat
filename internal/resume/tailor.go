@@ -21,7 +21,7 @@ import (
 // summary and the reworded bullets are the only free text and are validated.
 type Tailoring struct {
 	Title       string            `json:"title"`
-	Summary     []string          `json:"summary"`
+	Summary     []RewordedBullet  `json:"summary"`
 	SkillsOrder []string          `json:"skills_order"`
 	Projects    []string          `json:"projects"`
 	Bullets     []RewordedBullet  `json:"bullets"`
@@ -39,15 +39,18 @@ func (tl tailor) schema() json.RawMessage {
 		projects = append(projects, projectID(i))
 	}
 	text := map[string]any{"type": "string"}
+	reworded := func(ids []string) map[string]any {
+		return object(map[string]any{"id": map[string]any{"type": "string", "enum": ids}, "text": text})
+	}
 	properties := map[string]any{"title": text, "skills_order": map[string]any{"type": "array", "items": text},
-		"summary": map[string]any{"type": "array", "maxItems": maxSentences, "items": text}}
+		"summary": map[string]any{"type": "array", "maxItems": maxSentences,
+			"items": reworded(slices.Concat([]string{ownSummary}, bullets, projects))}}
 	if len(projects) > 0 {
 		properties["projects"] = map[string]any{"type": "array", "maxItems": tl.shownProjects(),
 			"items": map[string]any{"type": "string", "enum": projects}}
 	}
 	if len(bullets) > 0 {
-		properties["bullets"] = map[string]any{"type": "array", "items": object(map[string]any{
-			"id": map[string]any{"type": "string", "enum": bullets}, "text": text})}
+		properties["bullets"] = map[string]any{"type": "array", "items": reworded(bullets)}
 	}
 	raw, _ := json.Marshal(object(properties))
 	return raw
@@ -74,7 +77,7 @@ func (tl tailor) propose(ctx context.Context, model matcher.TwoStepLLM, j *job.J
 	var b strings.Builder
 	fmt.Fprintf(&b, "ALLOWED TITLES: %s\n", strings.Join(cv.Titles, " | "))
 	fmt.Fprintf(&b, "SKILLS: %s\n", strings.Join(tl.requested(tl.jobSkills(j), nil), ", "))
-	fmt.Fprintf(&b, "CURRENT SUMMARY: %s\n", strings.TrimSpace(cv.Summary))
+	fmt.Fprintf(&b, "CURRENT SUMMARY:\n  [%s] %s\n", ownSummary, strings.TrimSpace(cv.Summary))
 	for i, e := range cv.Experience {
 		fmt.Fprintf(&b, "EXPERIENCE %d: %s at %s\n", i, e.Title, e.Company)
 		for _, bl := range e.Bullets {
@@ -96,20 +99,23 @@ Plan the tailoring in plain text, in this order:
    using only words of the job title; otherwise, or when the job is in another language, the allowed title that fits best.
 4. A summary of at most 320 characters in two or three short sentences, one per line: the best proof for the first thing this team
    looks for, then the best proof for the second thing, both from step 2, and the strongest credential if it still
-   fits. Two different teams must never read the same summary. Use only facts above, with no new technologies,
-   numbers, employers, results or qualities, and no people or teams led unless a bullet says so.
+   fits. Two different teams must never read the same summary. Each sentence rewords one fact above, whose ID you write
+   before it (a bullet, a project or [%s]), and states only what that fact states: never join two facts in a sentence.
+   A project tells what the app does, not what its author did with it: open with Built and the name of the project.
+   Each sentence must make sense alone: name the employer or the project, never only "the app".
+   Use no new technologies, numbers, employers, results or qualities, and no people or teams led unless the fact says so.
 5. The skills ordered by relevance to the job (only names from SKILLS).
 6. The %d projects closest to what this team builds, closest first (only IDs of PROJECTS).
 7. For each experience, the bullets that matter most for this job, most relevant first (only IDs shown above, at most
    %d). After each ID write the bullet for this job in one sentence of at most 35 words: open with the fact that
-   matters to this team, cut the facts that do not, keep a number with everything it counts, and state only what the
-   bullet states.
+   matters to this team, cut the facts that do not, keep a number with everything it counts, keep every language of a
+   list or none, and state only what the bullet states.
    Example. Bullet: Built the checkout of a grocery app in UIKit with offline carts, Apple Pay and 300 unit tests.
    For a payments team: Added Apple Pay to the checkout of a grocery app, built in UIKit with 300 unit tests.
    For a reliability team: Kept carts working offline in the UIKit checkout of a grocery app, with 300 unit tests.
    Wrong: Built a scalable checkout to increase conversion. The bullet says neither scalable nor conversion.
 Write the summary and the bullets in the language of the CURRENT SUMMARY, even when the job is in another language.`,
-		tl.shownProjects(), maxBullets)
+		ownSummary, tl.shownProjects(), maxBullets)
 	var t Tailoring
 	if _, err := model.TwoStep(ctx, tailorSystem, prompt, tl.schema(), &t); err != nil {
 		return nil, err
@@ -170,18 +176,21 @@ func (tl tailor) apply(j *job.Job, t *Tailoring) Selection {
 	default:
 		sel.Notes = append(sel.Notes, fmt.Sprintf("title %q is neither an allowed variant nor the title of an iOS job", wanted))
 	}
-	// Summary: at most ~2 lines, only technologies, numbers and domains present in the CV.
+	// Summary: at most ~2 lines, each sentence stating only what its fact of the CV states.
 	var sentences []string
+	facts := tl.facts()
 	for i, s := range t.Summary {
-		why := checkSummary(cv, ont, s)
-		if why == "" {
-			why = t.Refused[sentenceID(i)]
+		why := t.Refused[sentenceID(i)]
+		if f, ok := facts[s.ID]; !ok {
+			why = fmt.Sprintf("cites %q, which is not in master_cv.yaml", s.ID)
+		} else if wrong := tl.check(j, f, s.Text); wrong != "" {
+			why = wrong
 		}
-		if why == "" && summaryRunes(append(sentences, s)) > maxSummaryRunes {
+		if why == "" && summaryRunes(append(sentences, sentence(s.Text))) > maxSummaryRunes {
 			why = "longer than two lines"
 		}
 		if why == "" {
-			sentences = append(sentences, oneLine(s))
+			sentences = append(sentences, sentence(s.Text))
 		} else {
 			sel.Notes = append(sel.Notes, "summary sentence rejected: "+why)
 		}
@@ -207,10 +216,10 @@ func (tl tailor) apply(j *job.Job, t *Tailoring) Selection {
 				if bl.ID == r.ID && !used[r.ID] && len(chosen) < maxBullets {
 					why := t.Refused[r.ID]
 					if why == "" {
-						why = tl.checkBullet(j, e, bl, r.Text)
+						why = tl.check(j, facts[bl.ID], r.Text)
 					}
 					if why == "" {
-						bl.Text = strings.TrimSpace(r.Text)
+						bl.Text = endingLike(bl.Text, r.Text)
 					} else {
 						sel.Notes = append(sel.Notes, "bullet "+bl.ID+" kept as written: "+why)
 					}
@@ -407,51 +416,6 @@ func contains(list []config.Bullet, id string) bool {
 		}
 	}
 	return false
-}
-
-// checkSummary enforces the deterministic rules on the rewritten summary.
-func checkSummary(cv *config.MasterCV, ont *matcher.Ontology, s string) string {
-	if len([]rune(s)) > maxSummaryRunes {
-		return "longer than two lines"
-	}
-	cand := matcher.CandidateSkills(ont, cv)
-	for skill := range ont.Extract(s) {
-		if !cand[skill] {
-			return "mentions " + skill + ", which is not in master_cv.yaml"
-		}
-	}
-	var corpus strings.Builder
-	corpus.WriteString(cv.Summary)
-	fmt.Fprintf(&corpus, " %d %s ", cv.Personal.YearsOfExperience, cvCorpus(cv))
-	for _, e := range cv.Experience {
-		corpus.WriteString(" " + e.Start + " " + e.End)
-		for _, b := range e.Bullets {
-			corpus.WriteString(" " + b.Text)
-		}
-	}
-	for _, s := range cv.Skills {
-		fmt.Fprintf(&corpus, " %g ", s.Years)
-	}
-	known := corpus.String()
-	for _, n := range numberRe.FindAllString(s, -1) {
-		if !strings.Contains(known, n) {
-			return "uses the number " + n + ", which is not in master_cv.yaml"
-		}
-	}
-	for _, e := range cv.Experience {
-		for _, b := range e.Bullets {
-			if cut, ok := partialCount(b.Text, s); ok {
-				return "drops part of " + cut
-			}
-		}
-	}
-	if domain, ok := unbackedDomain(cvCorpus(cv), s); ok {
-		return "claims " + domain + ", which is not in master_cv.yaml"
-	}
-	if word, ok := unbackedClaim(cvCorpus(cv), s); ok {
-		return fmt.Sprintf("claims %q, which is not in master_cv.yaml", word)
-	}
-	return ""
 }
 
 // businessDomains group the words that claim a business domain. A summary

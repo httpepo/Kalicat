@@ -128,14 +128,13 @@ func TestProjectsFollowTheJob(t *testing.T) {
 
 func TestSummaryClaimsAreBackedByTheCV(t *testing.T) {
 	c := fidelityCV()
-	ont := matcher.NewOntology(c)
-	if why := checkSummary(c, ont, "Experienced in building privacy‑centric, production‑grade mobile features."); !strings.Contains(why, "privacy") {
+	if why := checkSentence(c, "cv", "Experienced in building privacy‑centric, production‑grade mobile features."); !strings.Contains(why, "privacy") {
 		t.Errorf("privacy claim accepted: %q", why)
 	}
-	if why := checkSummary(c, ont, "Built healthcare and payments APIs and Swift apps."); why != "" {
+	if why := checkSentence(c, "e0b0", "Built healthcare and payments APIs in Scala."); why != "" {
 		t.Errorf("claims backed by the CV rejected: %q", why)
 	}
-	if why := checkSummary(c, ont, "Built reliable Swift apps."); !strings.Contains(why, "reliable") {
+	if why := checkSentence(c, "cv", "Built reliable Swift apps."); !strings.Contains(why, "reliable") {
 		t.Errorf("a quality the CV never mentions was accepted: %q", why)
 	}
 }

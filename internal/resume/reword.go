@@ -54,17 +54,20 @@ var claimFamilies = [][]string{
 	{"performant", "high performance"},
 	{"high quality"},
 	{"proven track record", "extensive"},
+	{"native", "natively"},
 }
+
+var useOfAProduct = []string{"used", "using", "utilized", "utilizing", "leveraged", "leveraging"}
 
 var leadsPeople = regexp.MustCompile(`\b(?:led|leads?|leading|managed?|manages|managing|headed|heading|directed|directing|supervised|supervising)` +
 	`(?: \S+){0,3}? (?:teams?|squads?|engineers|developers|people|staff)\b`)
 
-func unbackedClaim(corpus, text string) (string, bool) {
+func unbackedClaim(corpus, text string, families [][]string) (string, bool) {
 	claim, corpus := textutil.Padded(text), textutil.Padded(corpus)
 	if led := leadsPeople.FindString(claim); led != "" && !leadsPeople.MatchString(corpus) {
 		return led, true
 	}
-	for _, family := range claimFamilies {
+	for _, family := range families {
 		if word, ok := textutil.ContainsAnyPhrase(claim, family); ok {
 			if _, backed := textutil.ContainsAnyPhrase(corpus, family); !backed {
 				return word, true
@@ -75,6 +78,31 @@ func unbackedClaim(corpus, text string) (string, bool) {
 }
 
 var clauseEnd = regexp.MustCompile(`[,;:.()]`)
+
+var (
+	negations  = []string{"no", "without", "zero", "never"}
+	connectors = []string{"and", "or", "while", "using", "across", "for", "in", "on", "to", "that", "which", "from", "with", "by", "as", "at"}
+)
+
+func unbackedNegation(original, text string) (string, bool) {
+	corpus := textutil.Padded(original)
+	for _, clause := range clauseEnd.Split(text, -1) {
+		words := strings.Fields(textutil.Normalize(clause))
+		for i, w := range words {
+			if !slices.Contains(negations, w) {
+				continue
+			}
+			end := min(i+2, len(words))
+			for end < len(words) && !slices.Contains(connectors, words[end]) {
+				end++
+			}
+			if denied := strings.Join(words[i:end], " "); !textutil.ContainsPhrase(corpus, denied) {
+				return denied, true
+			}
+		}
+	}
+	return "", false
+}
 
 func partialCount(original, text string) (string, bool) {
 	counted := func(s string) map[string]string {
@@ -93,33 +121,59 @@ func partialCount(original, text string) (string, bool) {
 	return "", false
 }
 
-func (tl tailor) checkBullet(j *job.Job, e config.Experience, b config.Bullet, text string) string {
+type fact struct {
+	text, context string
+	claims        [][]string
+}
+
+const ownSummary = "cv"
+
+func (tl tailor) facts() map[string]fact {
+	cv := tl.cv
+	own := slices.Concat([]string{cv.Summary, cv.Personal.Headline, fmt.Sprintf("%d years", cv.Personal.YearsOfExperience)}, cv.Titles)
+	facts := map[string]fact{ownSummary: {strings.Join(own, "\n"), cvCorpus(cv), claimFamilies}}
+	for _, e := range cv.Experience {
+		for _, b := range e.Bullets {
+			facts[b.ID] = fact{e.Company + ": " + b.Text, positionText(e), claimFamilies}
+		}
+	}
+	for i, p := range cv.Projects {
+		text := p.Name + ": " + p.Summary
+		facts[projectID(i)] = fact{text, strings.Join(slices.Concat([]string{text}, p.Platforms, p.Skills), "\n"),
+			slices.Concat(claimFamilies, [][]string{useOfAProduct})}
+	}
+	return facts
+}
+
+func (tl tailor) check(j *job.Job, f fact, text string) string {
 	if text = strings.TrimSpace(text); text == "" {
 		return "no new text"
 	}
-	if n := len([]rune(text)); n > max(260, len([]rune(b.Text))*13/10) {
+	if n := len([]rune(text)); n > max(260, len([]rune(f.text))*13/10) {
 		return "longer than the original"
 	}
 	for _, n := range numberRe.FindAllString(text, -1) {
-		if !slices.Contains(numberRe.FindAllString(b.Text, -1), n) {
+		if !slices.Contains(numberRe.FindAllString(f.text, -1), n) {
 			return "adds the number " + n
 		}
 	}
-	if cut, ok := partialCount(b.Text, text); ok {
+	if cut, ok := partialCount(f.text, text); ok {
 		return "drops part of " + cut
 	}
-	position := positionText(e)
-	known := tl.ont.Set(position)
+	known := tl.ont.Set(f.context)
 	for skill := range tl.ont.Extract(text) {
 		if !known[skill] {
 			return "adds " + skill
 		}
 	}
-	if domain, ok := unbackedDomain(position, text); ok {
+	if domain, ok := unbackedDomain(f.context, text); ok {
 		return "adds the business domain " + domain
 	}
-	if word, ok := unbackedClaim(b.Text, text); ok {
+	if word, ok := unbackedClaim(f.text, text, f.claims); ok {
 		return fmt.Sprintf("claims %q", word)
+	}
+	if denied, ok := unbackedNegation(f.text, text); ok {
+		return fmt.Sprintf("claims %q", denied)
 	}
 	names := []string{j.Company}
 	for _, other := range tl.cv.Experience {
@@ -129,7 +183,7 @@ func (tl tailor) checkBullet(j *job.Job, e config.Experience, b config.Bullet, t
 		names = append(names, p.Name)
 	}
 	for _, name := range names {
-		if textutil.ContainsPhrase(textutil.Padded(text), name) && !textutil.ContainsPhrase(textutil.Padded(position), name) {
+		if textutil.ContainsPhrase(textutil.Padded(text), name) && !textutil.ContainsPhrase(textutil.Padded(f.context), name) {
 			return "names " + name
 		}
 	}
@@ -157,24 +211,32 @@ func (tl tailor) review(ctx context.Context, model Model, t *Tailoring) error {
 		seen[r.ID] = true
 		return repeated
 	})
-	var bullets []reviewedLine
+	facts := tl.facts()
+	var bullets, summary []reviewedLine
 	for _, r := range t.Bullets {
-		if original, ok := tl.cv.Bullet(r.ID); ok {
-			bullets = append(bullets, reviewedLine{r.ID, original.Text, r.Text})
+		if _, ok := tl.cv.Bullet(r.ID); ok {
+			bullets = append(bullets, reviewedLine{r.ID, facts[r.ID].text, r.Text})
 		}
 	}
-	facts := *tl.cv
-	facts.Skills = nil
-	source := cvCorpus(&facts)
-	var summary []reviewedLine
-	for i, sentence := range t.Summary {
-		summary = append(summary, reviewedLine{sentenceID(i), source, sentence})
+	for i, s := range t.Summary {
+		if f, ok := facts[s.ID]; ok {
+			summary = append(summary, reviewedLine{sentenceID(i), f.text, s.Text})
+		}
 	}
 	t.Refused = map[string]string{}
 	return errors.Join(t.compare(ctx, model, bullets), t.compare(ctx, model, summary))
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+func sentence(s string) string { return strings.TrimRight(oneLine(s), " .,;:!?") + "." }
+
+func endingLike(original, text string) string {
+	if text = sentence(text); !strings.HasSuffix(original, ".") {
+		return strings.TrimSuffix(text, ".")
+	}
+	return text
+}
 
 func addsNothing(verdict string) bool {
 	words := strings.Fields(textutil.Normalize(verdict))

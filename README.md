@@ -227,15 +227,14 @@ deterministic checks: `ALTA_ADERENCIA` (queued, resume compiled),
 
 **Resume.** A title from your list (or, for a job that involves iOS, the job's
 own title cleaned of locations and codes, never with a word it lacks), a
-two-line summary built from facts in the
-CV (a business domain the CV never mentions, such as "privacy", sends it back to
-the CV's own summary), exactly the CV skills the job asks for however many, with
+two-line summary whose sentences each reword one fact of the
+CV and are checked against that fact alone, so two projects never mix in one claim, exactly the CV skills the job asks for however many, with
 the alias the job uses ("Swift Concurrency (async/await)"), at most four bullets per
 position reworded for the job, and the `resume.max_projects` projects of `master_cv.yaml`
 closest to what the team builds. A reworded bullet is used only when it adds no technology,
-number, company, business domain or role to the original; a second pass of the model then
-compares the summary and every reworded bullet with the CV and refuses any purpose, result or
-quality the CV does not state. A refused bullet is printed as written in the CV and a refused
+number, company, business domain, role or denial ("no third-party dependencies") to the original; a second
+pass of the model then compares every sentence and bullet with its original and refuses any purpose, result or
+quality it does not state. A refused bullet is printed as written in the CV and a refused
 sentence leaves the summary; with fewer than two left, the CV's own summary is printed. Skills the job asks for that the CV lacks, and every other
 tailoring correction, come back as warnings in the application e-mail. Single-column Typst template, plain-text contact line, verified with
 `pdftotext` and < 2.5 MB.
