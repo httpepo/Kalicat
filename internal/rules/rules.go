@@ -122,7 +122,7 @@ func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision
 	return d
 }
 
-// salary rejects a posting whose annual pay floor is below salary_floor for
+// salary rejects a posting whose annual pay never reaches salary_floor for
 // its currency and workplace; postings without a readable salary pass.
 func (e *Engine) salary(p *job.Posting, region string) string {
 	s, ok := job.SalaryOf(p)
@@ -133,7 +133,8 @@ func (e *Engine) salary(p *job.Posting, region string) string {
 	if !ok {
 		return ""
 	}
-	if got := s.AnnualLowerBound(); got < floor {
+	lo, hi := s.AnnualRange()
+	if got := max(lo, hi); got < floor {
 		return fmt.Sprintf("salary: %s %.0f/year is below the %s floor of %.0f/year", s.Currency, got, region, floor)
 	}
 	return ""

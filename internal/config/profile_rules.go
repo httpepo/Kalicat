@@ -26,7 +26,7 @@ type GeoReview struct {
 }
 
 // SalaryFloor is the minimum annual salary per currency (ISO 4217 code),
-// compared with the lower bound of the posted range. Hybrid counts as
+// compared with the top of the posted range. Hybrid counts as
 // on-site; a currency without a floor is not filtered.
 type SalaryFloor struct {
 	Remote map[string]float64 `yaml:"remote"`

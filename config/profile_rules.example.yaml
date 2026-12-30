@@ -55,8 +55,8 @@ workplace_rules:
         allowed_languages: ["en"]
         block_terms: ["US Citizen Only", "Security Clearance"]
 
-# Minimum ANNUAL salary per currency (ISO 4217), compared with the lower bound
-# of the posted range (monthly x12, hourly x2080). Hybrid counts as on-site.
+# Minimum ANNUAL salary per currency (ISO 4217), compared with the top of the
+# posted range (monthly x12, hourly x2080). Hybrid counts as on-site.
 # Postings without a salary, or in a currency not listed, are not filtered.
 salary_floor:
   remote:

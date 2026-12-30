@@ -99,12 +99,19 @@ func TestSalaryFloorByWorkplace(t *testing.T) {
 		p      *job.Posting
 		accept bool
 	}{
-		{"remote euro below", withSalary("Remote - Europe", job.Remote, "€50K - €80K"), false},
+		{"remote euro below", withSalary("Remote - Europe", job.Remote, "€50K - €70K"), false},
+		{"remote euro reaching the floor", withSalary("Remote - Europe", job.Remote, "€50K - €80K"), true},
 		{"remote euro above", withSalary("Remote - Europe", job.Remote, "€75K - €90K"), true},
 		{"remote dollar above", withSalary("Remote, US", job.Remote, "$80K - $120K"), true},
-		{"remote dollar below", withSalary("Remote, US", job.Remote, "$60K - $80K"), false},
-		{"onsite dollar below", withSalary("San Francisco, CA", job.OnSite, "$180K - $250K"), false},
+		{"remote dollar below", withSalary("Remote, US", job.Remote, "$50K - $70K"), false},
+		{"onsite dollar below", withSalary("San Francisco, CA", job.OnSite, "$150K - $190K"), false},
+		{"onsite dollar reaching the floor", withSalary("San Francisco, CA", job.OnSite, "$196,000 - $230,000"), true},
+		{"onsite dollar ending at the floor", withSalary("San Francisco, CA", job.OnSite, "$150K - $200K"), true},
 		{"onsite dollar above", withSalary("San Francisco, CA", job.OnSite, "$210K - $250K"), true},
+		{"onsite start without an end", withSalary("San Francisco, CA", job.OnSite, "From $180K"), false},
+		{"onsite end without a start", withSalary("San Francisco, CA", job.OnSite, "Up to $250K"), true},
+		{"onsite single amount below", withSalary("San Francisco, CA", job.OnSite, "$180,000"), false},
+		{"onsite hourly reaching the floor", withSalary("San Francisco, CA", job.OnSite, "$80 - $100 per hour"), true},
 		{"pound has no floor", withSalary("Remote - Europe", job.Remote, "£40K - £50K"), true},
 		{"no salary", withSalary("Remote - Europe", job.Remote, ""), true},
 	}

@@ -148,7 +148,7 @@ on-site only in the allowed cities, or anywhere in a country listed without a ci
 and may block terms such as "US Citizen Only" unless sponsorship is offered), remote
 only in allowed regions/languages (offline language detection), no blocked terms,
 Brazil-remote only at whitelisted companies, at least one must-have stack term, and
-a posted salary range starting at or above `salary_floor` for its currency (monthly
+a posted salary range that reaches `salary_floor` for its currency (monthly
 ×12, hourly ×2080; postings without a salary pass). A posting that names a country
 but no city or workplace ("Brasil") is judged by that country's remote rules.
 
