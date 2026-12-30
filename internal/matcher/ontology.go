@@ -19,11 +19,13 @@ import (
 // AppKit <-> macOS, Swift Concurrency <-> async/await) plus the stacks that
 // matter for gating (React Native, Flutter, Kotlin...). Entries prefixed with
 // "=" are matched case-sensitively on the original text because their
-// lowercase form is an ordinary word ("Combine", "Realm", "React").
+// lowercase form is an ordinary word ("Realm", "React"). Those prefixed with
+// "~" are ordinary even when capitalized ("Medical, Dental, Vision"), so they
+// also need another technology in the same sentence.
 var vocabulary = []string{
 	"Swift|swift 5|swift 6", "Objective-C|objective c|objc|obj c", "SwiftUI", "UIKit", "AppKit|macos development",
 	"iOS|iphone os", "iPadOS|ipados", "macOS|mac os|mac os x|os x|osx", "watchOS|apple watch", "tvOS|apple tv", "visionOS|vision pro",
-	"Mac Catalyst|catalyst", "=Combine", "Swift Concurrency|async await|structured concurrency|swift actors",
+	"Mac Catalyst|catalyst", "~Combine", "Swift Concurrency|async await|structured concurrency|swift actors",
 	"Grand Central Dispatch|gcd", "Core Data|coredata", "SwiftData", "Core Animation", "Core Graphics|coregraphics",
 	"Core ML|coreml", "Create ML", "Core Location|corelocation", "AVFoundation|avkit", "ARKit", "RealityKit", "SceneKit",
 	"SpriteKit", "=Metal", "MapKit", "HealthKit", "CloudKit", "StoreKit|in app purchase|in app purchases",
@@ -33,7 +35,7 @@ var vocabulary = []string{
 	"UI Testing|ui tests", "TDD|test driven development", "Xcode", "=Instruments", "Swift Package Manager|spm",
 	"CocoaPods", "Carthage", "Fastlane", "TestFlight", "App Store Connect", "Tuist", "XcodeGen", "Bazel", "SwiftLint",
 	"CI/CD|continuous integration|continuous delivery|continuous deployment", "GitHub Actions", "Bitrise", "Xcode Cloud",
-	"Jenkins", "CircleCI", "REST|restful|rest api|rest apis", "GraphQL", "gRPC", "JSON", "WebSockets|websocket",
+	"Jenkins", "CircleCI", "=REST|restful|rest api|rest apis", "GraphQL", "gRPC", "JSON", "WebSockets|websocket",
 	"Firebase|crashlytics", "=Realm", "SQLite", "MVVM", "MVC", "VIPER", "The Composable Architecture|tca|composable architecture",
 	"Clean Architecture", "Coordinator Pattern|coordinators", "Redux", "RxSwift", "Alamofire", "SnapKit", "Lottie",
 	"Accessibility|voiceover|a11y", "Localization|internationalization|i18n|l10n", "Dependency Injection",
@@ -46,14 +48,18 @@ var vocabulary = []string{
 	"Machine Learning", "GraphQL Apollo|apollo graphql",
 	// Names that are also ordinary words ("a solid foundation", "cursor-based
 	// pagination", "dry run"): matched only as written.
-	"=Foundation", "=Foundation Models", "=Cursor", "=DRY",
+	"~Foundation", "=Foundation Models", "=Cursor", "=DRY", "~Vision", "~Accelerate",
 }
+
+var platforms = map[string]bool{"iOS": true, "iPadOS": true, "macOS": true, "watchOS": true, "tvOS": true, "visionOS": true, "Android": true}
 
 // Ontology maps skill phrases to canonical skill names.
 type Ontology struct {
 	phrases   []phrase                  // normalized, longest first
 	exact     map[string]*regexp.Regexp // case-sensitive canonical skills
-	canonical map[string]string         // normalized phrase -> canonical
+	ordinary  map[string]bool
+	longest   []string
+	canonical map[string]string // normalized phrase -> canonical
 	sorted    bool
 }
 
@@ -65,17 +71,20 @@ type phrase struct {
 // NewOntology builds the built-in vocabulary plus the master CV skills and
 // their aliases (mapped onto built-in canonicals when they overlap).
 func NewOntology(cv *config.MasterCV) *Ontology {
-	o := &Ontology{exact: map[string]*regexp.Regexp{}, canonical: map[string]string{}}
+	o := &Ontology{exact: map[string]*regexp.Regexp{}, ordinary: map[string]bool{}, canonical: map[string]string{}}
 	for _, entry := range vocabulary {
 		names := strings.Split(entry, "|")
 		canon := names[0]
-		if strings.HasPrefix(canon, "=") {
+		if prefix := canon[0]; prefix == '=' || prefix == '~' {
 			canon = canon[1:]
+			o.ordinary[canon] = prefix == '~'
+			o.longest = append(o.longest, canon)
 			o.exact[canon] = regexp.MustCompile(`\b` + regexp.QuoteMeta(canon) + `\b`)
 			names = names[1:]
 		}
 		o.add(canon, names...)
 	}
+	sort.SliceStable(o.longest, func(i, j int) bool { return len(o.longest[i]) > len(o.longest[j]) })
 	if cv != nil {
 		for _, s := range cv.Skills {
 			names := append([]string{s.Name}, s.Aliases...)
@@ -148,12 +157,40 @@ func (o *Ontology) Extract(text string) map[string]int {
 			padded = padded[:i] + strings.Repeat(" ", len(needle)) + padded[i+len(needle):]
 		}
 	}
-	for canon, re := range o.exact {
-		if n := len(re.FindAllStringIndex(text, -1)); n > 0 {
+	for _, canon := range o.longest {
+		name := " " + textutil.Normalize(canon) + " "
+		if !strings.Contains(padded, name) {
+			continue
+		}
+		n := 0
+		for _, sentence := range sentenceEnd.Split(text, -1) {
+			if hits := len(o.exact[canon].FindAllStringIndex(sentence, -1)); hits > 0 && (!o.ordinary[canon] || o.namesTechnology(sentence)) {
+				n += hits
+			}
+		}
+		if n > 0 {
 			out[canon] += n
+			padded = strings.ReplaceAll(padded, name, " ")
 		}
 	}
 	return out
+}
+
+var sentenceEnd = regexp.MustCompile(`[.!?]\s+|\n`)
+
+func (o *Ontology) namesTechnology(sentence string) bool {
+	padded := textutil.Padded(sentence)
+	for _, p := range o.phrases {
+		if !platforms[p.canonical] && strings.Contains(padded, " "+p.text+" ") {
+			return true
+		}
+	}
+	for canon, re := range o.exact {
+		if !o.ordinary[canon] && re.MatchString(sentence) {
+			return true
+		}
+	}
+	return false
 }
 
 // Set returns the canonical skills present in text.
