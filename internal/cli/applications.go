@@ -99,7 +99,10 @@ characters. An empty text clears the note.`, maxNoteCharacters),
 id. For a job Kalico found, use mark-applied. The company cooldown starts on
 --date, and the daily cap ignores the application. A posting collected later for
 the same company and title is merged into it. A text piped to stdin becomes the
-note.`,
+note.
+
+For an application an earlier Kalico sent, say how with --channel: it counts as
+one of the engine's own. --confirmed is the day the company confirmed it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			text, err := readPipedNote(cmd.InOrStdin())
@@ -129,6 +132,8 @@ note.`,
 	add.Flags().StringVar(&f.link, "link", "", "http or https address of the posting")
 	add.Flags().StringVar(&f.date, "date", "", "day you applied, YYYY-MM-DD (default today)")
 	add.Flags().StringVar(&f.column, "column", "", "sent, confirmed, interview, offer or closed (default sent)")
+	add.Flags().StringVar(&f.channel, "channel", job.ChannelManual, "how it was sent: manual, email or the site, like greenhouse")
+	add.Flags().StringVar(&f.confirmed, "confirmed", "", "day the company confirmed it, YYYY-MM-DD")
 
 	remove := &cobra.Command{
 		Use:   "remove <application id>",
@@ -220,12 +225,12 @@ func readPipedNote(in io.Reader) (string, error) {
 }
 
 type addFlags struct {
-	company, title, link, date, column string
+	company, title, link, date, column, channel, confirmed string
 }
 
 func (f addFlags) parse(now time.Time) (db.AppliedByHand, error) {
 	a := db.AppliedByHand{Company: strings.TrimSpace(f.company), Title: strings.TrimSpace(f.title),
-		Link: strings.TrimSpace(f.link), AppliedAt: now}
+		Link: strings.TrimSpace(f.link)}
 	if job.CompanyKey(a.Company) == "" || a.Title == "" {
 		return a, errors.New("give the --company and the --title")
 	}
@@ -238,15 +243,32 @@ func (f addFlags) parse(now time.Time) (db.AppliedByHand, error) {
 			return a, err
 		}
 	}
-	if f.date != "" && f.date != now.Format(time.DateOnly) {
-		if a.AppliedAt, err = time.ParseInLocation(time.DateOnly, f.date, now.Location()); err != nil {
-			return a, fmt.Errorf("--date %q is not a day as YYYY-MM-DD", f.date)
-		}
-		if a.AppliedAt.After(now) {
-			return a, fmt.Errorf("--date %s is in the future", f.date)
+	if f.channel != "" {
+		if a.Channel, err = job.ParseChannel(f.channel); err != nil {
+			return a, err
 		}
 	}
-	return a, nil
+	if a.AppliedAt, err = pastDay("--date", f.date, now); err != nil || f.confirmed == "" {
+		return a, err
+	}
+	if a.ConfirmedAt, err = pastDay("--confirmed", f.confirmed, now); err == nil && a.ConfirmedAt.Before(a.AppliedAt) {
+		err = fmt.Errorf("--confirmed %s is before the application", f.confirmed)
+	}
+	return a, err
+}
+
+func pastDay(flag, value string, now time.Time) (time.Time, error) {
+	if value == "" || value == now.Format(time.DateOnly) {
+		return now, nil
+	}
+	day, err := time.ParseInLocation(time.DateOnly, value, now.Location())
+	if err != nil {
+		return day, fmt.Errorf("%s %q is not a day as YYYY-MM-DD", flag, value)
+	}
+	if day.After(now) {
+		return day, fmt.Errorf("%s %s is in the future", flag, value)
+	}
+	return day, nil
 }
 
 func isWebLink(s string) bool {

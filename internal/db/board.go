@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -98,21 +99,27 @@ func (s *Store) editCard(ctx context.Context, id int64, set, value string) error
 }
 
 type AppliedByHand struct {
-	Company   string
-	Title     string
-	Link      string
-	Note      string
-	Stage     job.Column
-	AppliedAt time.Time
+	Company     string
+	Title       string
+	Link        string
+	Note        string
+	Channel     string
+	Stage       job.Column
+	AppliedAt   time.Time
+	ConfirmedAt time.Time
 }
 
 func (s *Store) AddCard(ctx context.Context, a AppliedByHand) (int64, error) {
 	var id int64
+	status := job.StatusSubmitted
+	if !a.ConfirmedAt.IsZero() {
+		status = job.StatusConfirmed
+	}
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		now, applied, key := s.Now().Unix(), a.AppliedAt.Unix(), job.CompanyKey(a.Company)
 		res, err := tx.ExecContext(ctx, `INSERT INTO jobs (source, external_id, company, company_key, title, url,
 			first_seen_at, last_seen_at, status, reason, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			sourceManual, rand.Text(), a.Company, key, a.Title, a.Link, now, now, string(job.StatusSubmitted), addedByHand, now)
+			sourceManual, rand.Text(), a.Company, key, a.Title, a.Link, now, now, string(status), addedByHand, now)
 		if err != nil {
 			return err
 		}
@@ -121,8 +128,9 @@ func (s *Store) AddCard(ctx context.Context, a AppliedByHand) (int64, error) {
 			return err
 		}
 		res, err = tx.ExecContext(ctx, `INSERT INTO applications (job_id, channel, status, detail, company_key, started_at,
-			finished_at, stage, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, jobID, job.ChannelManual,
-			string(job.StatusSubmitted), addedByHand, key, applied, applied, string(a.Stage), a.Note)
+			finished_at, confirmed_at, stage, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, jobID,
+			cmp.Or(a.Channel, job.ChannelManual), string(status), addedByHand, key, applied, applied, unix(a.ConfirmedAt),
+			string(a.Stage), a.Note)
 		if err != nil {
 			return err
 		}

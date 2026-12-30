@@ -250,6 +250,10 @@ func TestApplicationsRefusals(t *testing.T) {
 		{acme("--date", "13/12/2026"), "", "YYYY-MM-DD"},
 		{acme("--date", "2026-02-30"), "", "YYYY-MM-DD"},
 		{acme("--column", "entrevista"), "", "not a column"},
+		{acme("--channel", "fax"), "", "not a channel"},
+		{acme("--confirmed", "13/12/2026"), "", "YYYY-MM-DD"},
+		{acme("--confirmed", time.Now().AddDate(0, 0, 2).Format(time.DateOnly)), "", "future"},
+		{acme("--date", "2026-01-05", "--confirmed", "2026-01-04"), "", "before"},
 		{acme(), tooLong, "limit is 4000"},
 		{[]string{"note", "1"}, tooLong, "limit is 4000"},
 		{[]string{"note", "x"}, "x", "not an application id"},
@@ -272,6 +276,32 @@ func TestApplicationsRefusals(t *testing.T) {
 	}
 	if _, err := applications(t, dir, strings.NewReader(strings.TrimSuffix(tooLong, "é")), "note", "1"); err != nil {
 		t.Errorf("a note of 4000 characters: %v", err)
+	}
+}
+
+func TestAddTellsHowAnEarlierKalicoSentTheApplication(t *testing.T) {
+	dir := project(t)
+	for _, flags := range [][]string{
+		{"--company", "Acme", "--date", "2026-01-05", "--channel", "greenhouse", "--confirmed", "2026-01-06"},
+		{"--company", "Beta", "--date", "2026-01-04", "--channel", "email"},
+		{"--company", "Gamma", "--date", "2026-01-03", "--channel", "lever", "--confirmed", "2026-01-03", "--column", "closed"},
+		{"--company", "Delta", "--channel", "ashby", "--confirmed", time.Now().Format(time.DateOnly)},
+	} {
+		if _, err := applications(t, dir, strings.NewReader(""), append([]string{"add", "--title", "iOS Engineer"}, flags...)...); err != nil {
+			t.Fatalf("applications add %s: %v", strings.Join(flags, " "), err)
+		}
+	}
+	var got []string
+	for _, c := range boardOf(t, dir)[1:] {
+		confirmed := "-"
+		if !c.ConfirmedAt.IsZero() {
+			confirmed = c.ConfirmedAt.Format(time.DateOnly)
+		}
+		got = append(got, strings.Join([]string{c.Company, c.Channel, string(c.Column), confirmed}, " "))
+	}
+	want := []string{"Acme greenhouse confirmed 2026-01-06", "Beta email sent -", "Gamma lever closed 2026-01-03"}
+	if !slices.Equal(got, want) {
+		t.Errorf("board = %q, want %q", got, want)
 	}
 }
 
