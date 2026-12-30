@@ -60,6 +60,7 @@ func quietStatus(_ changes: [String: Any] = [:]) throws -> EngineStatus {
         "visa_sponsors": 0,
         "missing_skills": [],
         "activity": [],
+        "replies": [],
     ]
     let object = quiet.merging(changes) { _, new in new }
     return try .decode(JSONSerialization.data(withJSONObject: object))

@@ -2,6 +2,7 @@ import Foundation
 
 public struct Attention: Equatable, Identifiable, Sendable {
     public enum Subject: Hashable, Sendable {
+        case reply(Board.Card.ID)
         case setup
         case check(SetupCheck.Subject)
         case lastSearch
@@ -14,6 +15,7 @@ public struct Attention: Equatable, Identifiable, Sendable {
     }
 
     public enum Severity: Sendable {
+        case news
         case problem
         case warning
         case notice
@@ -23,6 +25,7 @@ public struct Attention: Equatable, Identifiable, Sendable {
         case edit(ConfigFile)
         case openModelApp
         case openJobs(JobGroup)
+        case openBoard(Board.Card.ID)
     }
 
     public let id: Subject
@@ -39,7 +42,18 @@ extension Attention {
         status: EngineStatus?,
         phrasing: Phrasing,
     ) -> [Attention] {
-        setupItems(setup) + (status.map { statusItems($0, phrasing) } ?? [])
+        (status.map { replies($0, phrasing) } ?? []) + setupItems(setup)
+            + (status.map { statusItems($0, phrasing) } ?? [])
+    }
+
+    private static func replies(_ status: EngineStatus, _ phrasing: Phrasing) -> [Attention] {
+        status.replies.map { reply in
+            Attention(
+                id: .reply(reply.applicationId), severity: .news, title: reply.kind.said(by: reply.company),
+                detail: "\(reply.title). O e-mail chegou \(phrasing.ago(reply.receivedAt)).",
+                fix: .openBoard(reply.applicationId),
+            )
+        }
     }
 
     private static func setupItems(_ setup: Result<[SetupCheck], EngineError>?) -> [Attention] {
@@ -77,7 +91,8 @@ extension Attention {
             ("A inteligência artificial não está pronta", "O Kalico usa o oMLX para avaliar as vagas.", .openModelApp)
         case .mailbox:
             ("O e-mail do Kalico não está pronto",
-             "Ele envia candidaturas por e-mail e recebe os códigos de segurança dos formulários.", .edit(.engine))
+             "Ele envia candidaturas por e-mail e recebe os códigos dos formulários e as respostas das empresas.",
+             .edit(.engine))
         case .typst:
             ("Falta o typst", "Ele monta o PDF do currículo. No Terminal, use brew install typst.", nil)
         case .pdftotext:
@@ -104,8 +119,10 @@ extension Attention {
 
     private static func lastSearch(_ status: EngineStatus) -> Attention? {
         guard let error = status.cycle?.error, !error.isEmpty else { return nil }
+        let onlyRepliesFailed = error.hasPrefix("replies failed:")
         return Attention(
-            id: .lastSearch, severity: .problem, title: "A última busca teve um erro",
+            id: .lastSearch, severity: .problem,
+            title: onlyRepliesFailed ? "Não foi possível ler as respostas das empresas" : "A última busca teve um erro",
             detail: "O Kalico tenta de novo na próxima busca.", engineMessage: error,
         )
     }

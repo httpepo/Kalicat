@@ -38,6 +38,10 @@ struct EngineStatusTests {
         #expect(status.boards == ["greenhouse": 2, "lever": 1])
         #expect(status.visaSponsors == 2)
         #expect(status.missingSkills == [.init(name: "GraphQL", jobs: 3), .init(name: "Fastlane", jobs: 2)])
+        #expect(try status.replies == [.init(
+            applicationId: 1, company: "Theta", title: "Senior iOS Engineer", kind: .interview,
+            receivedAt: date("2026-12-13T16:20:00Z"),
+        )])
     }
 
     @Test func decodesEveryKindOfActivity() throws {
@@ -57,6 +61,9 @@ struct EngineStatusTests {
         #expect(events.contains(.review(.init(
             jobId: 4, company: "Delta", title: "Senior iOS Developer",
             detail: "location: hybrid in Lisbon, relocation not stated",
+        ))))
+        #expect(events.contains(.replied(.rejection, .init(
+            jobId: 8, company: "Eta", title: "iOS Engineer", detail: "rejection",
         ))))
     }
 

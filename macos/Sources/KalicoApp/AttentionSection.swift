@@ -48,6 +48,7 @@ private struct FixButton: View {
 
     let fix: Attention.Fix
     let model: KalicoModel
+    @Environment(BoardModel.self) private var board
     @Environment(JobsModel.self) private var jobs
 
     var body: some View {
@@ -62,6 +63,11 @@ private struct FixButton: View {
             Button(group == .failed ? "Ver as falhas" : "Ver as vagas") {
                 jobs.group = group
                 model.screen = .jobs
+            }
+        case let .openBoard(card):
+            Button("Ver o cartão") {
+                board.select(card)
+                model.screen = .board
             }
         }
     }
@@ -87,6 +93,7 @@ extension ConfigFile {
 extension Attention {
     fileprivate var symbol: String {
         switch id {
+        case .reply: "envelope.fill"
         case .setup, .check, .lastSearch, .failedApplications: "exclamationmark.triangle.fill"
         case .pausedSite: "pause.circle.fill"
         case .review: "questionmark.circle.fill"
@@ -97,6 +104,7 @@ extension Attention {
 
     fileprivate var color: Color {
         switch severity {
+        case .news: .green
         case .problem: .red
         case .warning: .orange
         case .notice: .yellow

@@ -15,6 +15,7 @@ const (
 	ActivityConfirmed ActivityKind = "confirmed"
 	ActivityFailed    ActivityKind = "failed"
 	ActivityReview    ActivityKind = "review"
+	ActivityReply     ActivityKind = "reply"
 	ActivityNewJobs   ActivityKind = "new_jobs"
 )
 
@@ -31,7 +32,8 @@ type Activity struct {
 
 func (s *Store) RecentActivity(ctx context.Context, limit int) ([]Activity, error) {
 	var out []Activity
-	for _, read := range []func(context.Context, int) ([]Activity, error){s.applicationActivity, s.reviewActivity, s.collectionActivity} {
+	for _, read := range []func(context.Context, int) ([]Activity, error){s.applicationActivity, s.reviewActivity, s.replyActivity,
+		s.collectionActivity} {
 		latest, err := read(ctx, limit)
 		if err != nil {
 			return nil, err
@@ -67,20 +69,30 @@ func (s *Store) applicationActivity(ctx context.Context, limit int) ([]Activity,
 }
 
 func (s *Store) reviewActivity(ctx context.Context, limit int) ([]Activity, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, company, title, reason, updated_at FROM jobs WHERE status IN (?, ?)
+	return s.jobActivity(ctx, ActivityReview, `SELECT id, company, title, reason, updated_at FROM jobs WHERE status IN (?, ?)
 		ORDER BY updated_at DESC, id DESC LIMIT ?`, string(job.StatusReviewGeo), string(job.StatusGapPartial), limit)
+}
+
+func (s *Store) replyActivity(ctx context.Context, limit int) ([]Activity, error) {
+	return s.jobActivity(ctx, ActivityReply, `SELECT a.job_id, j.company, j.title, r.kind, r.received_at
+		FROM replies r JOIN applications a ON a.id = r.application_id JOIN jobs j ON j.id = a.job_id WHERE r.kind != ?
+		ORDER BY r.received_at DESC, r.rowid DESC LIMIT ?`, string(job.ReplyOther), limit)
+}
+
+func (s *Store) jobActivity(ctx context.Context, kind ActivityKind, query string, args ...any) ([]Activity, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var out []Activity
 	for rows.Next() {
-		a := Activity{Kind: ActivityReview}
-		var updated int64
-		if err := rows.Scan(&a.JobID, &a.Company, &a.Title, &a.Detail, &updated); err != nil {
+		a := Activity{Kind: kind}
+		var at int64
+		if err := rows.Scan(&a.JobID, &a.Company, &a.Title, &a.Detail, &at); err != nil {
 			return nil, err
 		}
-		a.At = time.Unix(updated, 0)
+		a.At = time.Unix(at, 0)
 		out = append(out, a)
 	}
 	return out, rows.Err()

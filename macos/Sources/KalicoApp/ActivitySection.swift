@@ -49,6 +49,7 @@ extension Activity {
         case .confirmed: "envelope.badge"
         case .failed: "exclamationmark.triangle"
         case .review: "questionmark.circle"
+        case .replied: "envelope"
         }
     }
 }

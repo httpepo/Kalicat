@@ -19,6 +19,7 @@ struct AttentionTests {
     @Test func theMostSeriousComesFirst() throws {
         let status = try quietStatus([
             "missing_skills": [["name": "GraphQL", "jobs": 3]],
+            "replies": [reply("Orchard Labs", "offer", card: 7), reply("Acme", "interview", card: 3)],
             "sources": [
                 source("himalayas", fetched: 0, error: "no route to host"),
                 source("workable", fetched: 0, error: "HTTP 429 Too Many Requests"),
@@ -35,11 +36,11 @@ struct AttentionTests {
         let problems = checks.filter { $0.state == .problem }.map(\.subject)
         let items = try items(status, setup: .success(checks))
 
-        #expect(items.map(\.id) == problems.map(Attention.Subject.check) + [
+        #expect(items.map(\.id) == [.reply(7), .reply(3)] + problems.map(Attention.Subject.check) + [
             .lastSearch, .failedApplications, .pausedSite("lever"), .review, .refusedSources, .failedSources,
             .missingSkills,
         ])
-        #expect(items.map(\.severity) == Array(repeating: .problem, count: problems.count + 2)
+        #expect(items.map(\.severity) == [.news, .news] + Array(repeating: .problem, count: problems.count + 2)
             + [.warning, .warning, .notice, .notice, .notice])
     }
 
@@ -130,9 +131,32 @@ struct AttentionTests {
         #expect(try only(["review": [job("Vela Robotics"), job("Cedar Bank")]]).title == "2 vagas esperam sua decisão")
     }
 
+    @Test func aCompanyThatWantsToTalkOpensItsCard() throws {
+        let invited = try only(["replies": [reply("Acme", "interview", card: 3)]])
+        #expect(invited.title == "Acme quer conversar com você")
+        #expect(invited.detail == "iOS Engineer. O e-mail chegou há 2 h.")
+        #expect(invited.fix == .openBoard(3))
+        #expect(try only(["replies": [reply("Acme", "offer", card: 3)]]).title == "Acme fez uma proposta")
+    }
+
+    @Test func aMailboxThatFailsIsNotAFailedSearch() throws {
+        func title(_ error: String) throws -> String {
+            try only(["cycle": ["started_at": "2026-12-13T14:40:00-03:00", "error": error]]).title
+        }
+        #expect(try title("replies failed: imap: connection refused")
+            == "Não foi possível ler as respostas das empresas")
+        #expect(try title("match failed: oMLX is off\nreplies failed: imap: connection refused")
+            == "A última busca teve um erro")
+    }
+
     @Test func failedAndReviewedJobsOpenOnTheirGroup() throws {
         #expect(try only(["failed": [failedJob("Kite Freight", afterSubmit: false)]]).fix == .openJobs(.failed))
         #expect(try only(["review": [job("Vela Robotics")]]).fix == .openJobs(.needsYou))
+    }
+
+    private func reply(_ company: String, _ kind: String, card: Int) -> [String: Any] {
+        ["application_id": card, "company": company, "title": "iOS Engineer", "kind": kind,
+         "received_at": "2026-12-13T13:00:00-03:00"]
     }
 
     private func source(_ name: String, fetched: Int, error: String) -> [String: Any] {
@@ -194,6 +218,18 @@ struct ActivityTextTests {
     ])
     func everyKindReadsAsASentence(_ kind: String, _ text: String) throws {
         let entry = try entry(kind, ["job_id": 8, "company": "Eta", "title": "iOS Engineer"])
+
+        #expect(try entry.text(phrasing()) == text)
+        #expect(entry.detail == nil)
+    }
+
+    @Test(arguments: [
+        ("interview", "Eta quer conversar com você"),
+        ("offer", "Eta fez uma proposta"),
+        ("rejection", "Eta recusou a candidatura"),
+    ])
+    func aReplySaysWhatTheCompanyWants(_ kind: String, _ text: String) throws {
+        let entry = try entry("reply", ["job_id": 8, "company": "Eta", "title": "iOS Engineer", "detail": kind])
 
         #expect(try entry.text(phrasing()) == text)
         #expect(entry.detail == nil)

@@ -61,6 +61,12 @@ func boardFixture(t *testing.T) *app.App {
 		clock = clock.Add(after)
 		check(a.Store.ConfirmApplication(ctx, id, jobID))
 	}
+	answered := func(id int64, ago time.Duration, kind job.ReplyKind, sender, subject string) {
+		t.Helper()
+		_, err := a.Store.SaveReply(ctx, db.Reply{MessageID: subject, ApplicationID: id, Kind: kind, Subject: subject,
+			Sender: sender, ReceivedAt: now.Add(-ago)})
+		check(err)
+	}
 	edit := func(id int64, to job.Column, note string) {
 		t.Helper()
 		check(a.Store.MoveCard(ctx, id, to))
@@ -74,6 +80,7 @@ func boardFixture(t *testing.T) *app.App {
 		ApplyEmail: "jobs@fable.example.com"}, "data/resumes/Fable_Audio_Senior_iOS_Engineer.pdf")
 	confirm(fable, fableJob, 7*time.Minute)
 	edit(fable, job.ColumnOffer, "Proposta por e-mail")
+	answered(fable, 20*time.Hour, job.ReplyOffer, "Nina Prado <nina@fable.example.com>", "Your offer from Fable Audio")
 	apply(150*time.Hour, job.StatusFailed, job.Posting{Source: "ashby", ATS: "ashby", Company: "Pinhole Cameras",
 		Title: "iOS Camera Engineer", URL: "https://jobs.example.com/pinhole"}, "data/resumes/Pinhole_Cameras_iOS_Camera_Engineer.pdf")
 	orchard, _ := apply(120*time.Hour, job.StatusSubmitted, job.Posting{Source: "greenhouse", ATS: "greenhouse", Company: "Orchard Labs",
@@ -84,16 +91,19 @@ func boardFixture(t *testing.T) *app.App {
 		Company: "Tidewater Maps", Title: "iOS Engineer, Offline", Location: "Remote - Europe", URL: "https://jobs.example.com/tidewater",
 		ApplyURL: "https://jobs.example.com/tidewater/apply"}, "data/resumes/Tidewater_Maps_iOS_Engineer_Offline.pdf")
 	confirm(tidewater, tidewaterJob, 42*time.Minute)
-	apply(3*time.Hour, job.StatusSubmitted, job.Posting{Source: "lever", ATS: "lever", Company: "Quill & Co",
+	answered(tidewater, 25*time.Hour, job.ReplyOther, "Tidewater Maps <no-reply@ats.example.com>", "Thank you for applying")
+	quill, _ := apply(3*time.Hour, job.StatusSubmitted, job.Posting{Source: "lever", ATS: "lever", Company: "Quill & Co",
 		Title: "Mobile Engineer (iOS)", Location: "Remote", URL: "https://jobs.example.com/quill"},
 		"data/resumes/Quill_Co_Mobile_Engineer_iOS.pdf")
+	answered(quill, 40*time.Minute, job.ReplyInterview, "Marta Reis <marta@quill.example.com>", "Can we talk on Thursday?")
 	clock = now.Add(-time.Hour)
 	check(a.Store.MarkApplied(ctx, vela.ID, markedByHand))
 	clock = now
 	brisa, err := addFlags{company: "Brisa Energia", title: "Desenvolvedor iOS", date: "2026-12-01", column: "closed"}.parse(boardNow(a))
 	check(err)
-	_, err = a.Store.AddCard(ctx, brisa)
+	byHand, err := a.Store.AddCard(ctx, brisa)
 	check(err)
+	answered(byHand, 30*time.Hour, job.ReplyRejection, "Brisa Energia <rh@brisa.example.com>", "Retorno sobre a sua candidatura")
 	return a
 }
 
@@ -121,7 +131,7 @@ func TestApplicationsTableHasALinePerCard(t *testing.T) {
 	want := []string{
 		"ID COLUMN AGE COMPANY TITLE CHANNEL NOTE",
 		"6 sent 1h00m Vela Robotics iOS Engineer manual",
-		"5 sent 3h00m Quill & Co Mobile Engineer (iOS) lever",
+		"5 interview 3h00m Quill & Co Mobile Engineer (iOS) lever",
 		"4 confirmed 1d2h Tidewater Maps iOS Engineer, Offline ashby",
 		"3 interview 5d0h Orchard Labs Senior Swift Engineer greenhouse Conversa com a Marta na quinta, 14h Levar o portfólio",
 		"1 offer 7d22h Fable Audio Senior iOS Engineer email Proposta por e-mail",

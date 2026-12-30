@@ -83,11 +83,17 @@ func TestRecentActivityTellsWhatHappenedToTheJobs(t *testing.T) {
 	if err := s.ConfirmApplication(ctx, confirmed, acme.ID); err != nil {
 		t.Fatal(err)
 	}
+	for clock, kind := range map[string]job.ReplyKind{"10:05": job.ReplyOther, "10:10": job.ReplyInterview, "10:20": job.ReplyRejection} {
+		at(clock)
+		saveReply(t, s, Reply{MessageID: clock, ApplicationID: confirmed, Kind: kind, ReceivedAt: *now})
+	}
 	at("10:30")
 	if _, err := s.StartApplication(ctx, zeta.ID, "lever", zeta.CompanyKey); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
+		"10:20 reply #1 Acme/iOS Engineer rejection",
+		"10:10 reply #1 Acme/iOS Engineer interview",
 		"10:00 confirmed #1 Acme/iOS Engineer",
 		"09:40 review #5 Epsilon/iOS Engineer asks for GraphQL",
 		"09:30 review #4 Delta/iOS Engineer hybrid in Lisbon",

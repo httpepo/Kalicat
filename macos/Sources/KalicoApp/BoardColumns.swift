@@ -140,6 +140,16 @@ private struct BoardCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 6))
             }
+            if let reply = card.reply {
+                HStack(spacing: 4) {
+                    Image(systemName: "envelope")
+                    Text(reply.kind.title)
+                    Spacer()
+                    Text(phrasing.ago(reply.receivedAt))
+                }
+                .font(.caption)
+                .lineLimit(1)
+            }
             HStack(spacing: 4) {
                 Image(systemName: card.isByHand ? "hand.raised" : "paperplane")
                 Text(card.channelName)

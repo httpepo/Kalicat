@@ -92,10 +92,11 @@ copy counts: editing `config/` here no longer changes what the app does.
 turns the two agents below on and off. They keep working after you close the app. **Pausar envios**
 finishes the application in progress and holds the next ones, while the search for jobs goes on.
 
-**Candidaturas** is a board of the applications sent. A card starts in Enviado and goes to Confirmado
-when the company's confirmation e-mail arrives. Drag it to Entrevista, Proposta or Encerrado, and
-write a note on it. Once you move a card, it stays where you put it. The + button adds an application
-you made outside Kalico, which starts the company cooldown like any other.
+**Candidaturas** is a board of the applications sent. A card starts in Enviado, goes to Confirmado when
+the company's confirmation e-mail arrives, and to Entrevista, Proposta or Encerrado when the company
+answers in the engine's mailbox. You can also drag it, and write a note on it. Once you move a card,
+it stays where you put it. The + button adds an application you made outside Kalico, which starts the
+company cooldown like any other.
 
 **Vagas** lists the jobs found in the last 30 days that did not get your resume, with the reason, in
 five groups: those that need you, the queue, those that failed, those your resume does not fit and
@@ -141,7 +142,7 @@ Run a few `--dry-run`s first and look at the screenshots before letting it submi
 This writes and loads two LaunchAgents in `~/Library/LaunchAgents`:
 
 - `com.jobengine.collect` — keeps `cycle --every 3600s` alive: `collect`, then `match --limit 20`,
-  every hour (`launchd install --interval 600` for every 10 minutes)
+  then the answers of companies, every hour (`launchd install --interval 600` for every 10 minutes)
 - `com.jobengine.apply` — keeps `apply --daemon` alive: one application every
   `application.min/max_interval_minutes` (random jitter, 20–40 min by default), freshest
   (<4h) first, at most `application.max_per_day` per local day (20 by default)
@@ -244,6 +245,12 @@ used with confidence ≥ 0.80. Greenhouse security codes (English or Portuguese)
 are read from the mailbox (every 5 s, up to 2 min); confirmation e-mails turn `SUBMITTED` into
 `CONFIRMED`. Three consecutive failures on one ATS pause that adapter for 24 h
 (`status --reset-breakers` resumes it).
+
+**Answers.** After `match`, each cycle reads the messages that arrived in the mailbox since the last
+one, 30 days back the first time. A message belongs to the latest application of the last 180 days
+to the company it names first. The local model reads it and answers with one word: interview, offer,
+rejection or other. A recruiter's question counts as an interview. The first three move the card on
+the board, unless you moved it yourself, and send an alert. Nothing in the mailbox is marked as read.
 
 ## Statuses
 
@@ -353,7 +360,7 @@ internal/geo/          offline country/region/city parsing
 internal/matcher/      dedup, ontology, Tversky, BM25F, RRF, auditor, pipeline
 internal/llm/          oMLX client (chat, two-step JSON, reranker)
 internal/resume/       tailoring, Typst compile, pdftotext validation
-internal/mail/         IMAP (codes, confirmations) and SMTP
+internal/mail/         IMAP (codes, confirmations, answers) and SMTP
 internal/applicator/   browser, pre-flight, form engine, adapters (greenhouse.go, lever.go,
                        ashby.go, workable.go), a11y fallback, letters, runner/daemon, requeue
 macos/                 Kalico.app: SwiftUI over the commands above (KalicoCore has no UI), Bundle/, scripts/
@@ -431,5 +438,5 @@ embeds its language models.
   after the submit click wait for a person, since the application may have arrived.
 - Alerts (`alerts` in engine.yaml, on by default): an e-mail to the engine's mailbox and a
   macOS banner for each application sent, requests refused as too many (at most every 2 h
-  per source), adapters paused by the circuit breaker and jobs sent to manual review. The
-  engine ignores its own alerts (`[Kalico]` subjects) when reading confirmations and codes.
+  per source), adapters paused by the circuit breaker, jobs sent to manual review and answers
+  of companies. The engine ignores its own alerts (`[Kalico]` subjects) when it reads the mailbox.

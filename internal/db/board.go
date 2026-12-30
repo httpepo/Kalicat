@@ -24,6 +24,7 @@ type Card struct {
 	ConfirmedAt time.Time  `json:"confirmed_at,omitzero"`
 	ResumePath  string     `json:"resume_path,omitempty"`
 	AddedByHand bool       `json:"added_by_hand"`
+	Reply       Reply      `json:"reply,omitzero"`
 }
 
 const (
@@ -38,11 +39,21 @@ var (
 )
 
 func (s *Store) Cards(ctx context.Context) ([]Card, error) {
+	return s.cards(ctx, `ORDER BY a.started_at DESC, a.id DESC`)
+}
+
+func (s *Store) CardsWithGoodNewsSince(ctx context.Context, since time.Time) ([]Card, error) {
+	return s.cards(ctx, `AND r.kind IN (?, ?) AND r.received_at >= ? ORDER BY r.received_at DESC, a.id DESC`,
+		string(job.ReplyInterview), string(job.ReplyOffer), since.Unix())
+}
+
+func (s *Store) cards(ctx context.Context, filterAndOrder string, args ...any) ([]Card, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.job_id, j.company, j.title, j.location,
 		CASE WHEN j.url = '' THEN j.apply_url ELSE j.url END, a.channel, a.stage, a.status, a.note, a.started_at,
-		a.confirmed_at, j.resume_path, j.source = ?
-		FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.status IN `+sentStatuses+`
-		ORDER BY a.started_at DESC, a.id DESC`, sourceManual)
+		a.confirmed_at, j.resume_path, j.source = ?,
+		COALESCE(r.kind, ''), COALESCE(r.subject, ''), COALESCE(r.sender, ''), r.received_at
+		FROM applications a JOIN jobs j ON j.id = a.job_id LEFT JOIN replies r ON r.message_id = `+latestReply+`
+		WHERE a.status IN `+sentStatuses+` `+filterAndOrder, append([]any{sourceManual}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -53,13 +64,14 @@ func (s *Store) Cards(ctx context.Context) ([]Card, error) {
 		var stage job.Column
 		var status job.Status
 		var applied int64
-		var confirmed sql.NullInt64
+		var confirmed, replied sql.NullInt64
 		if err := rows.Scan(&c.ID, &c.JobID, &c.Company, &c.Title, &c.Location, &c.Link, &c.Channel, &stage, &status,
-			&c.Note, &applied, &confirmed, &c.ResumePath, &c.AddedByHand); err != nil {
+			&c.Note, &applied, &confirmed, &c.ResumePath, &c.AddedByHand,
+			&c.Reply.Kind, &c.Reply.Subject, &c.Reply.Sender, &replied); err != nil {
 			return nil, err
 		}
-		c.Column = job.ColumnOf(stage, status)
-		c.AppliedAt, c.ConfirmedAt = time.Unix(applied, 0), fromUnix(confirmed)
+		c.Column = job.ColumnOf(stage, c.Reply.Kind, status)
+		c.AppliedAt, c.ConfirmedAt, c.Reply.ReceivedAt = time.Unix(applied, 0), fromUnix(confirmed), fromUnix(replied)
 		cards = append(cards, c)
 	}
 	return cards, rows.Err()

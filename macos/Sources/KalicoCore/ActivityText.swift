@@ -1,7 +1,7 @@
 extension Activity {
     public var detail: String? {
         switch event {
-        case .newJobs, .submitted, .confirmed: nil
+        case .newJobs, .submitted, .confirmed, .replied: nil
         case let .failed(posting), let .review(posting): posting.detail
         }
     }
@@ -14,6 +14,7 @@ extension Activity {
         case let .confirmed(posting): "\(posting.company) confirmou por e-mail que recebeu"
         case let .failed(posting): "Falhou: \(posting.company), \(posting.title)"
         case let .review(posting): "Espera sua decisão: \(posting.company), \(posting.title)"
+        case let .replied(kind, posting): kind.said(by: posting.company)
         }
     }
 }

@@ -41,9 +41,12 @@ type ChatRequest struct {
 	System      string
 	Prompt      string
 	Temperature float64
+	MaxTokens   int
 	// Schema, when set, asks oMLX for structured output (JSON schema).
 	Schema json.RawMessage
 }
+
+var ErrCutAnswer = errors.New("llm: the answer was cut at the token limit of oMLX")
 
 func (c *Client) omlx(ctx context.Context, method, path string, in, out any) error {
 	key := ""
@@ -142,6 +145,9 @@ func (c *Client) Chat(ctx context.Context, r ChatRequest) (string, error) {
 		"temperature":          r.Temperature,
 		"chat_template_kwargs": map[string]any{"enable_thinking": false},
 	}
+	if r.MaxTokens > 0 {
+		in["max_tokens"] = r.MaxTokens
+	}
 	if len(r.Schema) > 0 {
 		in["response_format"] = map[string]any{"type": "json_schema",
 			"json_schema": map[string]any{"name": "answer", "schema": r.Schema, "strict": true}}
@@ -159,7 +165,7 @@ func (c *Client) Chat(ctx context.Context, r ChatRequest) (string, error) {
 		return "", errors.New("llm: oMLX answered without a message")
 	}
 	if out.Choices[0].FinishReason == "length" {
-		return "", errors.New("llm: the answer was cut at the token limit of oMLX")
+		return "", ErrCutAnswer
 	}
 	return strings.TrimSpace(out.Choices[0].Message.Content), nil
 }

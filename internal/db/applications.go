@@ -113,6 +113,11 @@ func (s *Store) PendingConfirmations(ctx context.Context, since time.Time) ([]Ap
 	return s.applications(ctx, `WHERE a.status = ? AND a.started_at >= ?`, string(job.StatusSubmitted), since.Unix())
 }
 
+func (s *Store) SentSince(ctx context.Context, since time.Time) ([]Application, error) {
+	return s.applications(ctx, `WHERE a.status IN `+sentStatuses+` AND a.started_at >= ?
+		ORDER BY a.started_at DESC, a.id DESC`, since.Unix())
+}
+
 // RecentApplications lists the latest attempts for status reporting.
 func (s *Store) RecentApplications(ctx context.Context, limit int) ([]Application, error) {
 	return s.applications(ctx, `ORDER BY a.started_at DESC LIMIT ?`, limit)

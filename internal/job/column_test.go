@@ -2,23 +2,33 @@ package job
 
 import "testing"
 
-func TestColumnOfPutsTheUsersChoiceBeforeTheEnginesStatus(t *testing.T) {
+func TestColumnOfPutsTheUserThenTheReplyThenTheEngine(t *testing.T) {
 	for _, c := range []struct {
 		stage  Column
+		latest ReplyKind
 		status Status
 		want   Column
 	}{
-		{"", StatusSubmitted, ColumnSent},
-		{"", StatusConfirmed, ColumnConfirmed},
-		{ColumnSent, StatusConfirmed, ColumnSent},
-		{ColumnConfirmed, StatusSubmitted, ColumnConfirmed},
-		{ColumnInterview, StatusSubmitted, ColumnInterview},
-		{ColumnInterview, StatusConfirmed, ColumnInterview},
-		{ColumnOffer, StatusConfirmed, ColumnOffer},
-		{ColumnClosed, StatusSubmitted, ColumnClosed},
+		{"", "", StatusSubmitted, ColumnSent},
+		{"", "", StatusConfirmed, ColumnConfirmed},
+		{"", ReplyOther, StatusSubmitted, ColumnSent},
+		{"", ReplyOther, StatusConfirmed, ColumnConfirmed},
+		{"", ReplyInterview, StatusSubmitted, ColumnInterview},
+		{"", ReplyInterview, StatusConfirmed, ColumnInterview},
+		{"", ReplyOffer, StatusConfirmed, ColumnOffer},
+		{"", ReplyRejection, StatusSubmitted, ColumnClosed},
+		{"", ReplyRejection, StatusConfirmed, ColumnClosed},
+		{ColumnSent, "", StatusConfirmed, ColumnSent},
+		{ColumnSent, ReplyInterview, StatusConfirmed, ColumnSent},
+		{ColumnConfirmed, "", StatusSubmitted, ColumnConfirmed},
+		{ColumnInterview, "", StatusSubmitted, ColumnInterview},
+		{ColumnInterview, ReplyRejection, StatusConfirmed, ColumnInterview},
+		{ColumnOffer, "", StatusConfirmed, ColumnOffer},
+		{ColumnClosed, "", StatusSubmitted, ColumnClosed},
+		{ColumnClosed, ReplyOffer, StatusConfirmed, ColumnClosed},
 	} {
-		if got := ColumnOf(c.stage, c.status); got != c.want {
-			t.Errorf("ColumnOf(%q, %s) = %s, want %s", c.stage, c.status, got, c.want)
+		if got := ColumnOf(c.stage, c.latest, c.status); got != c.want {
+			t.Errorf("ColumnOf(%q, %q, %s) = %s, want %s", c.stage, c.latest, c.status, got, c.want)
 		}
 	}
 }

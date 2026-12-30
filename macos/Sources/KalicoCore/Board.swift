@@ -26,6 +26,14 @@ public struct Board: Decodable, Equatable, Sendable {
         public let confirmedAt: Date?
         public let resumePath: String?
         public let addedByHand: Bool
+        public let reply: Reply?
+    }
+
+    public struct Reply: Decodable, Equatable, Sendable {
+        public let kind: ReplyKind
+        public let subject: String
+        public let sender: String
+        public let receivedAt: Date
     }
 
     public let cooldownDays: Int

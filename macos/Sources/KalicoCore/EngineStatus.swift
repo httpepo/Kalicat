@@ -19,6 +19,7 @@ public struct EngineStatus: Decodable, Equatable, Sendable {
     public let visaSponsors: Int
     public let missingSkills: [MissingSkill]
     public let activity: [Activity]
+    public let replies: [Reply]
 
     public var isPaused: Bool {
         pausedSince != nil
@@ -135,5 +136,13 @@ extension EngineStatus {
     public struct MissingSkill: Decodable, Equatable, Sendable {
         public let name: String
         public let jobs: Int
+    }
+
+    public struct Reply: Decodable, Equatable, Sendable {
+        public let applicationId: Board.Card.ID
+        public let company: String
+        public let title: String
+        public let kind: ReplyKind
+        public let receivedAt: Date
     }
 }
