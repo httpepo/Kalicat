@@ -95,8 +95,9 @@ finishes the application in progress and holds the next ones, while the search f
 **Candidaturas** is a board of the applications sent. A card starts in Enviado, goes to Confirmado when
 the company's confirmation e-mail arrives, and to Entrevista, Proposta or Encerrado when the company
 answers in the engine's mailbox. You can also drag it, and write a note on it. Once you move a card,
-it stays where you put it. The + button adds an application you made outside Kalico, which starts the
-company cooldown like any other.
+it stays where you put it. After a month without news, a card goes to Encerrado with the tag Expirou. An
+invitation, an offer or a move of yours brings it back. The + button adds an application you made outside
+Kalico, which starts the company cooldown like any other.
 
 **Vagas** lists the jobs found in the last 30 days that did not get your resume, with the reason, in
 five groups: those that need you, the queue, those that failed, those your resume does not fit and

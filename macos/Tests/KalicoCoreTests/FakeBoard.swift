@@ -23,6 +23,7 @@ struct FakeBoard {
         for card in $(ls cards); do
             printf '%s{"id":%s,%s' "$separator" "$card" "$(cat cards/$card/details)"
             printf ',"column":"%s"' "$(cat cards/$card/column)"
+            if [ -e cards/$card/expired ]; then printf ',"expired":true'; else printf ',"expired":false'; fi
             if [ -s cards/$card/note ]; then printf ',"note":"%s"' "$(cat cards/$card/note)"; fi
             printf '}'
             separator=,
@@ -31,7 +32,7 @@ struct FakeBoard {
     }
     case "$2" in
     --json) answer=$(board); pause read; printf '%s' "$answer" ;;
-    move) pause move; echo "$4" > "cards/$3/column" ;;
+    move) pause move; echo "$4" > "cards/$3/column"; rm -f "cards/$3/expired" ;;
     note) text=$(cat); pause note; printf '%s' "$text" > "cards/$3/note" ;;
     remove) pause remove; rm -r "cards/$3" ;;
     add)
@@ -72,7 +73,7 @@ struct FakeBoard {
 
     func put(
         _ id: Board.Card.ID, _ company: String, in column: Board.Column = .sent, note: String = "",
-        byHand: Bool = false, resume: String? = nil,
+        byHand: Bool = false, resume: String? = nil, expired: Bool = false,
     ) throws {
         let details = """
         "company":"\(company)","title":"iOS Engineer","channel":"\(byHand ? "manual" : "lever")",\
@@ -82,6 +83,9 @@ struct FakeBoard {
         try write(details, to: file("cards/\(id)/details"))
         try write(column.rawValue, to: file("cards/\(id)/column"))
         try write(note, to: file("cards/\(id)/note"))
+        if expired {
+            try write("", to: file("cards/\(id)/expired"))
+        }
     }
 
     func column(of id: Board.Card.ID) throws -> String {

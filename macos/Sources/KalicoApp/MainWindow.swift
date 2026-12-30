@@ -92,6 +92,11 @@ struct MainWindow: View {
                 await jobs.refreshIfChanged()
             }
         }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                await board.refresh()
+            }
+        }
         .task(id: isVisible) {
             if isVisible {
                 await model.followEngine()

@@ -377,6 +377,33 @@ struct BoardModelTests {
         await model.refresh()
     }
 
+    @Test func movingAnExpiredCardTakesItsTagAtOnce() async throws {
+        try fake.put(4, "Delta", in: .closed, expired: true)
+        await model.refresh()
+        #expect(try card(4).tag != nil)
+        #expect(model.openCount == 2)
+
+        try fake.hold(.move)
+        model.move(4, to: .interview)
+        #expect(try card(4).tag == nil)
+        #expect(model.openCount == 3)
+        try fake.release(.move)
+        await model.refresh()
+        #expect(try card(4).column == .interview)
+        #expect(try card(4).tag == nil)
+    }
+
+    @Test func aRefusedMoveGivesTheTagBack() async throws {
+        try fake.put(4, "Delta", in: .closed, expired: true)
+        await model.refresh()
+        try fake.refuse(.move, "application #4: database is locked")
+        model.move(4, to: .interview)
+        await model.refresh()
+
+        #expect(try card(4).column == .closed)
+        #expect(try card(4).tag != nil)
+    }
+
     @Test func arrowsWalkTheColumnsThatHaveCards() async throws {
         try fake.put(4, "Delta", in: .interview)
         await model.refresh()

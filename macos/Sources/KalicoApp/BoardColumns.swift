@@ -131,6 +131,17 @@ private struct BoardCard: View {
                 }
                 .lineLimit(1)
             }
+            if let tag = card.tag {
+                HStack(spacing: 4) {
+                    Image(systemName: "hourglass.bottomhalf.filled")
+                    Text(tag)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(.quaternary, in: .capsule)
+            }
             if let note = card.note {
                 Text(note)
                     .font(.caption)

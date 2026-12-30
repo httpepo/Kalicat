@@ -104,6 +104,11 @@ func boardFixture(t *testing.T) *app.App {
 	byHand, err := a.Store.AddCard(ctx, brisa)
 	check(err)
 	answered(byHand, 30*time.Hour, job.ReplyRejection, "Brisa Energia <rh@brisa.example.com>", "Retorno sobre a sua candidatura")
+	cobalt, cobaltJob := apply(40*24*time.Hour, job.StatusSubmitted, job.Posting{Source: "greenhouse", ATS: "greenhouse",
+		Company: "Cobalt Notes", Title: "Senior iOS Engineer", Location: "Remote", URL: "https://jobs.example.com/cobalt"},
+		"data/resumes/Cobalt_Notes_Senior_iOS_Engineer.pdf")
+	confirm(cobalt, cobaltJob, 5*time.Minute)
+	clock = now
 	return a
 }
 
@@ -136,6 +141,7 @@ func TestApplicationsTableHasALinePerCard(t *testing.T) {
 		"3 interview 5d0h Orchard Labs Senior Swift Engineer greenhouse Conversa com a Marta na quinta, 14h Levar o portfólio",
 		"1 offer 7d22h Fable Audio Senior iOS Engineer email Proposta por e-mail",
 		"7 closed 12d15h Brisa Energia Desenvolvedor iOS manual",
+		"8 closed (expired) 40d0h Cobalt Notes Senior iOS Engineer greenhouse",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("table:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -281,11 +287,12 @@ func TestApplicationsRefusals(t *testing.T) {
 
 func TestAddTellsHowAnEarlierKalicoSentTheApplication(t *testing.T) {
 	dir := project(t)
+	day := func(ago int) string { return time.Now().AddDate(0, 0, -ago).Format(time.DateOnly) }
 	for _, flags := range [][]string{
-		{"--company", "Acme", "--date", "2026-01-05", "--channel", "greenhouse", "--confirmed", "2026-01-06"},
-		{"--company", "Beta", "--date", "2026-01-04", "--channel", "email"},
-		{"--company", "Gamma", "--date", "2026-01-03", "--channel", "lever", "--confirmed", "2026-01-03", "--column", "closed"},
-		{"--company", "Delta", "--channel", "ashby", "--confirmed", time.Now().Format(time.DateOnly)},
+		{"--company", "Acme", "--date", day(5), "--channel", "greenhouse", "--confirmed", day(4)},
+		{"--company", "Beta", "--date", day(6), "--channel", "email"},
+		{"--company", "Gamma", "--date", day(7), "--channel", "lever", "--confirmed", day(7), "--column", "closed"},
+		{"--company", "Delta", "--channel", "ashby", "--confirmed", day(0)},
 	} {
 		if _, err := applications(t, dir, strings.NewReader(""), append([]string{"add", "--title", "iOS Engineer"}, flags...)...); err != nil {
 			t.Fatalf("applications add %s: %v", strings.Join(flags, " "), err)
@@ -299,7 +306,7 @@ func TestAddTellsHowAnEarlierKalicoSentTheApplication(t *testing.T) {
 		}
 		got = append(got, strings.Join([]string{c.Company, c.Channel, string(c.Column), confirmed}, " "))
 	}
-	want := []string{"Acme greenhouse confirmed 2026-01-06", "Beta email sent -", "Gamma lever closed 2026-01-03"}
+	want := []string{"Acme greenhouse confirmed " + day(4), "Beta email sent -", "Gamma lever closed " + day(7)}
 	if !slices.Equal(got, want) {
 		t.Errorf("board = %q, want %q", got, want)
 	}

@@ -42,8 +42,9 @@ in a column: sent, confirmed, interview, offer or closed.
 
 An application starts in sent, goes to confirmed when the company's confirmation
 e-mail arrives, and to interview, offer or closed when the company answers. Once
-you move it, it stays where you put it. The column and the note are yours: they
-change neither the daily cap nor the company cooldown
+you move it, it stays where you put it. After a month without news it expires and
+goes to closed, until the company answers or you move it. The column and the note
+are yours: they change neither the daily cap nor the company cooldown
 (application.company_cooldown_days).
 
 --json prints the board as one JSON object (schema 1) for the macOS app.`,
@@ -172,7 +173,11 @@ func printApplications(cmd *cobra.Command, a *app.App, asJSON bool) error {
 	w := table(cmd.OutOrStdout())
 	fmt.Fprintln(w, "ID\tCOLUMN\tAGE\tCOMPANY\tTITLE\tCHANNEL\tNOTE")
 	for _, c := range cards {
-		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n", c.ID, c.Column, age(now, c.AppliedAt), textutil.Truncate(c.Company, 24),
+		column := string(c.Column)
+		if c.Expired {
+			column += " (expired)"
+		}
+		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n", c.ID, column, age(now, c.AppliedAt), textutil.Truncate(c.Company, 24),
 			textutil.Truncate(c.Title, 40), c.Channel, textutil.Truncate(strings.Join(strings.Fields(c.Note), " "), 60))
 	}
 	return w.Flush()

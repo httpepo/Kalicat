@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/httpepo/kalico/internal/job"
@@ -20,6 +21,7 @@ type Card struct {
 	Link        string     `json:"link,omitempty"`
 	Channel     string     `json:"channel"`
 	Column      job.Column `json:"column"`
+	Expired     bool       `json:"expired"`
 	Note        string     `json:"note,omitempty"`
 	AppliedAt   time.Time  `json:"applied_at"`
 	ConfirmedAt time.Time  `json:"confirmed_at,omitzero"`
@@ -50,7 +52,7 @@ func (s *Store) CardsWithGoodNewsSince(ctx context.Context, since time.Time) ([]
 
 func (s *Store) cards(ctx context.Context, filterAndOrder string, args ...any) ([]Card, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.job_id, j.company, j.title, j.location,
-		CASE WHEN j.url = '' THEN j.apply_url ELSE j.url END, a.channel, a.stage, a.status, a.note, a.started_at,
+		CASE WHEN j.url = '' THEN j.apply_url ELSE j.url END, a.channel, a.stage, a.staged_at, a.status, a.note, a.started_at,
 		a.confirmed_at, j.resume_path, j.source = ?,
 		COALESCE(r.kind, ''), COALESCE(r.subject, ''), COALESCE(r.sender, ''), r.received_at
 		FROM applications a JOIN jobs j ON j.id = a.job_id LEFT JOIN replies r ON r.message_id = `+latestReply+`
@@ -59,35 +61,47 @@ func (s *Store) cards(ctx context.Context, filterAndOrder string, args ...any) (
 		return nil, err
 	}
 	defer rows.Close()
+	now := s.Now()
 	cards := []Card{}
 	for rows.Next() {
 		var c Card
 		var stage job.Column
 		var status job.Status
 		var applied int64
-		var confirmed, replied sql.NullInt64
-		if err := rows.Scan(&c.ID, &c.JobID, &c.Company, &c.Title, &c.Location, &c.Link, &c.Channel, &stage, &status,
+		var staged, confirmed, replied sql.NullInt64
+		if err := rows.Scan(&c.ID, &c.JobID, &c.Company, &c.Title, &c.Location, &c.Link, &c.Channel, &stage, &staged, &status,
 			&c.Note, &applied, &confirmed, &c.ResumePath, &c.AddedByHand,
 			&c.Reply.Kind, &c.Reply.Subject, &c.Reply.Sender, &replied); err != nil {
 			return nil, err
 		}
 		c.Column = job.ColumnOf(stage, c.Reply.Kind, status)
 		c.AppliedAt, c.ConfirmedAt, c.Reply.ReceivedAt = time.Unix(applied, 0), fromUnix(confirmed), fromUnix(replied)
+		if c.Column != job.ColumnClosed && now.After(c.expiresAt(fromUnix(staged))) {
+			c.Column, c.Expired = job.ColumnClosed, c.Reply.Kind != job.ReplyRejection
+		}
 		cards = append(cards, c)
 	}
 	return cards, rows.Err()
 }
 
+func (c Card) expiresAt(movedAt time.Time) time.Time {
+	news := []time.Time{c.AppliedAt, c.ConfirmedAt, movedAt}
+	if c.Reply.Kind != job.ReplyRejection {
+		news = append(news, c.Reply.ReceivedAt)
+	}
+	return slices.MaxFunc(news, time.Time.Compare).AddDate(0, 1, 0)
+}
+
 func (s *Store) MoveCard(ctx context.Context, id int64, to job.Column) error {
-	return s.editCard(ctx, id, `stage = ?`, string(to))
+	return s.editCard(ctx, id, `stage = ?, staged_at = ?`, string(to), s.Now().Unix())
 }
 
 func (s *Store) SetCardNote(ctx context.Context, id int64, note string) error {
 	return s.editCard(ctx, id, `note = ?`, note)
 }
 
-func (s *Store) editCard(ctx context.Context, id int64, set, value string) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE applications SET `+set+` WHERE id = ? AND status IN `+sentStatuses, value, id)
+func (s *Store) editCard(ctx context.Context, id int64, set string, values ...any) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE applications SET `+set+` WHERE id = ? AND status IN `+sentStatuses, append(values, id)...)
 	if err != nil {
 		return err
 	}
@@ -115,6 +129,10 @@ func (s *Store) AddCard(ctx context.Context, a AppliedByHand) (int64, error) {
 	if !a.ConfirmedAt.IsZero() {
 		status = job.StatusConfirmed
 	}
+	var stagedAt time.Time
+	if a.Stage != "" {
+		stagedAt = s.Now()
+	}
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		now, applied, key := s.Now().Unix(), a.AppliedAt.Unix(), job.CompanyKey(a.Company)
 		res, err := tx.ExecContext(ctx, `INSERT INTO jobs (source, external_id, company, company_key, title, url,
@@ -128,9 +146,9 @@ func (s *Store) AddCard(ctx context.Context, a AppliedByHand) (int64, error) {
 			return err
 		}
 		res, err = tx.ExecContext(ctx, `INSERT INTO applications (job_id, channel, status, detail, company_key, started_at,
-			finished_at, confirmed_at, stage, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, jobID,
+			finished_at, confirmed_at, stage, staged_at, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, jobID,
 			cmp.Or(a.Channel, job.ChannelManual), string(status), addedByHand, key, applied, applied, unix(a.ConfirmedAt),
-			string(a.Stage), a.Note)
+			string(a.Stage), unix(stagedAt), a.Note)
 		if err != nil {
 			return err
 		}

@@ -35,6 +35,10 @@ struct CardInspector: View {
                 if let location = card.location {
                     LabeledContent("Local", value: location)
                 }
+            } footer: {
+                if card.expired {
+                    Text("Expirou: passou 1 mês sem novidade. Se a empresa responder, o cartão muda sozinho.")
+                }
             }
             if let reply = card.reply {
                 Section {

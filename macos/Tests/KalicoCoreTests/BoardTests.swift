@@ -6,7 +6,7 @@ struct BoardTests {
     private func board(_ changes: [String: Any]) throws -> Board {
         let card: [String: Any] = [
             "id": 1, "job_id": 1, "company": "Acme", "title": "iOS Engineer", "channel": "lever", "column": "sent",
-            "applied_at": "2026-12-13T11:00:00-03:00", "added_by_hand": false,
+            "expired": false, "applied_at": "2026-12-13T11:00:00-03:00", "added_by_hand": false,
         ]
         let cards = [card.merging(changes) { _, new in new }]
         return try .decode(JSONSerialization.data(withJSONObject: [
@@ -21,16 +21,18 @@ struct BoardTests {
         #expect(board.cooldownDays == 120)
         #expect(cards.map(\.company) == [
             "Vela Robotics", "Quill & Co", "Tidewater Maps", "Orchard Labs", "Fable Audio", "Brisa Energia",
+            "Cobalt Notes",
         ])
-        #expect(cards.map(\.column) == [.sent, .interview, .confirmed, .interview, .offer, .closed])
-        #expect(cards.map(\.addedByHand) == [false, false, false, false, false, true])
+        #expect(cards.map(\.column) == [.sent, .interview, .confirmed, .interview, .offer, .closed, .closed])
+        #expect(cards.map(\.expired) == [false, false, false, false, false, false, true])
+        #expect(cards.map(\.addedByHand) == [false, false, false, false, false, true, false])
         #expect(try cards[2] == .init(
             id: 4, company: "Tidewater Maps", title: "iOS Engineer, Offline", location: "Remote - Europe",
-            link: "https://jobs.example.com/tidewater", channel: "ashby", column: .confirmed, note: nil,
+            link: "https://jobs.example.com/tidewater", channel: "ashby", column: .confirmed, expired: false, note: nil,
             appliedAt: date("2026-12-12T16:00:00Z"), confirmedAt: date("2026-12-12T16:42:00Z"),
             resumePath: "data/resumes/Tidewater_Maps_iOS_Engineer_Offline.pdf", addedByHand: false, reply: nil,
         ))
-        #expect(cards.map(\.reply?.kind) == [nil, .interview, nil, nil, .offer, .rejection])
+        #expect(cards.map(\.reply?.kind) == [nil, .interview, nil, nil, .offer, .rejection, nil])
         #expect(try cards[1].reply == .init(
             kind: .interview, subject: "Can we talk on Thursday?", sender: "Marta Reis <marta@quill.example.com>",
             receivedAt: date("2026-12-13T17:20:00Z"),
@@ -65,6 +67,14 @@ struct BoardTests {
         ]
         #expect(try board(["column": "sent", "note": "Quinta, 14h", "reply": reply]).applications.first?.spokenState
             == "Enviado. Quer conversar. Quinta, 14h")
+    }
+
+    @Test func aCardThatExpiredSaysSo() throws {
+        let card = try #require(board(["column": "closed", "expired": true, "note": "Quinta, 14h"]).applications.first)
+
+        #expect(card.tag == "Expirou")
+        #expect(card.spokenState == "Encerrado. Expirou. Quinta, 14h")
+        #expect(try board(["column": "closed"]).applications.first?.tag == nil)
     }
 
     @Test func aColumnIsReadWithItsCount() {
