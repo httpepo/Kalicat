@@ -131,6 +131,45 @@ func TestSalaryGuardRefusesAnswersBelowTheFloor(t *testing.T) {
 	}
 }
 
+func TestOptionalSalaryFloorFollowsThePosting(t *testing.T) {
+	optional := false
+	floors := exampleFloors()
+	floors.Required = &optional
+	question := textField("What is your salary expectation?")
+	band := Field{ID: "b", Label: "Expected salary band", Tag: "select", Type: "select", Visible: true, Required: true,
+		Options: []Option{{"", "Please select"}, {"a", "$100,000 - $120,000"}, {"b", "$140,001 - $160,000"}, {"c", "$120,001 - $140,000"}}}
+	cases := []struct {
+		name, salary string
+		f            Field
+		want         string
+	}{
+		{"range below the floor", "$100,000 - $160,000", question, "USD 160,000+ per year"},
+		{"range reaching the floor", "$150,000 - $250,000", question, "USD 200,000+ per year"},
+		{"range above the floor", "$230,000 - $300,000", question, "USD 230,000+ per year"},
+		{"only a start", "From $150,000", question, "USD 200,000+ per year"},
+		{"no salary", "", question, "USD 200,000+ per year"},
+		{"range in another currency", "€60,000 - €80,000", textField("Expected salary in USD"), "USD 200,000+ per year"},
+		{"every option below the floor", "", band, "$140,001 - $160,000"},
+	}
+	for _, c := range cases {
+		sc := salaryContext{floor: floors, job: salaryJob("onsite:United States", "Denver, CO", c.salary)}
+		got, err := sc.answer(c.f)
+		if err != nil || got.Value != c.want {
+			t.Errorf("%s: answer = %q, %v; want %q", c.name, got.Value, err, c.want)
+		}
+		if why := sc.guard([]Answer{{Field: c.f, Value: got.Value, Source: sourceSalaryFloor}}); why != "" {
+			t.Errorf("%s: the guard refused its own answer: %s", c.name, why)
+		}
+	}
+	sc := salaryContext{floor: floors, job: salaryJob("onsite:United States", "Denver, CO", "$100,000 - $160,000")}
+	if why := sc.guard([]Answer{{Field: question, Value: "USD 160,000 per year", Source: "llm"}}); why != "" {
+		t.Errorf("the top of the posted range was refused: %s", why)
+	}
+	if why := sc.guard([]Answer{{Field: question, Value: "USD 90,000 per year", Source: "llm"}}); why == "" {
+		t.Error("the model asked for less than the posting pays and passed")
+	}
+}
+
 func TestSalaryAnswerIsNotFreeText(t *testing.T) {
 	f := Field{ID: "t", Label: annualSalaryQuestion, Tag: "textarea", Visible: true, Required: true}
 	if n := RequiredFreeText([]Field{f}, []Answer{{Field: f, Value: "GBP 70,000+ per year", Source: sourceSalaryFloor}}); n != 0 {

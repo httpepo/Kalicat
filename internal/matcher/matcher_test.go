@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -289,6 +290,48 @@ func TestGeoReviewInEnglishIsApplied(t *testing.T) {
 	}
 	if got, _ := store.GetJob(ctx, german.ID); got.Status != job.StatusReviewGeo {
 		t.Errorf("German geo review = %s %q", got.Status, got.Reason)
+	}
+}
+
+func TestOptionalSalaryFloorPutsBetterPaidJobsFirst(t *testing.T) {
+	for _, required := range []bool{true, false} {
+		ctx := context.Background()
+		store, err := db.Open(ctx, filepath.Join(t.TempDir(), "jobs.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer store.Close()
+		now := time.Now()
+		store.Now = func() time.Time { return now }
+		rules, err := config.LoadProfileRules(filepath.Join("..", "..", "config", "profile_rules.example.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules.SalaryFloor.Required = &required
+		add := func(company, salary string) *job.Job {
+			j := &job.Job{Posting: job.Posting{Source: "greenhouse", ExternalID: company, Company: company, Title: "Senior iOS Engineer",
+				Requirements: "- Swift, SwiftUI", Description: "Swift iOS app at " + company, PublishedAt: now.Add(-time.Hour), Salary: salary,
+				ApplyURL: "https://boards.greenhouse.io/embed/job_app?for=co&token=" + company}, Status: job.StatusNew, Region: "remote:United States"}
+			if err := store.InsertJob(ctx, j); err != nil {
+				t.Fatal(err)
+			}
+			return j
+		}
+		unknown, low, high := add("Alpha", ""), add("Beta", "$50K - $60K"), add("Gamma", "$90K - $120K")
+		eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
+		resume := &fakeResume{}
+		m := &Matcher{Store: store, CV: testCV(), Rules: rules, Settings: eng.Matching, Application: eng.Application, Resume: resume,
+			LLM: &fakeLLM{verdicts: map[string]Verdict{"Senior iOS Engineer": {Category: AltaAderencia, Confidence: 0.95, EvidenceSkills: []string{"Swift"}}}}}
+		if _, err := m.Run(ctx, 20); err != nil {
+			t.Fatal(err)
+		}
+		want := []int64{unknown.ID, low.ID, high.ID}
+		if !required {
+			want = []int64{high.ID, unknown.ID, low.ID}
+		}
+		if !slices.Equal(resume.built, want) {
+			t.Errorf("required %v: order %v, want %v", required, resume.built, want)
+		}
 	}
 }
 

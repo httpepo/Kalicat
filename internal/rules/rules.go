@@ -123,10 +123,11 @@ func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision
 }
 
 // salary rejects a posting whose annual pay never reaches salary_floor for
-// its currency and workplace; postings without a readable salary pass.
+// its currency and workplace; postings without a readable salary pass, and so
+// does every posting when the floor is not required.
 func (e *Engine) salary(p *job.Posting, region string) string {
 	s, ok := job.SalaryOf(p)
-	if !ok {
+	if !ok || !e.Rules.SalaryFloor.IsRequired() {
 		return ""
 	}
 	floor, ok := e.Rules.SalaryFloor.For(region, s.Currency)
@@ -288,6 +289,9 @@ func (e *Engine) visa(ctx context.Context, p *job.Posting, mode, text string) st
 	padded := textutil.Padded(text)
 	if phrase, refused := textutil.ContainsAnyPhrase(padded, visaNegative); refused {
 		return fmt.Sprintf("visa: the description refuses sponsorship (%q)", phrase)
+	}
+	if mode == config.VisaRefusalOnly {
+		return ""
 	}
 	if mode != config.VisaMentionOnly && e.Visa != nil {
 		approvals, found, err := e.Visa.VisaApprovals(ctx, p.Company)

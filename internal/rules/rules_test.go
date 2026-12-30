@@ -237,6 +237,46 @@ func TestSanFranciscoVisa(t *testing.T) {
 	}
 }
 
+func TestVisaRefusalOnlyMode(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	e.Rules.WorkplaceRules.OnsiteOrHybrid.Allowed = []config.OnsiteCity{
+		{Country: "Ireland", RequireVisaSponsorship: true, VisaCheckMode: config.VisaRefusalOnly, BlockTerms: []string{"Security Clearance"}}}
+	cases := []struct {
+		name, text string
+		accept     bool
+		reason     string
+	}{
+		{"nothing about visas", "", true, ""},
+		{"work authorization without a refusal", " You must be authorized to work in Ireland.", true, ""},
+		{"sponsorship offered", " Visa sponsorship available.", true, ""},
+		{"sponsorship refused", " We are unable to sponsor visas.", false, "refuses sponsorship"},
+		{"blocked term", " Security Clearance required.", false, "Security Clearance"},
+	}
+	for _, c := range cases {
+		p := posting("iOS Engineer", "Dublin, Ireland", job.OnSite, now.Add(-time.Hour))
+		p.Description += c.text
+		if d := e.Evaluate(ctx, p, now); d.Accept != c.accept || !strings.Contains(d.Reason, c.reason) {
+			t.Errorf("%s: %+v", c.name, d)
+		}
+	}
+}
+
+func TestOptionalSalaryFloorRejectsNothing(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	p := posting("iOS Engineer", "Remote - Europe", job.Remote, now.Add(-time.Hour))
+	p.Salary = "€30K - €40K"
+	if d := e.Evaluate(ctx, p, now); d.Accept {
+		t.Fatalf("a required floor must reject it: %+v", d)
+	}
+	optional := false
+	e.Rules.SalaryFloor.Required = &optional
+	if d := e.Evaluate(ctx, p, now); !d.Accept || d.Region != "remote:Europe" {
+		t.Errorf("optional floor: %+v", d)
+	}
+}
+
 func TestFreshness(t *testing.T) {
 	ctx := context.Background()
 	e, now := engine(t, "en")

@@ -322,6 +322,40 @@ func TestLLMAPIKey(t *testing.T) {
 	}
 }
 
+func TestOptionalRulesLoad(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "config", "profile_rules.example.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := func(old, new string) (*ProfileRules, error) {
+		text := strings.Replace(string(src), old, new, 1)
+		if text == string(src) && old != new {
+			t.Fatalf("%q is not in the example", old)
+		}
+		path := filepath.Join(t.TempDir(), ProfileRulesFile)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return LoadProfileRules(path)
+	}
+	if r, err := load("", ""); err != nil || !r.SalaryFloor.IsRequired() {
+		t.Errorf("the example must keep the floor required: %v", err)
+	}
+	if r, err := load("required: true", "required: false"); err != nil || r.SalaryFloor.IsRequired() {
+		t.Errorf("required: false did not make the floor optional: %v", err)
+	}
+	if r, err := load("  required: true\n", ""); err != nil || !r.SalaryFloor.IsRequired() {
+		t.Errorf("a floor without the key must stay required: %v", err)
+	}
+	r, err := load(`"uscis_db_or_jd_mention"`, `"jd_refusal"`)
+	if err != nil || r.WorkplaceRules.OnsiteOrHybrid.Allowed[1].VisaCheckMode != VisaRefusalOnly {
+		t.Errorf("jd_refusal: %v", err)
+	}
+	if _, err := load(`"uscis_db_or_jd_mention"`, `"whatever"`); err == nil {
+		t.Error("an unknown visa_check_mode loaded")
+	}
+}
+
 // One place decides which floor a job gets, for the
 // salary filter and for the salary expectation answers.
 func TestSalaryFloorFor(t *testing.T) {

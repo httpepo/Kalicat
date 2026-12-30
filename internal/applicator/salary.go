@@ -149,6 +149,18 @@ func (s salaryContext) postedStart(currency string) float64 {
 	return start
 }
 
+func (s salaryContext) minimum(currency string) (float64, bool) {
+	floor, ok := s.floor.For(s.region(), currency)
+	if !ok || s.floor.IsRequired() {
+		return floor, ok
+	}
+	if posted, found := job.SalaryOf(&s.job.Posting); found && posted.Currency == currency && posted.Max > 0 {
+		_, end := posted.AnnualRange()
+		floor = min(floor, end)
+	}
+	return floor, true
+}
+
 // period is the one the question names; otherwise monthly for Portuguese
 // questions and BRL (salaries are quoted per month in Brazil, as ParseSalary
 // already assumes), yearly for the rest.
@@ -163,7 +175,7 @@ func (s salaryContext) period(f Field, currency string) job.SalaryPeriod {
 	return job.PerYear
 }
 
-// answer builds the expectation for a salary field: the greater of the floor
+// answer builds the expectation for a salary field: the greater of the minimum
 // and the posted range start, in the field's currency and period.
 func (s salaryContext) answer(f Field) (salaryAnswer, error) {
 	name := fieldName(f)
@@ -171,13 +183,13 @@ func (s salaryContext) answer(f Field) (salaryAnswer, error) {
 	if !ok {
 		return salaryAnswer{}, skipSalary("%q: no currency to answer in (the question, the posting and the job country name none)", name)
 	}
-	floor, ok := s.floor.For(s.region(), currency)
+	floor, ok := s.minimum(currency)
 	if !ok {
 		return salaryAnswer{}, skipSalary("%q: no salary floor for %s in profile_rules.yaml", name, currency)
 	}
 	annual := max(floor, s.postedStart(currency))
 	if isChoice(f) {
-		o, ok := salaryOption(f.Options, currency, annual, s.countries())
+		o, ok := salaryOption(f.Options, currency, annual, !s.floor.IsRequired(), s.countries())
 		if !ok {
 			return salaryAnswer{}, skipSalary("%q: every option is below the floor of %s %.0f/year", name, currency, annual)
 		}
@@ -192,10 +204,10 @@ func (s salaryContext) answer(f Field) (salaryAnswer, error) {
 }
 
 // salaryOption picks the option whose range contains annual, else the
-// lowest range above it. Options without an amount in currency are ignored.
-func salaryOption(opts []Option, currency string, annual float64, countries []string) (Option, bool) {
-	var above Option
-	aboveStart := math.Inf(1)
+// lowest range above it, else, to settle, the highest below it. Options without an amount in currency are ignored.
+func salaryOption(opts []Option, currency string, annual float64, settle bool, countries []string) (Option, bool) {
+	var above, below Option
+	aboveStart, belowEnd := math.Inf(1), 0.0
 	for _, o := range opts {
 		r, ok := job.ParseSalary(o.Text, countries)
 		if !ok {
@@ -211,6 +223,12 @@ func salaryOption(opts []Option, currency string, annual float64, countries []st
 		if lo > annual && lo < aboveStart {
 			above, aboveStart = o, lo
 		}
+		if hi < annual && hi > belowEnd {
+			below, belowEnd = o, hi
+		}
+	}
+	if settle && math.IsInf(aboveStart, 1) {
+		return below, belowEnd > 0
 	}
 	return above, !math.IsInf(aboveStart, 1)
 }
@@ -238,21 +256,21 @@ func groupDigits(amount float64, sep string) string {
 	return b.String()
 }
 
-// guard refuses the answers that would ask for less than the floor: any
-// field about pay, whoever answered it (salary_floor, qa_memory.yaml, the
-// model). A typed amount must start at the floor; a chosen range only has to
+// guard refuses the answers that would ask for less than the minimum: any
+// field about pay, whoever answered it (a required salary_floor,
+// qa_memory.yaml, the model). A typed amount must start at the minimum; a chosen range only has to
 // reach it, since the candidate cannot pick a figure inside it. It returns
 // why ("" = every salary answer is fine).
 func (s salaryContext) guard(answers []Answer) string {
 	for _, a := range answers {
-		if !isSalaryField(a.Field) {
+		if !isSalaryField(a.Field) || (a.Source == sourceSalaryFloor && !s.floor.IsRequired()) {
 			continue
 		}
 		asked, ok := s.amountOf(a)
 		if !ok {
 			continue
 		}
-		floor, ok := s.floor.For(s.region(), asked.Currency)
+		floor, ok := s.minimum(asked.Currency)
 		if !ok {
 			continue
 		}

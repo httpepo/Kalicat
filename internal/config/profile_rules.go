@@ -29,9 +29,12 @@ type GeoReview struct {
 // compared with the top of the posted range. Hybrid counts as
 // on-site; a currency without a floor is not filtered.
 type SalaryFloor struct {
-	Remote map[string]float64 `yaml:"remote"`
-	Onsite map[string]float64 `yaml:"onsite"`
+	Required *bool              `yaml:"required"`
+	Remote   map[string]float64 `yaml:"remote"`
+	Onsite   map[string]float64 `yaml:"onsite"`
 }
+
+func (f SalaryFloor) IsRequired() bool { return f.Required == nil || *f.Required }
 
 // For returns the annual floor in currency for a job accepted under region:
 // the remote floors for "remote…" regions, the on-site ones otherwise.
@@ -81,6 +84,7 @@ const (
 	VisaUSCISOrMention = "uscis_db_or_jd_mention"
 	VisaUSCISOnly      = "uscis_db"
 	VisaMentionOnly    = "jd_mention"
+	VisaRefusalOnly    = "jd_refusal"
 )
 
 // OnsiteCity is an accepted on-site/hybrid location.
@@ -187,7 +191,7 @@ func (r *ProfileRules) validate() error {
 			switch c.VisaCheckMode {
 			case "":
 				r.WorkplaceRules.OnsiteOrHybrid.Allowed[i].VisaCheckMode = VisaUSCISOrMention
-			case VisaUSCISOrMention, VisaUSCISOnly, VisaMentionOnly:
+			case VisaUSCISOrMention, VisaUSCISOnly, VisaMentionOnly, VisaRefusalOnly:
 			default:
 				v.addf("onsite_or_hybrid.allowed[%d].visa_check_mode %q is unknown", i, c.VisaCheckMode)
 			}

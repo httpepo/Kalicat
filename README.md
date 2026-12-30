@@ -197,11 +197,13 @@ for Himalayas). `boards discovered` counts the boards learned all three ways.
 `max_age_hours` (date-only sources use the first time the engine saw the job),
 on-site only in the allowed cities, or anywhere in a country listed without a city
 (each entry may require H-1B history in the USCIS table or a sponsorship mention,
-and may block terms such as "US Citizen Only" unless sponsorship is offered), remote
+or, with `visa_check_mode: jd_refusal`, only turn down a posting that refuses
+sponsorship, and may block terms such as "US Citizen Only" unless sponsorship is offered), remote
 only in allowed regions/languages (offline language detection), no blocked terms,
 Brazil-remote only at whitelisted companies, at least one must-have stack term, and
 a posted salary range that reaches `salary_floor` for its currency (monthly
-×12, hourly ×2080; postings without a salary pass). A posting that names a country
+×12, hourly ×2080; postings without a salary pass). With `salary_floor.required: false`
+the salary turns nothing down. A posting that names a country
 but no city or workplace ("Brasil") is judged by that country's remote rules.
 
 **Match.** MinHash/LSH dedup (Jaccard ≥ 0.80, keeps the copy collected from the
@@ -212,7 +214,8 @@ certification; "or equivalent experience" never blocks) → skill ontology (Appl
 synonyms, optional ESCO) → Tversky (α 0.1, β 0.9) and weighted must-have coverage
 ≥ 75%, without the requirements listed in `ignored_gaps` → jobs without an automatic channel are set
 aside → BM25F (title 4×, requirements 2×, company 0.3×), ranked by
-RRF (k = 60), ×1.25 when ≤4h old → optional cross-encoder (top 60
+RRF (k = 60), ×1.25 when ≤4h old and ×1.25 when the pay reaches an optional
+`salary_floor` → optional cross-encoder (top 60
 → 35) → two-step LLM auditor (free-text analysis, then temperature-0 JSON) with
 deterministic checks: `ALTA_ADERENCIA` (queued, resume compiled),
 `REVISAO_MANUAL_GEO` (queued too when the posting's language is in
@@ -250,7 +253,8 @@ are never touched, diversity questions (English or Portuguese) are declined, "ho
 you hear about us" takes the company's site, else Other, else any option but a
 referral, salary expectations come from `salary_floor` (the greater of the floor
 and the start of the posted range, in the currency and period the question asks;
-an answer below the floor, from any source, skips the job), dropdowns are answered by clicking the matching option, unknown
+an answer below the floor, from any source, skips the job; an optional floor gives way
+to the top of a lower posted range, or to the highest option offered), dropdowns are answered by clicking the matching option, unknown
 fields go to the local model through Chrome's Accessibility Tree and are only
 used with confidence ≥ 0.80. Greenhouse security codes (English or Portuguese)
 are read from the mailbox (every 5 s, up to 2 min); confirmation e-mails turn `SUBMITTED` into

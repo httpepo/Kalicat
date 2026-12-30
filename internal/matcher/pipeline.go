@@ -147,7 +147,8 @@ func (m *Matcher) Run(ctx context.Context, limit int) (Result, error) {
 		return res, nil
 	}
 
-	// Stage 3: BM25F ranks through RRF, boosted when fresh.
+	// Stage 3: BM25F ranks through RRF, boosted when fresh or, with an optional
+	// salary_floor, when the pay reaches it.
 	jobsOnly := make([]*job.Job, len(survivors))
 	for i, c := range survivors {
 		jobsOnly[i] = c.job
@@ -157,6 +158,9 @@ func (m *Matcher) Run(ctx context.Context, limit int) (Result, error) {
 		c.score = fused[i]
 		if c.job.Age(now) <= ideal {
 			c.score *= m.Settings.FreshBoost
+		}
+		if m.preferredSalary(c.job) {
+			c.score *= salaryBoost
 		}
 		if err := m.Store.SetScore(ctx, c.job.ID, c.score); err != nil {
 			return res, err
@@ -235,6 +239,18 @@ func (m *Matcher) Run(ctx context.Context, limit int) (Result, error) {
 		}
 	}
 	return res, nil
+}
+
+const salaryBoost = 1.25
+
+func (m *Matcher) preferredSalary(j *job.Job) bool {
+	s, ok := job.SalaryOf(&j.Posting)
+	if !ok || m.Rules.SalaryFloor.IsRequired() {
+		return false
+	}
+	floor, ok := m.Rules.SalaryFloor.For(j.Region, s.Currency)
+	lo, hi := s.AnnualRange()
+	return ok && max(lo, hi) >= floor
 }
 
 // dropIgnoredGaps removes from the required skills those of
