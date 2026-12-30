@@ -261,7 +261,7 @@ func (b *Builder) render(sel Selection, j *job.Job) Data {
 		d.Volunteering = append(d.Volunteering, Volunteer{Role: r.Role, Organization: r.Organization, Dates: dates(r.Start, r.End)})
 	}
 	for _, l := range cv.Languages {
-		d.Languages = append(d.Languages, strings.TrimSpace(l.Name+" ("+l.Level+")"))
+		d.Languages = append(d.Languages, strings.TrimSpace(l.Label()))
 	}
 	// The template expects arrays, never null.
 	for _, s := range []*[]string{&d.Skills, &d.Awards, &d.Languages, &d.Certifications} {

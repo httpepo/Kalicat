@@ -6,8 +6,15 @@ import Observation
 @Observable
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var board: BoardModel?
+    var resume: ResumeModel?
 
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
+        if let resume, resume.hasChanges, let window = application.mainAppWindow {
+            window.deminiaturize(nil)
+            window.makeKeyAndOrderFront(nil)
+            window.performClose(nil)
+            return .terminateCancel
+        }
         guard let board, board.hasUnsavedWork else { return .terminateNow }
         Task {
             let isSaved = await board.finish()
@@ -25,5 +32,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "Sair sem salvar")
         board.isShowingFailure = false
         return alert.runModal() == .alertSecondButtonReturn
+    }
+}
+
+extension NSApplication {
+    var mainAppWindow: NSWindow? {
+        windows.first { $0.identifier?.rawValue == "main" }
+    }
+
+    func terminateOutsideTheCurrentTask() {
+        perform(#selector(terminate), with: nil, afterDelay: 0)
     }
 }

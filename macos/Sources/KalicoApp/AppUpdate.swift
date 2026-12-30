@@ -43,9 +43,3 @@ extension UpdateModel {
         try? process.run()
     }
 }
-
-extension NSApplication {
-    fileprivate func terminateOutsideTheCurrentTask() {
-        perform(#selector(terminate), with: nil, afterDelay: 0)
-    }
-}

@@ -21,4 +21,15 @@ enum EngineJSON {
             throw .badJSON(String(describing: error))
         }
     }
+
+    static func encode(_ value: some Encodable) throws(EngineError) -> Data {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.outputFormatting = .sortedKeys
+        do {
+            return try encoder.encode(value)
+        } catch {
+            throw .badJSON(String(describing: error))
+        }
+    }
 }

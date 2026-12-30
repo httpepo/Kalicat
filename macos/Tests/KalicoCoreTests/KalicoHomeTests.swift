@@ -72,6 +72,12 @@ struct KalicoHomeTests {
         ))
     }
 
+    @Test(arguments: [("config/master_cv.yaml", true, 10), ("config/qa_memory.yaml", false, 2)])
+    func onlyItsOwnFileIsAChangeOfTheResume(_ file: String, _ isChange: Bool, _ seconds: Int) async throws {
+        let changes = home.resumeChanges(latency: 0.1)
+        #expect(try await isNoticed(changes, writing: file, within: .seconds(seconds)) == isChange)
+    }
+
     @Test func otherFilesAreNotNoticed() async throws {
         #expect(try await !isNoticed(
             home.databaseChanges(latency: 0.1), writing: "data/logs/apply.log", within: .seconds(2),

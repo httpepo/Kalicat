@@ -107,9 +107,11 @@
 #if items(data, "education").len() > 0 {
   section("Education")
   for ed in items(data, "education") {
-    text(weight: "bold", ed.degree)
-    [ — ]
-    ed.institution
+    if ed.degree == "" { text(weight: "bold", ed.institution) } else {
+      text(weight: "bold", ed.degree)
+      [ — ]
+      ed.institution
+    }
     h(1fr)
     ed.dates
     linebreak()

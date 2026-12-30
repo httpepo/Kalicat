@@ -230,3 +230,39 @@ func TestProjectDatesShowThePublicationMonth(t *testing.T) {
 		t.Errorf("project dates = %+v", d.Projects)
 	}
 }
+
+func TestALanguageWithoutALevelIsPrintedAlone(t *testing.T) {
+	c := fidelityCV()
+	c.Languages = []config.Language{{Name: "Portuguese", Level: "Native"}, {Name: "Norwegian"}, {Name: "Greek", Level: " "}}
+	d := (&Builder{CV: c}).render(Selection{}, &job.Job{})
+	if got := strings.Join(d.Languages, ", "); got != "Portuguese (Native), Norwegian, Greek" {
+		t.Errorf("languages = %q, want no empty parentheses", got)
+	}
+}
+
+func TestAnEducationWithoutADegreeIsPrintedAlone(t *testing.T) {
+	for _, bin := range []string{"typst", "pdftotext"} {
+		if _, err := exec.LookPath(bin); err != nil {
+			t.Skipf("%s not installed", bin)
+		}
+	}
+	c := fidelityCV()
+	c.Education = []config.Education{{Institution: "Open Course Platform", End: "2021"},
+		{Institution: "Federal University of Nowhere", Degree: "B.Sc. in Computer Science"}}
+	b := &Builder{CV: c, Ontology: matcher.NewOntology(c), OutDir: t.TempDir(),
+		TemplatePath: filepath.Join("..", "..", "config", "templates", "ats_resume.typ")}
+	path, err := b.Build(context.Background(), mobileJob(), &matcher.Verdict{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("pdftotext", "-layout", path, "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(out)
+	for _, want := range []string{"\nOpen Course Platform", "\nB.Sc. in Computer Science — Federal University of Nowhere"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("resume text lacks a line that starts with %q:\n%s", want[1:], text)
+		}
+	}
+}

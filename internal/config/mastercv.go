@@ -1,8 +1,10 @@
 package config
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -12,65 +14,65 @@ import (
 
 // MasterCV is the immutable single source of truth about the candidate.
 type MasterCV struct {
-	Personal       Personal     `yaml:"personal"`
-	Summary        string       `yaml:"summary"`
-	Titles         []string     `yaml:"titles"` // title variants the resume may use
-	Skills         []Skill      `yaml:"skills"`
-	Experience     []Experience `yaml:"experience"`
-	Education      []Education  `yaml:"education"`
-	Awards         []string     `yaml:"awards"`
-	Volunteering   []Volunteer  `yaml:"volunteering"` // leadership and volunteer roles
-	Languages      []Language   `yaml:"languages"`
-	Certifications []string     `yaml:"certifications"`
-	Projects       []Project    `yaml:"projects"` // published apps and side projects
+	Personal       Personal     `yaml:"personal" json:"personal"`
+	Summary        string       `yaml:"summary" json:"summary,omitempty"`
+	Titles         []string     `yaml:"titles" json:"titles"` // title variants the resume may use
+	Skills         []Skill      `yaml:"skills" json:"skills"`
+	Experience     []Experience `yaml:"experience" json:"experience"`
+	Education      []Education  `yaml:"education" json:"education"`
+	Awards         []string     `yaml:"awards" json:"awards"`
+	Volunteering   []Volunteer  `yaml:"volunteering" json:"volunteering"` // leadership and volunteer roles
+	Languages      []Language   `yaml:"languages" json:"languages"`
+	Certifications []string     `yaml:"certifications" json:"certifications"`
+	Projects       []Project    `yaml:"projects" json:"projects"` // published apps and side projects
 	// Version is the SHA-256 of the master_cv.yaml bytes this CV was loaded
 	// from: a new version reevaluates the jobs rejected for missing skills.
-	Version string `yaml:"-"`
+	Version string `yaml:"-" json:"-"`
 }
 
 // Personal holds identity and contact data used on resumes and forms.
 type Personal struct {
-	FirstName string `yaml:"first_name"`
-	LastName  string `yaml:"last_name"`
-	Name      string `yaml:"name"`
-	Headline  string `yaml:"headline"`
-	Email     string `yaml:"email"`
-	Phone     string `yaml:"phone"`
-	Location  string `yaml:"location"`
-	City      string `yaml:"city"`
-	Region    string `yaml:"region"`
-	Country   string `yaml:"country"`
-	Links     Links  `yaml:"links"`
+	FirstName string `yaml:"first_name" json:"first_name,omitempty"`
+	LastName  string `yaml:"last_name" json:"last_name,omitempty"`
+	Name      string `yaml:"name" json:"name,omitempty"`
+	Headline  string `yaml:"headline" json:"headline,omitempty"`
+	Email     string `yaml:"email" json:"email,omitempty"`
+	Phone     string `yaml:"phone" json:"phone,omitempty"`
+	Location  string `yaml:"location" json:"location,omitempty"`
+	City      string `yaml:"city" json:"city,omitempty"`
+	Region    string `yaml:"region" json:"region,omitempty"`
+	Country   string `yaml:"country" json:"country,omitempty"`
+	Links     Links  `yaml:"links" json:"links"`
 	// YearsOfExperience answers "how many years of experience" questions.
-	YearsOfExperience int `yaml:"years_of_experience"`
+	YearsOfExperience int `yaml:"years_of_experience" json:"years_of_experience,omitempty"`
 	// CurrentCompany / CurrentTitle default to the first experience entry.
-	CurrentCompany string `yaml:"current_company"`
-	CurrentTitle   string `yaml:"current_title"`
+	CurrentCompany string `yaml:"current_company" json:"current_company,omitempty"`
+	CurrentTitle   string `yaml:"current_title" json:"current_title,omitempty"`
 }
 
 // Links are rendered as plain text ("GitHub: ...") — never icons.
 type Links struct {
-	GitHub    string `yaml:"github"`
-	LinkedIn  string `yaml:"linkedin"`
-	Portfolio string `yaml:"portfolio"`
-	Website   string `yaml:"website"`
+	GitHub    string `yaml:"github" json:"github,omitempty"`
+	LinkedIn  string `yaml:"linkedin" json:"linkedin,omitempty"`
+	Portfolio string `yaml:"portfolio" json:"portfolio,omitempty"`
+	Website   string `yaml:"website" json:"website,omitempty"`
 }
 
 // Skill is a canonical skill name plus synonyms ("SPM" for "Swift Package Manager").
 type Skill struct {
-	Name    string   `yaml:"name"`
-	Aliases []string `yaml:"aliases"`
-	Years   float64  `yaml:"years"`
+	Name    string   `yaml:"name" json:"name"`
+	Aliases []string `yaml:"aliases" json:"aliases"`
+	Years   float64  `yaml:"years" json:"years,omitempty"`
 }
 
 // Experience is one position with its bullets.
 type Experience struct {
-	Company  string   `yaml:"company"`
-	Title    string   `yaml:"title"`
-	Location string   `yaml:"location"`
-	Start    string   `yaml:"start"`
-	End      string   `yaml:"end"`
-	Bullets  []Bullet `yaml:"bullets"`
+	Company  string   `yaml:"company" json:"company"`
+	Title    string   `yaml:"title" json:"title"`
+	Location string   `yaml:"location" json:"location,omitempty"`
+	Start    string   `yaml:"start" json:"start,omitempty"`
+	End      string   `yaml:"end" json:"end,omitempty"`
+	Bullets  []Bullet `yaml:"bullets" json:"bullets"`
 }
 
 // Bullet is an achievement line. In YAML it may be a plain string or a
@@ -78,9 +80,9 @@ type Experience struct {
 // LLM refers to when selecting and rewording bullets; its text is checked
 // against Text before it is used.
 type Bullet struct {
-	ID     string   `yaml:"-"`
-	Text   string   `yaml:"text"`
-	Skills []string `yaml:"skills"`
+	ID     string   `yaml:"-" json:"-"`
+	Text   string   `yaml:"text" json:"text"`
+	Skills []string `yaml:"skills" json:"skills"`
 }
 
 // UnmarshalYAML accepts both "- text" and "- {text: ..., skills: [...]}".
@@ -98,40 +100,57 @@ func (b *Bullet) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
+func (b *Bullet) UnmarshalJSON(data []byte) error {
+	if json.Unmarshal(data, &b.Text) == nil {
+		return nil
+	}
+	type plain Bullet
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode((*plain)(b))
+}
+
 // Education is a degree.
 type Education struct {
-	Institution string `yaml:"institution"`
-	Degree      string `yaml:"degree"`
-	Start       string `yaml:"start"`
-	End         string `yaml:"end"`
+	Institution string `yaml:"institution" json:"institution"`
+	Degree      string `yaml:"degree" json:"degree,omitempty"`
+	Start       string `yaml:"start" json:"start,omitempty"`
+	End         string `yaml:"end" json:"end,omitempty"`
 }
 
 // Volunteer is a leadership or volunteer role (student government,
 // communities, teaching assistance), printed on one line as written.
 type Volunteer struct {
-	Role         string `yaml:"role"`
-	Organization string `yaml:"organization"`
-	Start        string `yaml:"start"`
-	End          string `yaml:"end"`
+	Role         string `yaml:"role" json:"role"`
+	Organization string `yaml:"organization" json:"organization"`
+	Start        string `yaml:"start" json:"start,omitempty"`
+	End          string `yaml:"end" json:"end,omitempty"`
 }
 
 // Project is a published app or side project, printed with its store link
 // and the one line written here.
 type Project struct {
-	Name      string   `yaml:"name"`
-	Role      string   `yaml:"role"` // "Developer", "Contributor"...
-	Platforms []string `yaml:"platforms"`
-	URL       string   `yaml:"url"`
-	Start     string   `yaml:"start"`
-	End       string   `yaml:"end"`
-	Summary   string   `yaml:"summary"`
-	Skills    []string `yaml:"skills"`
+	Name      string   `yaml:"name" json:"name"`
+	Role      string   `yaml:"role" json:"role,omitempty"` // "Developer", "Contributor"...
+	Platforms []string `yaml:"platforms" json:"platforms"`
+	URL       string   `yaml:"url" json:"url,omitempty"`
+	Start     string   `yaml:"start" json:"start,omitempty"`
+	End       string   `yaml:"end" json:"end,omitempty"`
+	Summary   string   `yaml:"summary" json:"summary"`
+	Skills    []string `yaml:"skills" json:"skills"`
 }
 
 // Language is a spoken language and level.
 type Language struct {
-	Name  string `yaml:"name"`
-	Level string `yaml:"level"`
+	Name  string `yaml:"name" json:"name"`
+	Level string `yaml:"level" json:"level,omitempty"`
+}
+
+func (l Language) Label() string {
+	if strings.TrimSpace(l.Level) == "" {
+		return l.Name
+	}
+	return l.Name + " (" + l.Level + ")"
 }
 
 // LoadMasterCV reads, completes and validates master_cv.yaml.
@@ -144,10 +163,14 @@ func LoadMasterCV(path string) (*MasterCV, error) {
 	if err := decodeStrictData(path, data, &cv); err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256(data)
-	cv.Version = hex.EncodeToString(sum[:])
+	cv.Version = MasterCVVersion(data)
 	cv.complete()
 	return &cv, cv.validate()
+}
+
+func MasterCVVersion(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 func (cv *MasterCV) complete() {
@@ -155,8 +178,7 @@ func (cv *MasterCV) complete() {
 	if p.Name == "" {
 		p.Name = strings.TrimSpace(p.FirstName + " " + p.LastName)
 	}
-	if p.FirstName == "" && p.Name != "" {
-		f := strings.Fields(p.Name)
+	if f := strings.Fields(p.Name); p.FirstName == "" && len(f) > 0 {
 		p.FirstName = f[0]
 		if len(f) > 1 {
 			p.LastName = strings.Join(f[1:], " ")
@@ -184,7 +206,11 @@ func (cv *MasterCV) complete() {
 }
 
 func (cv *MasterCV) validate() error {
-	v := &validationErrors{file: MasterCVFile}
+	return (&validationErrors{file: MasterCVFile, msgs: cv.problems()}).err()
+}
+
+func (cv *MasterCV) problems() []string {
+	v := &validationErrors{}
 	p := cv.Personal
 	if p.Name == "" || p.Name == "Your Name" {
 		v.addf("personal.name (or first_name/last_name) must be filled in")
@@ -240,7 +266,7 @@ func (cv *MasterCV) validate() error {
 			v.addf("volunteering[%d] still has <placeholders>", i)
 		}
 	}
-	return v.err()
+	return v.msgs
 }
 
 // hasPlaceholder reports template text such as "<feature>" left unfilled.

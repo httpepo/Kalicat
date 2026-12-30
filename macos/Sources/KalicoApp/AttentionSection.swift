@@ -56,6 +56,7 @@ private struct FixButton: View {
     let model: KalicoModel
     @Environment(BoardModel.self) private var board
     @Environment(JobsModel.self) private var jobs
+    @Environment(ResumeModel.self) private var resume
 
     var body: some View {
         switch fix {
@@ -74,6 +75,11 @@ private struct FixButton: View {
             Button("Ver o cartão") {
                 board.select(card)
                 model.screen = .board
+            }
+        case let .openResume(section):
+            Button("Editar currículo") {
+                resume.show(section)
+                model.screen = .resume
             }
         }
     }

@@ -5,6 +5,7 @@ import SwiftUI
 enum Screen: String, CaseIterable, Identifiable {
     case board
     case jobs
+    case resume
     case status
 
     var id: Self {
@@ -15,6 +16,7 @@ enum Screen: String, CaseIterable, Identifiable {
         switch self {
         case .board: "Candidaturas"
         case .jobs: "Vagas"
+        case .resume: "Currículo"
         case .status: "Status"
         }
     }
@@ -23,6 +25,7 @@ enum Screen: String, CaseIterable, Identifiable {
         switch self {
         case .board: "rectangle.split.3x1"
         case .jobs: "tray.full"
+        case .resume: "doc.text"
         case .status: "waveform.path.ecg"
         }
     }
@@ -32,6 +35,7 @@ struct MainWindow: View {
     @Bindable var model: KalicoModel
     @State private var board: BoardModel
     @State private var jobs: JobsModel
+    @State private var resume: ResumeModel
     @State private var isVisible = NSApplication.shared.occlusionState.contains(.visible)
     @Environment(AppDelegate.self) private var appDelegate
 
@@ -39,6 +43,7 @@ struct MainWindow: View {
         self.model = model
         board = BoardModel(engine: model.engine, home: model.home)
         jobs = JobsModel(engine: model.engine, home: model.home)
+        resume = ResumeModel(engine: model.engine, home: model.home)
     }
 
     var body: some View {
@@ -57,11 +62,13 @@ struct MainWindow: View {
             switch model.screen {
             case .board: BoardView(model: model, board: board)
             case .jobs: JobsView(jobs: jobs)
+            case .resume: ResumeView(model: model, resume: resume)
             case .status: StatusView(model: model)
             }
         }
         .environment(board)
         .environment(jobs)
+        .environment(resume)
         .alert(
             model.failure?.title ?? "", isPresented: $model.isShowingFailure, presenting: model.failure,
             actions: { _ in }, message: { failure in Text(failure.error.explanation) },
@@ -73,8 +80,12 @@ struct MainWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeOcclusionStateNotification)) { _ in
             isVisible = NSApplication.shared.occlusionState.contains(.visible)
         }
-        .onAppear { appDelegate.board = board }
+        .onAppear {
+            appDelegate.board = board
+            appDelegate.resume = resume
+        }
         .onChange(of: model.screen) { board.finishNote() }
+        .savesResumeBeforeClosing(resume, model: model)
         .task(id: model.databaseStamp) {
             if model.databaseStamp != nil {
                 await board.refresh()
@@ -86,12 +97,18 @@ struct MainWindow: View {
                 await model.followEngine()
             }
         }
+        .task(id: isVisible) {
+            if isVisible {
+                await resume.followFile()
+            }
+        }
     }
 
     private func count(of screen: Screen) -> Int {
         switch screen {
         case .board: board.openCount
         case .jobs: jobs.needsYouCount
+        case .resume: resume.problemCount
         case .status: 0
         }
     }

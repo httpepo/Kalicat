@@ -103,6 +103,10 @@ five groups: those that need you, the queue, those that failed, those your resum
 those outside your rules. Queued, failed and held jobs stay in the list however old they are. You can
 open a posting, send jobs to the queue again, or say that you applied to them yourself.
 
+**Currículo** edits `master_cv.yaml` section by section. Saving keeps your comments and the order of
+the file. It writes nothing when the file changed outside the app, or when the result would not be a
+valid resume, and the last 20 versions stay in `data/cv_history/`.
+
 **Updates.** The app asks GitHub for a new version when it opens, every six hours and from Procurar
 atualizações… in its menu. Atualizar downloads it, checks that the same Developer ID signed it,
 replaces the app and opens it again. The agents restart by themselves with the new engine. A copy you
@@ -132,7 +136,8 @@ says when one of them is missing.
 ```
 
 `status`, `onboard`, `jobs` and `applications` print the same reports for programs with `--json`, and
-`requeue <id>...` and `mark-applied <id>...` one result per job. The app reads them.
+`requeue <id>...` and `mark-applied <id>...` one result per job. `cv show` and `cv save` read and
+write `master_cv.yaml` as JSON. The app runs on these commands.
 
 Run a few `--dry-run`s first and look at the screenshots before letting it submit.
 
@@ -355,7 +360,7 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
 ```text
 cmd/job-engine/        entry point (signal-aware context)
 internal/cli/          Cobra commands: onboard, sync-visa-db, collect, match, apply, requeue, mark-applied,
-                       jobs, applications, status, pause, resume, import, launchd
+                       jobs, applications, cv, status, pause, resume, import, launchd
 internal/app/          wiring of config, database and services
 internal/config/       strict YAML loaders + validation (unknown keys are errors)
 internal/db/           SQLite (modernc, WAL), migrations, jobs, applications, boards, visa, breakers
@@ -370,7 +375,7 @@ internal/applicator/   browser, pre-flight, form engine, adapters (greenhouse.go
                        ashby.go, workable.go), a11y fallback, letters, runner/daemon, requeue
 macos/                 Kalico.app: SwiftUI over the commands above (KalicoCore has no UI), Bundle/, scripts/
 config/                *.example.yaml (versioned) + templates/ats_resume.typ
-data/                  jobs.db, browser_profile/, resumes/, logs/ (git-ignored)
+data/                  jobs.db, browser_profile/, resumes/, cv_history/, logs/ (git-ignored)
 ```
 
 `make check` runs everything, including browser tests against local replicas of

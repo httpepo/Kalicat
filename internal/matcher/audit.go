@@ -103,7 +103,7 @@ func ProfileText(cv *config.MasterCV, qa *config.QAMemory) string {
 	if len(cv.Languages) > 0 {
 		var langs []string
 		for _, l := range cv.Languages {
-			langs = append(langs, l.Name+" ("+l.Level+")")
+			langs = append(langs, l.Label())
 		}
 		fmt.Fprintf(&b, "Languages: %s\n", strings.Join(langs, ", "))
 	}

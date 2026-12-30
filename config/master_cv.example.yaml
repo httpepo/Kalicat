@@ -1,8 +1,8 @@
 # Kalico — master CV (example). Copy to config/master_cv.yaml and fill it in.
 #
 # This file is the immutable single source of truth about the candidate: the
-# engine never writes to it, and the LLM may only select, reorder and reword
-# content that already exists here — it never invents skills or bullets. Every
+# LLM may only select, reorder and reword content that already exists here — it
+# never invents skills or bullets. Every
 # technology the auditor or the resume tailoring cites is checked against this
 # file in Go before it is used. Commands refuse to run while the placeholders
 # below (name, @example.com, <...>) are still present.
