@@ -21,7 +21,7 @@ workplace_rules:
         aliases: ["San Francisco Bay Area", "SF", "Palo Alto", "Mountain View", "Cupertino"]
         country: "United States"
         require_visa_sponsorship: true
-        visa_check_mode: "uscis_db_or_jd_mention"   # USCIS H-1B history OR explicit mention in the JD
+        visa_check_mode: "uscis_db_or_jd_mention"   # USCIS H-1B history OR explicit mention in the JD; "jd_refusal" only rejects a JD that refuses
         # Rejected when the description names one of these and offers no visa
         # sponsorship (USCIS history alone does not count as an offer).
         block_terms: ["US Citizen Only", "Security Clearance"]
@@ -57,8 +57,10 @@ workplace_rules:
 
 # Minimum ANNUAL salary per currency (ISO 4217), compared with the top of the
 # posted range (monthly x12, hourly x2080). Hybrid counts as on-site.
-# Postings without a salary, or in a currency not listed, are not filtered.
+# Postings without a salary, or in a currency not listed, are not filtered;
+# with `required: false` none is, and better-paid ones only go first.
 salary_floor:
+  required: true
   remote:
     USD: 72000     # US$ 6k/month
     EUR: 72000     # EUR 6k/month
@@ -77,6 +79,8 @@ geo_review:
 # Requirements you do not care about: they never count as gaps, neither in the
 # must-have coverage nor for the auditor, and never discard a job by themselves.
 ignored_gaps: ["WebSockets", "Sentry"]
+
+excluded_companies: []
 
 stack_rules:
   must_have_any: ["Swift", "iOS", "SwiftUI", "UIKit", "macOS", "watchOS"]

@@ -85,6 +85,61 @@ func TestRewordedBulletsStateOnlyWhatTheOriginalStates(t *testing.T) {
 	}
 }
 
+func checkSentence(c *config.MasterCV, id, text string) string {
+	tl := tailor{cv: c, ont: matcher.NewOntology(c)}
+	return tl.check(rewordJob(), tl.facts()[id], text)
+}
+
+func TestASummarySentenceSaysOnlyWhatItsFactSays(t *testing.T) {
+	c := rewordCV()
+	c.Summary = "iOS engineer shipping Swift apps, with 23 published apps."
+	c.Experience[0].Bullets[2].Text = "Built the native iPhone map of the Acme app, with no outside mapping libraries."
+	c.Experience[1].Bullets[0].Text = "Built the Globex scanner app for Android and iOS, without downtime."
+	cases := map[string]struct {
+		sentence RewordedBullet
+		note     string
+	}{
+		"a bullet, reworded":                 {RewordedBullet{ID: "e0b0", Text: "Shipped the Acme iPhone app to the App Store in SwiftUI."}, ""},
+		"a project":                          {RewordedBullet{ID: "p0", Text: "Built Voyager, a travel planner."}, ""},
+		"the CV's own summary":               {RewordedBullet{ID: "cv", Text: "Swift engineer with 23 published apps."}, ""},
+		"a whole negation":                   {RewordedBullet{ID: "e0b2", Text: "Built the Acme map with no outside mapping libraries."}, ""},
+		"native, where the fact says it":     {RewordedBullet{ID: "e0b2", Text: "Built the native iPhone map of the Acme app."}, ""},
+		"native, borrowed from another fact": {RewordedBullet{ID: "e1b0", Text: "Built the native Globex scanner app for Android and iOS."}, "native"},
+		"a wider negation":                   {RewordedBullet{ID: "e0b2", Text: "Built the Acme map with no outside libraries."}, "no outside libraries"},
+		"a negation of its own":              {RewordedBullet{ID: "e0b0", Text: "Built the Acme iPhone app without outside help."}, "without outside help"},
+		"another negation of the same fact":  {RewordedBullet{ID: "e1b0", Text: "Built the Globex scanner app without bugs."}, "without bugs"},
+		"using, in an experience":            {RewordedBullet{ID: "e0b0", Text: "Built the Acme iPhone app using SwiftUI."}, ""},
+		"a product its author only used":     {RewordedBullet{ID: "p0", Text: "Used a travel planner in Voyager."}, "used"},
+		"a product built with what it does":  {RewordedBullet{ID: "p0", Text: "Built Voyager using a travel planner."}, "using"},
+		"a number of another fact":           {RewordedBullet{ID: "e0b0", Text: "Built the Acme iPhone app with 250+ tests."}, "number 250"},
+		"another employer":                   {RewordedBullet{ID: "e0b0", Text: "Built the Acme and Globex apps in SwiftUI."}, "Globex"},
+		"a fact that does not exist":         {RewordedBullet{ID: "e7b7", Text: "Built the Acme iPhone app."}, "e7b7"},
+	}
+	for name, tc := range cases {
+		good := RewordedBullet{ID: "e0b0", Text: "Built the Acme iPhone app in SwiftUI."}
+		sel := applyTo(c, matcher.NewOntology(c), rewordJob(), &Tailoring{Summary: []RewordedBullet{good, tc.sentence, good}})
+		notes := strings.Join(sel.Notes, " | ")
+		if accepted := strings.Contains(sel.Summary, tc.sentence.Text); accepted != (tc.note == "") || !strings.Contains(notes, tc.note) {
+			t.Errorf("%s: summary %q, notes %q", name, sel.Summary, notes)
+		}
+	}
+}
+
+func TestRewordedTextIsPunctuatedLikeTheCV(t *testing.T) {
+	c := rewordCV()
+	c.Experience[0].Bullets[2].Text = "Localized the app in Spanish and French"
+	reworded := []RewordedBullet{{ID: "e0b0", Text: "Built the Acme iPhone app in SwiftUI"}, {ID: "e0b2", Text: "Localized the app in French and Spanish."}}
+	sel := applyTo(c, matcher.NewOntology(c), rewordJob(), &Tailoring{Summary: reworded, Bullets: reworded})
+	if want := "Built the Acme iPhone app in SwiftUI. Localized the app in French and Spanish."; sel.Summary != want {
+		t.Errorf("summary = %q, want %q", sel.Summary, want)
+	}
+	for i, want := range []string{"Built the Acme iPhone app in SwiftUI.", "Localized the app in French and Spanish"} {
+		if got := sel.Bullets[0][i].Text; got != want {
+			t.Errorf("bullet %d = %q, want %q", i, got, want)
+		}
+	}
+}
+
 func TestAtMostFourBulletsPerPosition(t *testing.T) {
 	c := &config.MasterCV{Titles: []string{"iOS Engineer"}, Skills: []config.Skill{{Name: "Swift"}},
 		Experience: []config.Experience{{Company: "Acme", Title: "iOS Engineer"}}}
@@ -125,12 +180,13 @@ func TestTheReviewDecidesWhatIsReworded(t *testing.T) {
 	c := rewordCV()
 	sentences := []string{"Swift engineer shipping iOS apps.", "Built the Acme iPhone app.", "Localized the app in Spanish."}
 	whole := strings.Join(sentences, " ")
+	proposed := []RewordedBullet{{ID: "cv", Text: sentences[0]}, {ID: "e0b0", Text: sentences[1]}, {ID: "e0b2", Text: sentences[2]}}
 	reworded := []string{
 		"Shipped the Acme iPhone app to the App Store in SwiftUI.",
 		"Covered the app with 250+ tests, so the backend team saw more.",
 		"Localized the app in French and Spanish.",
 	}
-	tailoring, _ := json.Marshal(Tailoring{Title: "Senior iOS Engineer", Summary: sentences, Bullets: []RewordedBullet{
+	tailoring, _ := json.Marshal(Tailoring{Title: "Senior iOS Engineer", Summary: proposed, Bullets: []RewordedBullet{
 		{ID: "e0b0", Text: reworded[0]}, {ID: "e0b1", Text: reworded[1]}, {ID: "e0b2", Text: reworded[2]},
 		{ID: "e0b0", Text: "Shipped the app and the text nobody compares."}}})
 	original := []string{c.Experience[0].Bullets[0].Text, c.Experience[0].Bullets[1].Text, c.Experience[0].Bullets[2].Text}
@@ -176,8 +232,10 @@ func TestTheReviewDecidesWhatIsReworded(t *testing.T) {
 				t.Error("a repeated bullet reached the review with another text")
 			}
 			last := tc.model.reviews[len(tc.model.reviews)-1]
-			if strings.Count(last, "SOURCE: ") != 1 || !strings.HasPrefix(strings.Split(last, "\n")[1], "[s0] LINE: ") {
-				t.Errorf("the CV must reach the summary review once, as one paragraph:\n%s", last)
+			for i, source := range []string{c.Summary, "Acme: " + c.Experience[0].Bullets[0].Text, "Acme: " + c.Experience[0].Bullets[2].Text} {
+				if lines := strings.Split(last, "\n"); !strings.Contains(lines[2*i], source) || lines[2*i+1] != "["+sentenceID(i)+"] LINE: "+sentences[i] {
+					t.Errorf("sentence %d must be reviewed against its own fact:\n%s", i, last)
+				}
 			}
 		})
 	}
@@ -187,7 +245,8 @@ func TestTheSummaryFitsTwoLines(t *testing.T) {
 	c := rewordCV()
 	ont := matcher.NewOntology(c)
 	sentence := "Built the Acme iPhone app in SwiftUI, " + strings.Repeat("from the first sketch to the App Store ", 3) + "again."
-	sel := applyTo(c, ont, rewordJob(), &Tailoring{Summary: []string{sentence, sentence, "Localized the app in Spanish."}})
+	sel := applyTo(c, ont, rewordJob(), &Tailoring{Summary: []RewordedBullet{{ID: "e0b0", Text: sentence}, {ID: "e0b0", Text: sentence},
+		{ID: "e0b2", Text: "Localized the app in Spanish."}}})
 	if want := sentence + " " + sentence; len([]rune(want)) > maxSummaryRunes || sel.Summary != want {
 		t.Errorf("summary = %q (%d), want the two sentences that fit", sel.Summary, len([]rune(sel.Summary)))
 	}
@@ -200,14 +259,14 @@ func TestTheModelOnlySeesAndAnswersWhatTheJobAndTheCVHave(t *testing.T) {
 	if !strings.Contains(model.prompts[0], "SKILLS: Swift, SwiftUI\n") {
 		t.Errorf("the prompt must list only the skills the job asks for:\n%s", model.prompts[0])
 	}
-	for _, want := range []string{`"enum":["e0b0","e0b1","e0b2","e1b0"]`, `"enum":["p0"]`} {
+	for _, want := range []string{`"enum":["e0b0","e0b1","e0b2","e1b0"]`, `"enum":["p0"]`, `"enum":["cv","e0b0","e0b1","e0b2","e1b0","p0"]`} {
 		if !strings.Contains(model.schemas[0], want) {
 			t.Errorf("the schema must accept only the IDs of the CV, %s:\n%s", want, model.schemas[0])
 		}
 	}
 	c.Projects, c.Experience = nil, nil
 	(&Builder{CV: c, Ontology: matcher.NewOntology(c), LLM: model}).tailored(context.Background(), rewordJob())
-	if last := model.schemas[len(model.schemas)-1]; strings.Contains(last, "enum") {
+	if last := model.schemas[len(model.schemas)-1]; strings.Contains(last, `"bullets"`) || strings.Contains(last, `"projects"`) {
 		t.Errorf("a CV without bullets and projects needs a schema without them:\n%s", last)
 	}
 }
@@ -235,20 +294,19 @@ func TestANumberKeepsEverythingItCounts(t *testing.T) {
 			t.Errorf("%s: accepted = %v, want %v (notes %v)", name, got, tc.faithful, sel.Notes)
 		}
 	}
-	if why := checkSummary(c, ont, "iOS engineer behind US$250k in grants."); !strings.Contains(why, "250") {
+	if why := checkSentence(c, "e0b0", "Led the apps of a scanner behind US$250k in grants."); !strings.Contains(why, "250") {
 		t.Errorf("half of a sum was accepted in the summary: %q", why)
 	}
 }
 
 func TestLeadingPeopleMustBeInTheCV(t *testing.T) {
 	c := rewordCV()
-	ont := matcher.NewOntology(c)
 	const claim = "iOS engineer with experience leading mobile teams."
-	if why := checkSummary(c, ont, claim); !strings.Contains(why, "leading mobile teams") {
+	if why := checkSentence(c, "e0b2", claim); !strings.Contains(why, "leading mobile teams") {
 		t.Errorf("a CV that only leads an app backed %q: %q", claim, why)
 	}
 	c.Experience[0].Bullets[2].Text = "Led a team of engineers and localized the app."
-	if why := checkSummary(c, ont, claim); why != "" {
+	if why := checkSentence(c, "e0b2", claim); why != "" {
 		t.Errorf("a claim the CV states was refused: %q", why)
 	}
 }

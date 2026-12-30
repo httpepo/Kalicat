@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -292,6 +293,48 @@ func TestGeoReviewInEnglishIsApplied(t *testing.T) {
 	}
 }
 
+func TestOptionalSalaryFloorPutsBetterPaidJobsFirst(t *testing.T) {
+	for _, required := range []bool{true, false} {
+		ctx := context.Background()
+		store, err := db.Open(ctx, filepath.Join(t.TempDir(), "jobs.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer store.Close()
+		now := time.Now()
+		store.Now = func() time.Time { return now }
+		rules, err := config.LoadProfileRules(filepath.Join("..", "..", "config", "profile_rules.example.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules.SalaryFloor.Required = &required
+		add := func(company, salary string) *job.Job {
+			j := &job.Job{Posting: job.Posting{Source: "greenhouse", ExternalID: company, Company: company, Title: "Senior iOS Engineer",
+				Requirements: "- Swift, SwiftUI", Description: "Swift iOS app at " + company, PublishedAt: now.Add(-time.Hour), Salary: salary,
+				ApplyURL: "https://boards.greenhouse.io/embed/job_app?for=co&token=" + company}, Status: job.StatusNew, Region: "remote:United States"}
+			if err := store.InsertJob(ctx, j); err != nil {
+				t.Fatal(err)
+			}
+			return j
+		}
+		unknown, low, high := add("Alpha", ""), add("Beta", "$50K - $60K"), add("Gamma", "$90K - $120K")
+		eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
+		resume := &fakeResume{}
+		m := &Matcher{Store: store, CV: testCV(), Rules: rules, Settings: eng.Matching, Application: eng.Application, Resume: resume,
+			LLM: &fakeLLM{verdicts: map[string]Verdict{"Senior iOS Engineer": {Category: AltaAderencia, Confidence: 0.95, EvidenceSkills: []string{"Swift"}}}}}
+		if _, err := m.Run(ctx, 20); err != nil {
+			t.Fatal(err)
+		}
+		want := []int64{unknown.ID, low.ID, high.ID}
+		if !required {
+			want = []int64{high.ID, unknown.ID, low.ID}
+		}
+		if !slices.Equal(resume.built, want) {
+			t.Errorf("required %v: order %v, want %v", required, resume.built, want)
+		}
+	}
+}
+
 type promptRecorder struct {
 	fakeLLM
 	prompts []string
@@ -468,6 +511,31 @@ func TestRejectedBySkillsMeansTheGateOrTheCoverage(t *testing.T) {
 	} {
 		if got := RejectedBySkills(&c.j); got != c.want {
 			t.Errorf("RejectedBySkills(%s %q, audit %q) = %v, want %v", c.j.Status, c.j.Reason, c.j.AuditCategory, got, c.want)
+		}
+	}
+}
+
+func TestAuditorCannotRejectOnUnclearEligibilityAlone(t *testing.T) {
+	a := &Auditor{CV: testCV(), Ontology: NewOntology(testCV()), MinConfidence: 0.8}
+	cases := []struct {
+		name     string
+		category string
+		missing  []string
+		want     string
+	}{
+		{"only the location", Rejeitada, []string{"Based in the United States"}, RevisaoManualGeo},
+		{"location and authorization", Rejeitada, []string{"Home base in the US/Canada", "Authorized to work in the US (requires visa sponsorship)"}, RevisaoManualGeo},
+		{"seniority too", Rejeitada, []string{"10+ years of Software development experience", "Ability to work in the United States"}, Rejeitada},
+		{"citizenship", Rejeitada, []string{"US citizenship"}, Rejeitada},
+		{"citizenship and location", Rejeitada, []string{"U.S. citizen based in Virginia"}, Rejeitada},
+		{"nothing listed", Rejeitada, nil, Rejeitada},
+		{"a missing technology", GapParcial, []string{"Kubernetes"}, GapParcial},
+	}
+	for _, c := range cases {
+		v := &Verdict{Category: c.category, Confidence: 1, MissingSkills: c.missing}
+		a.validate(v)
+		if v.Category != c.want {
+			t.Errorf("%s: %s (%s), want %s", c.name, v.Category, v.Overridden, c.want)
 		}
 	}
 }

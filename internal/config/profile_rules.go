@@ -12,6 +12,8 @@ type ProfileRules struct {
 	StackRules     StackRules     `yaml:"stack_rules"`
 	SalaryFloor    SalaryFloor    `yaml:"salary_floor"`
 	GeoReview      GeoReview      `yaml:"geo_review"`
+
+	ExcludedCompanies []string `yaml:"excluded_companies"`
 	// IgnoredGaps are requirements the candidate does not care about: they
 	// never count as gaps in the coverage or for the auditor.
 	IgnoredGaps []string `yaml:"ignored_gaps"`
@@ -29,9 +31,12 @@ type GeoReview struct {
 // compared with the top of the posted range. Hybrid counts as
 // on-site; a currency without a floor is not filtered.
 type SalaryFloor struct {
-	Remote map[string]float64 `yaml:"remote"`
-	Onsite map[string]float64 `yaml:"onsite"`
+	Required *bool              `yaml:"required"`
+	Remote   map[string]float64 `yaml:"remote"`
+	Onsite   map[string]float64 `yaml:"onsite"`
 }
+
+func (f SalaryFloor) IsRequired() bool { return f.Required == nil || *f.Required }
 
 // For returns the annual floor in currency for a job accepted under region:
 // the remote floors for "remote…" regions, the on-site ones otherwise.
@@ -81,6 +86,7 @@ const (
 	VisaUSCISOrMention = "uscis_db_or_jd_mention"
 	VisaUSCISOnly      = "uscis_db"
 	VisaMentionOnly    = "jd_mention"
+	VisaRefusalOnly    = "jd_refusal"
 )
 
 // OnsiteCity is an accepted on-site/hybrid location.
@@ -125,6 +131,7 @@ type RemoteRegion struct {
 	BlockTerms            []string `yaml:"block_terms"`
 	OnlyLargeCompanies    bool     `yaml:"only_large_companies"`
 	LargeCompanyWhitelist []string `yaml:"large_company_whitelist"`
+	VisaCheckMode         string   `yaml:"visa_check_mode"`
 }
 
 // Label is "region:Europe" or "country:Portugal".
@@ -187,7 +194,7 @@ func (r *ProfileRules) validate() error {
 			switch c.VisaCheckMode {
 			case "":
 				r.WorkplaceRules.OnsiteOrHybrid.Allowed[i].VisaCheckMode = VisaUSCISOrMention
-			case VisaUSCISOrMention, VisaUSCISOnly, VisaMentionOnly:
+			case VisaUSCISOrMention, VisaUSCISOnly, VisaMentionOnly, VisaRefusalOnly:
 			default:
 				v.addf("onsite_or_hybrid.allowed[%d].visa_check_mode %q is unknown", i, c.VisaCheckMode)
 			}
@@ -202,8 +209,16 @@ func (r *ProfileRules) validate() error {
 				v.addf("remote.allowed_regions[%d].allowed_languages: %q is not an ISO 639-1 code", i, l)
 			}
 		}
+		if rr.VisaCheckMode != "" && rr.VisaCheckMode != VisaRefusalOnly {
+			v.addf("remote.allowed_regions[%d].visa_check_mode must be empty or %q", i, VisaRefusalOnly)
+		}
 		if rr.OnlyLargeCompanies && len(rr.LargeCompanyWhitelist) == 0 {
 			v.addf("remote.allowed_regions[%d]: only_large_companies needs large_company_whitelist", i)
+		}
+	}
+	for i, name := range r.ExcludedCompanies {
+		if strings.TrimSpace(name) == "" {
+			v.addf("excluded_companies[%d] is blank", i)
 		}
 	}
 	if len(r.StackRules.MustHaveAny) == 0 {

@@ -106,6 +106,10 @@ func (e *Engine) stackCheck(p *job.Posting) string {
 // place detects the language, then applies the workplace, geography, visa and
 // company-size rules on top of d.
 func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision {
+	if name, excluded := ExcludedCompany(e.Rules.ExcludedCompanies, p); excluded {
+		d.Reason = ExcludedReason(name)
+		return d
+	}
 	text := p.Title + "\n" + p.Requirements + "\n" + p.Description
 	if e.Lang != nil {
 		d.Language = e.Lang.Detect(textutil.Truncate(text, 4000))
@@ -122,11 +126,27 @@ func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision
 	return d
 }
 
+func ExcludedCompany(names []string, p *job.Posting) (string, bool) {
+	padded := textutil.Padded(p.Company)
+	company, slug := job.CompanyKey(p.Company), job.CompanyKey(p.CompanySlug)
+	for _, name := range names {
+		if key := job.CompanyKey(name); key == company || key == slug || textutil.ContainsPhrase(padded, name) {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+func ExcludedReason(name string) string {
+	return fmt.Sprintf("company: %q is in excluded_companies", name)
+}
+
 // salary rejects a posting whose annual pay never reaches salary_floor for
-// its currency and workplace; postings without a readable salary pass.
+// its currency and workplace; postings without a readable salary pass, and so
+// does every posting when the floor is not required.
 func (e *Engine) salary(p *job.Posting, region string) string {
 	s, ok := job.SalaryOf(p)
-	if !ok {
+	if !ok || !e.Rules.SalaryFloor.IsRequired() {
 		return ""
 	}
 	floor, ok := e.Rules.SalaryFloor.For(region, s.Currency)
@@ -272,7 +292,14 @@ var (
 		"cannot sponsor", "can t sponsor", "can not sponsor", "do not sponsor", "does not sponsor",
 		"will not sponsor", "won t sponsor", "not able to sponsor", "not offer visa", "not offer sponsorship",
 		"without sponsorship", "sponsorship is not available", "sponsorship not available",
-		"not eligible for sponsorship", "not provide sponsorship", "not provide visa", "no relocation"}
+		"not eligible for sponsorship", "not provide sponsorship", "not provide visa", "no relocation",
+		"not eligible for visa sponsorship", "not now or in the future require sponsorship", "not currently able to sponsor",
+		"without the need for new visa sponsorship", "without the need for visa sponsorship", "without the need for sponsorship",
+		"without visa sponsorship", "without current or future visa sponsorship", "without current or future sponsorship",
+		"without future sponsorship", "without company sponsorship", "without employer sponsorship",
+		"unable to offer visa sponsorship", "unable to offer sponsorship", "unable to provide visa sponsorship",
+		"unable to provide sponsorship", "unable to provide relocation or visa sponsorship",
+		"visa sponsorship is unavailable", "sponsorship will not be provided"}
 )
 
 func offersSponsorship(text string) bool {
@@ -288,6 +315,9 @@ func (e *Engine) visa(ctx context.Context, p *job.Posting, mode, text string) st
 	padded := textutil.Padded(text)
 	if phrase, refused := textutil.ContainsAnyPhrase(padded, visaNegative); refused {
 		return fmt.Sprintf("visa: the description refuses sponsorship (%q)", phrase)
+	}
+	if mode == config.VisaRefusalOnly {
+		return ""
 	}
 	if mode != config.VisaMentionOnly && e.Visa != nil {
 		approvals, found, err := e.Visa.VisaApprovals(ctx, p.Company)
@@ -358,6 +388,11 @@ func checkRegion(r config.RemoteRegion, p *job.Posting, lang, padded string) str
 	}
 	if term, ok := blocked(padded, r.BlockTerms); ok {
 		return fmt.Sprintf("%s: blocked term %q", r.Label(), term)
+	}
+	if r.VisaCheckMode == config.VisaRefusalOnly {
+		if phrase, refused := textutil.ContainsAnyPhrase(padded, visaNegative); refused {
+			return fmt.Sprintf("%s: the description refuses sponsorship (%q)", r.Label(), phrase)
+		}
 	}
 	if r.OnlyLargeCompanies && !largeCompany(p, r.LargeCompanyWhitelist) {
 		return fmt.Sprintf("%s: %s is not in large_company_whitelist", r.Label(), p.Company)

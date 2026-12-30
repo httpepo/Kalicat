@@ -237,6 +237,126 @@ func TestSanFranciscoVisa(t *testing.T) {
 	}
 }
 
+func TestVisaRefusalOnlyMode(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	e.Rules.WorkplaceRules.OnsiteOrHybrid.Allowed = []config.OnsiteCity{
+		{Country: "Ireland", RequireVisaSponsorship: true, VisaCheckMode: config.VisaRefusalOnly, BlockTerms: []string{"Security Clearance"}}}
+	cases := []struct {
+		name, text string
+		accept     bool
+		reason     string
+	}{
+		{"nothing about visas", "", true, ""},
+		{"work authorization without a refusal", " You must be authorized to work in Ireland.", true, ""},
+		{"sponsorship offered", " Visa sponsorship available.", true, ""},
+		{"sponsorship refused", " We are unable to sponsor visas.", false, "refuses sponsorship"},
+		{"blocked term", " Security Clearance required.", false, "Security Clearance"},
+	}
+	for _, c := range cases {
+		p := posting("iOS Engineer", "Dublin, Ireland", job.OnSite, now.Add(-time.Hour))
+		p.Description += c.text
+		if d := e.Evaluate(ctx, p, now); d.Accept != c.accept || !strings.Contains(d.Reason, c.reason) {
+			t.Errorf("%s: %+v", c.name, d)
+		}
+	}
+}
+
+func TestSponsorshipRefusalsAsCompaniesWriteThem(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	e.Rules.WorkplaceRules.OnsiteOrHybrid.Allowed = []config.OnsiteCity{
+		{Country: "United States", RequireVisaSponsorship: true, VisaCheckMode: config.VisaRefusalOnly}}
+	e.Rules.WorkplaceRules.Remote.AllowedRegions = []config.RemoteRegion{
+		{Country: "United States", VisaCheckMode: config.VisaRefusalOnly}, {Region: "Worldwide"}}
+	refusals := []string{
+		"Applicants must have work authorization that does not now or in the future require sponsorship of a visa.",
+		"You must be work authorized in the United States without the need for new visa sponsorship.",
+		"This role is not eligible for visa sponsorship, including H-1B transfers.",
+		"We're unable to offer visa sponsorship for this role.",
+		"Please note we are unable to provide relocation or visa sponsorship for this position.",
+		"Candidates must be able to work there without visa sponsorship or relocation assistance.",
+		"Authorization to work in the United States without current or future visa sponsorship.",
+		"Legally authorized to work on a continuing and permanent basis without company sponsorship.",
+		"Must be authorized to work in the United States without future sponsorship needed.",
+		"Work authorization is required - visa sponsorship is unavailable.",
+		"Relocation assistance or visa sponsorship will not be provided for this role.",
+		"We are not currently able to sponsor visas for fellows.",
+		"The company will not sponsor individuals for H-1B CAP applications.",
+	}
+	open := []string{
+		"",
+		"You must be authorized to work in the United States.",
+		"We do sponsor visas! However, we aren't able to successfully sponsor visas for every role and every candidate.",
+		"We sponsor H1B, O1, EB1, L1. We can't guarantee sponsorship for every role.",
+		"We do sponsor and take over sponsorship of employment visas for this role.",
+		"Flexible time off, wellness resources, and company-sponsored team events.",
+	}
+	check := func(text, loc string, wp job.Workplace, accept bool) {
+		t.Helper()
+		p := posting("iOS Engineer", loc, wp, now.Add(-time.Hour))
+		p.Description += " " + text
+		if d := e.Evaluate(ctx, p, now); d.Accept != accept || (!accept && !strings.Contains(d.Reason, "refuses sponsorship")) {
+			t.Errorf("%s %s: %q: %+v", wp, loc, text, d)
+		}
+	}
+	for _, text := range refusals {
+		check(text, "Austin, TX", job.OnSite, false)
+		check(text, "Remote - US", job.Remote, false)
+		check(text, "Anywhere", job.Remote, true)
+	}
+	for _, text := range open {
+		check(text, "Austin, TX", job.OnSite, true)
+		check(text, "Remote - US", job.Remote, true)
+	}
+}
+
+func TestExcludedCompanies(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	e.Rules.ExcludedCompanies = []string{"Acme", "Blue Harbor"}
+	cases := []struct {
+		company, slug string
+		excluded      bool
+	}{
+		{"Acme", "", true},
+		{"ACME S.A.", "", true},
+		{"Banco Acme", "", true},
+		{"Acme&Co", "", true},
+		{"Acme Payments, Inc.", "", true},
+		{"Blue Harbor Tecnologia Ltda", "", true},
+		{"BlueHarbor", "", true},
+		{"BH Holdings", "blue-harbor", true},
+		{"Acmeware", "acmeware", false},
+		{"Harbor Blue", "", false},
+		{"Globex", "globex", false},
+	}
+	for _, c := range cases {
+		p := posting("iOS Engineer", "Remote - Europe", job.Remote, now.Add(-time.Hour))
+		p.Company, p.CompanySlug = c.company, c.slug
+		for name, d := range map[string]Decision{"Evaluate": e.Evaluate(ctx, p, now), "EvaluateIgnoringAge": e.EvaluateIgnoringAge(ctx, p)} {
+			if d.Accept == c.excluded || (c.excluded && !strings.Contains(d.Reason, "excluded_companies")) {
+				t.Errorf("%s %q (%s): %+v", name, c.company, c.slug, d)
+			}
+		}
+	}
+}
+
+func TestOptionalSalaryFloorRejectsNothing(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	p := posting("iOS Engineer", "Remote - Europe", job.Remote, now.Add(-time.Hour))
+	p.Salary = "€30K - €40K"
+	if d := e.Evaluate(ctx, p, now); d.Accept {
+		t.Fatalf("a required floor must reject it: %+v", d)
+	}
+	optional := false
+	e.Rules.SalaryFloor.Required = &optional
+	if d := e.Evaluate(ctx, p, now); !d.Accept || d.Region != "remote:Europe" {
+		t.Errorf("optional floor: %+v", d)
+	}
+}
+
 func TestFreshness(t *testing.T) {
 	ctx := context.Background()
 	e, now := engine(t, "en")
