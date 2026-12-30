@@ -115,6 +115,11 @@ func TestProjectsFollowTheJob(t *testing.T) {
 	if len(d.Projects) != 2 || d.Projects[0].Name != "Paddle Log" || d.Projects[0].URL == "" {
 		t.Errorf("projects = %+v, want Paddle Log first and 2 projects", d.Projects)
 	}
+	proposed := &Tailoring{Projects: []string{"p1", "p9", "p1", "Lantern"}}
+	d = (&Builder{CV: c, Ontology: ont, MaxProjects: 2}).render(applyTo(c, ont, watch, proposed), watch)
+	if len(d.Projects) != 2 || d.Projects[0].Name != "Saltmarsh" || d.Projects[1].Name != "Paddle Log" {
+		t.Errorf("projects = %+v, want the proposed Saltmarsh, then Paddle Log", d.Projects)
+	}
 	c.Projects = nil
 	if d := (&Builder{CV: c, Ontology: ont, MaxProjects: 3}).render(applyTo(c, ont, watch, nil), watch); len(d.Projects) != 0 {
 		t.Errorf("projects without any in the CV = %+v", d.Projects)
@@ -129,6 +134,9 @@ func TestSummaryClaimsAreBackedByTheCV(t *testing.T) {
 	}
 	if why := checkSummary(c, ont, "Built healthcare and payments APIs and Swift apps."); why != "" {
 		t.Errorf("claims backed by the CV rejected: %q", why)
+	}
+	if why := checkSummary(c, ont, "Built reliable Swift apps."); !strings.Contains(why, "reliable") {
+		t.Errorf("a quality the CV never mentions was accepted: %q", why)
 	}
 }
 

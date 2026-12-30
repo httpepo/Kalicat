@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -14,41 +16,64 @@ import (
 	"github.com/httpepo/kalico/internal/textutil"
 )
 
-// Tailoring is the LLM's proposal for the top third of the resume. It only
-// references content of master_cv.yaml: a title variant, skill names and
-// bullet IDs. The summary is the only free text and is validated.
+// Tailoring is the LLM's proposal for the resume. It only references content
+// of master_cv.yaml: a title variant, skill names, project and bullet IDs. The
+// summary and the reworded bullets are the only free text and are validated.
 type Tailoring struct {
-	Title       string   `json:"title"`
-	Summary     string   `json:"summary"`
-	SkillsOrder []string `json:"skills_order"`
-	Experience  []struct {
-		Index     int      `json:"index"`
-		BulletIDs []string `json:"bullet_ids"`
-	} `json:"experience"`
+	Title       string            `json:"title"`
+	Summary     []string          `json:"summary"`
+	SkillsOrder []string          `json:"skills_order"`
+	Projects    []string          `json:"projects"`
+	Bullets     []RewordedBullet  `json:"bullets"`
+	Refused     map[string]string `json:"-"`
 }
 
-var tailoringSchema = json.RawMessage(`{
-  "type": "object",
-  "properties": {
-    "title": {"type": "string"},
-    "summary": {"type": "string"},
-    "skills_order": {"type": "array", "items": {"type": "string"}},
-    "experience": {"type": "array", "items": {"type": "object",
-      "properties": {"index": {"type": "integer"}, "bullet_ids": {"type": "array", "items": {"type": "string"}}},
-      "required": ["index", "bullet_ids"]}}
-  },
-  "required": ["title", "summary", "skills_order", "experience"]
-}`)
+func (tl tailor) schema() json.RawMessage {
+	var bullets, projects []string
+	for _, e := range tl.cv.Experience {
+		for _, b := range e.Bullets {
+			bullets = append(bullets, b.ID)
+		}
+	}
+	for i := range tl.cv.Projects {
+		projects = append(projects, projectID(i))
+	}
+	text := map[string]any{"type": "string"}
+	properties := map[string]any{"title": text, "skills_order": map[string]any{"type": "array", "items": text},
+		"summary": map[string]any{"type": "array", "maxItems": maxSentences, "items": text}}
+	if len(projects) > 0 {
+		properties["projects"] = map[string]any{"type": "array", "maxItems": tl.shownProjects(),
+			"items": map[string]any{"type": "string", "enum": projects}}
+	}
+	if len(bullets) > 0 {
+		properties["bullets"] = map[string]any{"type": "array", "items": object(map[string]any{
+			"id": map[string]any{"type": "string", "enum": bullets}, "text": text})}
+	}
+	raw, _ := json.Marshal(object(properties))
+	return raw
+}
+
+func object(properties map[string]any) map[string]any {
+	return map[string]any{"type": "object", "properties": properties, "required": slices.Sorted(maps.Keys(properties))}
+}
+
+func (tl tailor) shownProjects() int {
+	if tl.maxProjects > 0 {
+		return min(tl.maxProjects, len(tl.cv.Projects))
+	}
+	return len(tl.cv.Projects)
+}
 
 const tailorSystem = `You tailor resumes for ATS systems without ever inventing anything. You may only choose a
-title from the allowed list, reorder the listed skills, pick existing bullets by their IDs, and write a
-two-line summary using only facts present in the profile.`
+title from the allowed list, reorder the listed skills, pick existing bullets by their IDs and reword them for the job,
+and write a two-line summary, always using only facts present in the profile.`
 
 // propose asks the model for a tailoring (two-step pattern).
-func propose(ctx context.Context, model matcher.TwoStepLLM, cv *config.MasterCV, j *job.Job) (*Tailoring, error) {
+func (tl tailor) propose(ctx context.Context, model matcher.TwoStepLLM, j *job.Job) (*Tailoring, error) {
+	cv := tl.cv
 	var b strings.Builder
 	fmt.Fprintf(&b, "ALLOWED TITLES: %s\n", strings.Join(cv.Titles, " | "))
-	fmt.Fprintf(&b, "SKILLS: %s\n", strings.Join(cv.SkillNames(), ", "))
+	fmt.Fprintf(&b, "SKILLS: %s\n", strings.Join(tl.requested(tl.jobSkills(j), nil), ", "))
 	fmt.Fprintf(&b, "CURRENT SUMMARY: %s\n", strings.TrimSpace(cv.Summary))
 	for i, e := range cv.Experience {
 		fmt.Fprintf(&b, "EXPERIENCE %d: %s at %s\n", i, e.Title, e.Company)
@@ -56,18 +81,37 @@ func propose(ctx context.Context, model matcher.TwoStepLLM, cv *config.MasterCV,
 			fmt.Fprintf(&b, "  [%s] %s\n", bl.ID, bl.Text)
 		}
 	}
-	prompt := b.String() + "\nJOB:\nTitle: " + j.Title + "\nCompany: " + j.Company + "\nRequirements:\n" +
-		textutil.Truncate(orEmpty(j.Requirements, j.Description), 3000) + `
+	b.WriteString("PROJECTS:\n")
+	for i, p := range cv.Projects {
+		fmt.Fprintf(&b, "  [%s] %s (%s): %s\n", projectID(i), p.Name, strings.Join(p.Platforms, ", "), p.Summary)
+	}
+	prompt := b.String() + "\nJOB:\nTitle: " + j.Title + "\nCompany: " + j.Company + "\n" +
+		textutil.Truncate(orEmpty(j.Description, j.Requirements), 6000) + fmt.Sprintf(`
 
-Plan the tailoring in plain text:
-1. The resume title: when the job is an iOS role, the job's own title without locations, teams or codes,
-   using only words of the job title; otherwise the allowed title that fits best.
-2. A summary of at most two lines that mirrors the job's vocabulary using only facts above
-   (no new technologies, numbers or employers).
-3. The skills ordered by relevance to the job (only names from SKILLS).
-4. For each experience index, the most relevant bullet IDs in order (only IDs shown above, at most 6).`
+Plan the tailoring in plain text, in this order:
+1. What this team builds and the three things it will look for first in a resume. Be specific to this team, not to
+   mobile jobs in general.
+2. For each of the three, the bullets and projects above that prove it best (IDs).
+3. The resume title: when the job is an iOS role, the job's own title without locations, teams or codes,
+   using only words of the job title; otherwise, or when the job is in another language, the allowed title that fits best.
+4. A summary of at most 320 characters in two or three short sentences, one per line: the best proof for the first thing this team
+   looks for, then the best proof for the second thing, both from step 2, and the strongest credential if it still
+   fits. Two different teams must never read the same summary. Use only facts above, with no new technologies,
+   numbers, employers, results or qualities, and no people or teams led unless a bullet says so.
+5. The skills ordered by relevance to the job (only names from SKILLS).
+6. The %d projects closest to what this team builds, closest first (only IDs of PROJECTS).
+7. For each experience, the bullets that matter most for this job, most relevant first (only IDs shown above, at most
+   %d). After each ID write the bullet for this job in one sentence of at most 35 words: open with the fact that
+   matters to this team, cut the facts that do not, keep a number with everything it counts, and state only what the
+   bullet states.
+   Example. Bullet: Built the checkout of a grocery app in UIKit with offline carts, Apple Pay and 300 unit tests.
+   For a payments team: Added Apple Pay to the checkout of a grocery app, built in UIKit with 300 unit tests.
+   For a reliability team: Kept carts working offline in the UIKit checkout of a grocery app, with 300 unit tests.
+   Wrong: Built a scalable checkout to increase conversion. The bullet says neither scalable nor conversion.
+Write the summary and the bullets in the language of the CURRENT SUMMARY, even when the job is in another language.`,
+		tl.shownProjects(), maxBullets)
 	var t Tailoring
-	if _, err := model.TwoStep(ctx, tailorSystem, prompt, tailoringSchema, &t); err != nil {
+	if _, err := model.TwoStep(ctx, tailorSystem, prompt, tl.schema(), &t); err != nil {
 		return nil, err
 	}
 	return &t, nil
@@ -94,9 +138,10 @@ var numberRe = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
 
 // tailor applies a model proposal to the master CV for one job.
 type tailor struct {
-	cv      *config.MasterCV
-	ont     *matcher.Ontology
-	ignored []string // profile_rules.yaml ignored_gaps: never reported missing
+	cv          *config.MasterCV
+	ont         *matcher.Ontology
+	ignored     []string // profile_rules.yaml ignored_gaps: never reported missing
+	maxProjects int
 }
 
 // apply validates a proposal against master_cv.yaml. Anything that is not
@@ -104,7 +149,7 @@ type tailor struct {
 func (tl tailor) apply(j *job.Job, t *Tailoring) Selection {
 	cv, ont := tl.cv, tl.ont
 	sel := Selection{Title: cv.Titles[0], Summary: strings.TrimSpace(cv.Summary)}
-	jobSkills := ont.Set(j.Title + "\n" + j.Requirements + "\n" + j.Description)
+	jobSkills := tl.jobSkills(j)
 	if t == nil {
 		t = &Tailoring{}
 		sel.Notes = append(sel.Notes, "deterministic tailoring (no model output)")
@@ -126,12 +171,23 @@ func (tl tailor) apply(j *job.Job, t *Tailoring) Selection {
 		sel.Notes = append(sel.Notes, fmt.Sprintf("title %q is neither an allowed variant nor the title of an iOS job", wanted))
 	}
 	// Summary: at most ~2 lines, only technologies, numbers and domains present in the CV.
-	if s := strings.TrimSpace(t.Summary); s != "" {
-		if why := checkSummary(cv, ont, s); why == "" {
-			sel.Summary = s
-		} else {
-			sel.Notes = append(sel.Notes, "summary rejected: "+why)
+	var sentences []string
+	for i, s := range t.Summary {
+		why := checkSummary(cv, ont, s)
+		if why == "" {
+			why = t.Refused[sentenceID(i)]
 		}
+		if why == "" && summaryRunes(append(sentences, s)) > maxSummaryRunes {
+			why = "longer than two lines"
+		}
+		if why == "" {
+			sentences = append(sentences, oneLine(s))
+		} else {
+			sel.Notes = append(sel.Notes, "summary sentence rejected: "+why)
+		}
+	}
+	if len(sentences) > 0 && len(sentences) >= min(2, len(t.Summary)) {
+		sel.Summary = strings.Join(sentences, " ")
 	}
 	// Skills: exactly the CV skills the job asks for, however many.
 	sel.Skills = tl.requested(jobSkills, t.SkillsOrder)
@@ -141,27 +197,32 @@ func (tl tailor) apply(j *job.Job, t *Tailoring) Selection {
 	if missing := tl.missing(jobSkills); len(missing) > 0 {
 		sel.Notes = append(sel.Notes, "the job asks for "+strings.Join(missing, ", ")+", which master_cv.yaml does not list")
 	}
-	sel.Projects = tl.rankProjects(jobSkills)
+	sel.Projects = tl.orderProjects(t.Projects, jobSkills)
 	// Bullets: existing IDs of the same experience; at least three kept.
-	proposed := map[int][]string{}
-	for _, e := range t.Experience {
-		proposed[e.Index] = e.BulletIDs
-	}
-	for i, e := range cv.Experience {
+	for _, e := range cv.Experience {
 		var chosen []config.Bullet
 		used := map[string]bool{}
-		for _, id := range proposed[i] {
+		for _, r := range t.Bullets {
 			for _, bl := range e.Bullets {
-				if bl.ID == id && !used[id] && len(chosen) < 6 {
+				if bl.ID == r.ID && !used[r.ID] && len(chosen) < maxBullets {
+					why := t.Refused[r.ID]
+					if why == "" {
+						why = tl.checkBullet(j, e, bl, r.Text)
+					}
+					if why == "" {
+						bl.Text = strings.TrimSpace(r.Text)
+					} else {
+						sel.Notes = append(sel.Notes, "bullet "+bl.ID+" kept as written: "+why)
+					}
 					chosen = append(chosen, bl)
-					used[id] = true
+					used[r.ID] = true
 				}
 			}
 		}
-		if len(proposed[i]) == 0 {
+		if len(chosen) == 0 {
 			chosen = rankBullets(e.Bullets, ont, jobSkills)
-			if len(chosen) > 6 {
-				chosen = chosen[:6]
+			if len(chosen) > maxBullets {
+				chosen = chosen[:maxBullets]
 			}
 		}
 		for _, bl := range e.Bullets {
@@ -175,6 +236,20 @@ func (tl tailor) apply(j *job.Job, t *Tailoring) Selection {
 		sel.Bullets = append(sel.Bullets, chosen)
 	}
 	return sel
+}
+
+const (
+	maxBullets      = 4
+	maxSentences    = 3
+	maxSummaryRunes = 330
+)
+
+func sentenceID(i int) string { return fmt.Sprintf("s%d", i) }
+
+func summaryRunes(sentences []string) int { return len([]rune(strings.Join(sentences, " "))) }
+
+func (tl tailor) jobSkills(j *job.Job) map[string]bool {
+	return tl.ont.Set(j.Title + "\n" + j.Requirements + "\n" + j.Description)
 }
 
 // maxTitleRunes keeps a job title borrowed for the resume to one line.
@@ -270,6 +345,27 @@ func (tl tailor) missing(jobSkills map[string]bool) []string {
 	return out
 }
 
+func projectID(i int) string { return fmt.Sprintf("p%d", i) }
+
+func (tl tailor) orderProjects(proposed []string, jobSkills map[string]bool) []config.Project {
+	var out []config.Project
+	used := map[string]bool{}
+	for _, id := range proposed {
+		for i, p := range tl.cv.Projects {
+			if projectID(i) == id && !used[p.Name] {
+				out = append(out, p)
+				used[p.Name] = true
+			}
+		}
+	}
+	for _, p := range tl.rankProjects(jobSkills) {
+		if !used[p.Name] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // rankProjects orders the CV projects by how many of the job's skills they
 // share (their skills, platforms and summary); ties keep the CV order.
 func (tl tailor) rankProjects(jobSkills map[string]bool) []config.Project {
@@ -315,7 +411,7 @@ func contains(list []config.Bullet, id string) bool {
 
 // checkSummary enforces the deterministic rules on the rewritten summary.
 func checkSummary(cv *config.MasterCV, ont *matcher.Ontology, s string) string {
-	if len([]rune(s)) > 330 {
+	if len([]rune(s)) > maxSummaryRunes {
 		return "longer than two lines"
 	}
 	cand := matcher.CandidateSkills(ont, cv)
@@ -326,7 +422,7 @@ func checkSummary(cv *config.MasterCV, ont *matcher.Ontology, s string) string {
 	}
 	var corpus strings.Builder
 	corpus.WriteString(cv.Summary)
-	fmt.Fprintf(&corpus, " %d ", cv.Personal.YearsOfExperience)
+	fmt.Fprintf(&corpus, " %d %s ", cv.Personal.YearsOfExperience, cvCorpus(cv))
 	for _, e := range cv.Experience {
 		corpus.WriteString(" " + e.Start + " " + e.End)
 		for _, b := range e.Bullets {
@@ -342,8 +438,18 @@ func checkSummary(cv *config.MasterCV, ont *matcher.Ontology, s string) string {
 			return "uses the number " + n + ", which is not in master_cv.yaml"
 		}
 	}
-	if domain, ok := unbackedDomain(cv, s); ok {
+	for _, e := range cv.Experience {
+		for _, b := range e.Bullets {
+			if cut, ok := partialCount(b.Text, s); ok {
+				return "drops part of " + cut
+			}
+		}
+	}
+	if domain, ok := unbackedDomain(cvCorpus(cv), s); ok {
 		return "claims " + domain + ", which is not in master_cv.yaml"
+	}
+	if word, ok := unbackedClaim(cvCorpus(cv), s); ok {
+		return fmt.Sprintf("claims %q, which is not in master_cv.yaml", word)
 	}
 	return ""
 }
@@ -366,10 +472,10 @@ var businessDomains = map[string][]string{
 	"logistics":   {"logistics", "supply chain"},
 }
 
-// unbackedDomain returns the first business domain the summary claims and
-// master_cv.yaml never mentions.
-func unbackedDomain(cv *config.MasterCV, summary string) (string, bool) {
-	claim, corpus := textutil.Padded(summary), textutil.Padded(cvCorpus(cv))
+// unbackedDomain returns the first business domain the text claims and the
+// corpus never mentions.
+func unbackedDomain(corpus, text string) (string, bool) {
+	claim, corpus := textutil.Padded(text), textutil.Padded(corpus)
 	names := make([]string, 0, len(businessDomains))
 	for name := range businessDomains {
 		names = append(names, name)

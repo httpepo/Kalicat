@@ -41,8 +41,8 @@ make check && make build        # gofmt + vet + tests, then bin/job-engine (CGO_
 and refuses to call them ready while they still hold placeholders. Then:
 
 1. **`config/master_cv.yaml`** — the single source of truth: identity, titles you
-   accept, skills (with aliases), experience bullets. The AI may only select and
-   reorder what is here; every technology it cites is checked against this file.
+   accept, skills (with aliases), experience bullets. The AI may only select,
+   reorder and reword what is here; every technology it cites is checked against this file.
 2. **`config/qa_memory.yaml`** — fixed answers for knockout questions (work
    authorization, sponsorship, notice period, salary, time zone...). Matched by
    phrase, answered verbatim, never by the model. An entry with `companies` answers
@@ -172,9 +172,13 @@ own title cleaned of locations and codes, never with a word it lacks), a
 two-line summary built from facts in the
 CV (a business domain the CV never mentions, such as "privacy", sends it back to
 the CV's own summary), exactly the CV skills the job asks for however many, with
-the alias the job uses ("Swift Concurrency (async/await)"), the most relevant
-existing bullets, and the `resume.max_projects` projects of `master_cv.yaml`
-closest to the job. Skills the job asks for that the CV lacks, and every other
+the alias the job uses ("Swift Concurrency (async/await)"), at most four bullets per
+position reworded for the job, and the `resume.max_projects` projects of `master_cv.yaml`
+closest to what the team builds. A reworded bullet is used only when it adds no technology,
+number, company, business domain or role to the original; a second pass of the model then
+compares the summary and every reworded bullet with the CV and refuses any purpose, result or
+quality the CV does not state. A refused bullet is printed as written in the CV and a refused
+sentence leaves the summary; with fewer than two left, the CV's own summary is printed. Skills the job asks for that the CV lacks, and every other
 tailoring correction, come back as warnings in the application e-mail. Single-column Typst template, plain-text contact line, verified with
 `pdftotext` and < 2.5 MB.
 

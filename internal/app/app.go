@@ -85,7 +85,7 @@ func (a *App) Ontology() *matcher.Ontology {
 }
 
 // Resume builds the resume factory.
-func (a *App) Resume(model matcher.TwoStepLLM, ont *matcher.Ontology) *resume.Builder {
+func (a *App) Resume(model resume.Model, ont *matcher.Ontology) *resume.Builder {
 	e := a.Engine()
 	var ignored []string
 	if a.Config.Rules != nil {

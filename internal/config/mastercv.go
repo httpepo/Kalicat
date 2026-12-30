@@ -75,7 +75,8 @@ type Experience struct {
 
 // Bullet is an achievement line. In YAML it may be a plain string or a
 // mapping {text, skills}. ID is assigned at load time ("e0b1") and is what the
-// LLM refers to when selecting bullets — it never writes bullet text.
+// LLM refers to when selecting and rewording bullets; its text is checked
+// against Text before it is used.
 type Bullet struct {
 	ID     string   `yaml:"-"`
 	Text   string   `yaml:"text"`

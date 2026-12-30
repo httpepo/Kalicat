@@ -16,6 +16,7 @@ import (
 
 	"github.com/httpepo/kalico/internal/config"
 	"github.com/httpepo/kalico/internal/job"
+	"github.com/httpepo/kalico/internal/llm"
 	"github.com/httpepo/kalico/internal/matcher"
 	"github.com/httpepo/kalico/internal/textutil"
 )
@@ -23,11 +24,16 @@ import (
 // MaxPDFBytes is the documented size ceiling for uploaded resumes.
 const MaxPDFBytes = 2_500_000
 
+type Model interface {
+	matcher.TwoStepLLM
+	Chat(ctx context.Context, r llm.ChatRequest) (string, error)
+}
+
 // Builder compiles one tailored, ATS-proof PDF per job.
 type Builder struct {
 	CV           *config.MasterCV
 	Ontology     *matcher.Ontology
-	LLM          matcher.TwoStepLLM // nil = deterministic tailoring only
+	LLM          Model // nil = deterministic tailoring only
 	TemplatePath string
 	OutDir       string
 	TypstBin     string // default "typst"
@@ -105,16 +111,7 @@ type Education struct {
 // Build tailors, compiles and validates the resume of a job and returns the
 // PDF path (data/resumes/<company>_<title>.pdf).
 func (b *Builder) Build(ctx context.Context, j *job.Job, v *matcher.Verdict) (string, error) {
-	var proposal *Tailoring
-	if b.LLM != nil {
-		p, err := propose(ctx, b.LLM, b.CV, j)
-		if err != nil {
-			b.logger().Warn("tailoring model failed, using deterministic tailoring", "job", j.ID, "err", err)
-		} else {
-			proposal = p
-		}
-	}
-	sel := tailor{cv: b.CV, ont: b.Ontology, ignored: b.IgnoredGaps}.apply(j, proposal)
+	sel := b.tailored(ctx, j)
 	data := b.render(sel, j)
 	pdf, err := b.Compile(ctx, data)
 	if err != nil {
@@ -143,6 +140,22 @@ func (b *Builder) Build(ctx context.Context, j *job.Job, v *matcher.Verdict) (st
 		return "", err
 	}
 	return dst, nil
+}
+
+func (b *Builder) tailored(ctx context.Context, j *job.Job) Selection {
+	tl := tailor{cv: b.CV, ont: b.Ontology, ignored: b.IgnoredGaps, maxProjects: b.MaxProjects}
+	if b.LLM == nil {
+		return tl.apply(j, nil)
+	}
+	proposal, err := tl.propose(ctx, b.LLM, j)
+	if err != nil {
+		b.logger().Warn("tailoring model failed, using deterministic tailoring", "job", j.ID, "err", err)
+		return tl.apply(j, nil)
+	}
+	if err := tl.review(ctx, b.LLM, proposal); err != nil {
+		b.logger().Warn("reworded bullets not reviewed, using the originals", "job", j.ID, "err", err)
+	}
+	return tl.apply(j, proposal)
 }
 
 func (b *Builder) logger() *slog.Logger {
