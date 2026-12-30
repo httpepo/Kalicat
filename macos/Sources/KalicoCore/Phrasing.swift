@@ -1,0 +1,64 @@
+import Foundation
+
+public struct Phrasing: Sendable {
+    private static let listLimit = 4
+    private static let siteNames = [
+        "hackernews": "Hacker News",
+        "remoteok": "RemoteOK",
+        "smartrecruiters": "SmartRecruiters",
+        "weworkremotely": "We Work Remotely",
+        "workingnomads": "Working Nomads",
+    ]
+
+    let now: Date
+    private let locale: Locale
+    private let calendar: Calendar
+
+    public init(now: Date = .now, locale: Locale = .current, calendar: Calendar = .current) {
+        self.now = now
+        self.locale = locale
+        self.calendar = calendar
+    }
+
+    public func ago(_ date: Date) -> String {
+        guard now.timeIntervalSince(date) >= 60 else { return "agora" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.unitsStyle = .short
+        let text = formatter.localizedString(for: date, relativeTo: now)
+        return text.hasSuffix(".") ? String(text.dropLast()) : text
+    }
+
+    func around(_ date: Date) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let hour = "por volta de \(date.formatted(style.hour().minute()))"
+        if calendar.isDate(date, inSameDayAs: now) {
+            return hour
+        }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
+        if calendar.isDate(date, inSameDayAs: tomorrow) {
+            return "amanhã, \(hour)"
+        }
+        return "em \(date.formatted(style.day().month(.wide))), \(hour)"
+    }
+
+    func list(_ names: [String]) -> String {
+        var seen = Set<String>()
+        let unique = names.filter { seen.insert($0).inserted }
+        guard unique.count > Self.listLimit else { return unique.formatted(.list(type: .and).locale(locale)) }
+        return "\(unique.prefix(Self.listLimit).joined(separator: ", ")) e mais \(unique.count - Self.listLimit)"
+    }
+
+    func sites(_ names: [String]) -> String {
+        list(names.map(Self.site))
+    }
+
+    static func site(_ name: String) -> String {
+        siteNames[name] ?? name.capitalized
+    }
+
+    static func count(_ number: Int, _ one: String, _ many: String) -> String {
+        "\(number) \(number == 1 ? one : many)"
+    }
+}

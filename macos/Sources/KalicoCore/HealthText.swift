@@ -1,0 +1,89 @@
+import Foundation
+
+extension Health {
+    public var title: String {
+        switch self {
+        case .off: "O Kalico está desligado"
+        case .elsewhere: "O Kalico está ligado em outra pasta"
+        case let .failed(stopped):
+            switch stopped.map(\.name) {
+            case [.collect]: "A busca de vagas parou"
+            case [.apply]: "Os envios pararam"
+            default: "O Kalico parou"
+            }
+        case .restarting: "O Kalico está reiniciando"
+        case .paused: "Os envios estão pausados"
+        case .running: "O Kalico está funcionando"
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .off: "Desligado"
+        case .elsewhere: "Em outra pasta"
+        case .failed: "Com erro"
+        case .restarting: "Reiniciando"
+        case .paused: "Envios pausados"
+        case .running: "Funcionando"
+        }
+    }
+
+    public var engineMessage: String? {
+        guard case let .failed(stopped) = self else { return nil }
+        return stopped.compactMap(\.error).first { !$0.isEmpty }
+    }
+
+    public func summary(_ status: EngineStatus, _ phrasing: Phrasing) -> String {
+        switch self {
+        case .off:
+            "Ligue para buscar vagas e enviar currículos."
+        case let .elsewhere(home):
+            "Ele usa os dados de \(home.abbreviatedPath). Desligue e ligue de novo para usar os dados deste app."
+        case let .failed(stopped):
+            stopped.contains { $0.state == .off }
+                ? "Desligue e ligue o Kalico de novo."
+                : "O Kalico tenta de novo sozinho em alguns minutos."
+        case .restarting:
+            "Ele volta sozinho em alguns minutos."
+        case let .paused(since):
+            "Pausados \(phrasing.ago(since)). A busca de vagas continua."
+        case .running:
+            "\(status.lastSearch(phrasing)) \(status.nextApplication(phrasing))"
+        }
+    }
+}
+
+extension EngineStatus {
+    public var quotaText: String {
+        "\(quota.submitted) de \(Phrasing.count(quota.maxPerDay, "envio", "envios")) hoje"
+    }
+
+    public var turnOnWarning: String {
+        let limit = Phrasing.count(quota.maxPerDay, "currículo", "currículos")
+        return "Ele vai buscar vagas a cada hora e enviar até \(limit) por dia, mesmo com o app fechado."
+    }
+
+    func lastSearch(_ phrasing: Phrasing) -> String {
+        guard let cycle else { return "A primeira busca ainda não começou." }
+        guard let finishedAt = cycle.finishedAt else { return "Buscando vagas agora." }
+        return "Última busca \(phrasing.ago(finishedAt))."
+    }
+
+    func nextApplication(_ phrasing: Phrasing) -> String {
+        if let nextApplicationAt {
+            "Próximo envio \(phrasing.around(nextApplicationAt))."
+        } else if quota.submitted >= quota.maxPerDay {
+            "O limite de envios de hoje foi atingido."
+        } else if queue.isEmpty {
+            "Nenhuma vaga para enviar agora."
+        } else {
+            "\(Phrasing.count(queue.count, "vaga", "vagas")) na fila de envio."
+        }
+    }
+}
+
+extension URL {
+    public var abbreviatedPath: String {
+        (path as NSString).abbreviatingWithTildeInPath
+    }
+}

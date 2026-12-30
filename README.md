@@ -74,6 +74,27 @@ the download link arrives by e-mail. Unzip it and copy `skills_en.csv` to `data/
 `onboard` reports how many synonyms it adds (44 with the built-in vocabulary on v1.2.1;
 your CV's skills and aliases can add a few more).
 
+## The macOS app
+
+`Kalico.app` holds the engine and everything you need to use it without a terminal.
+
+```bash
+make app                        # needs Xcode; writes macos/build/Kalico.app
+```
+
+Move `Kalico.app` to `/Applications` before you turn Kalico on in it: macOS keeps running the
+engine from the place where you turned it on. The app keeps its own `config/` and `data/` in
+`~/Library/Application Support/Kalico`. On the first launch it copies them from this folder, or
+starts from the examples. It never changes the folder it copied from, and from then on only the
+copy counts: editing `config/` here no longer changes what the app does.
+
+**Status** says whether Kalico works, what needs your attention and what it did lately. The switch
+turns the two agents below on and off. They keep working after you close the app. **Pausar envios**
+finishes the application in progress and holds the next ones, while the search for jobs goes on.
+
+oMLX and Chrome stay separate apps, and `typst` and `pdftotext` still come from Homebrew. Status
+says when one of them is missing.
+
 ## Daily use
 
 ```bash
@@ -86,7 +107,12 @@ your CV's skills and aliases can add a few more).
 ./bin/job-engine mark-applied 42         # you applied to job 42 by hand: SUBMITTED, company cooldown
 ./bin/job-engine status                  # quota, pipeline, queue, failed jobs, applications, sources, breakers
 ./bin/job-engine status --review         # jobs the auditor left for you (REVIEW_GEO, GAP_PARTIAL)
+./bin/job-engine pause                   # hold the next applications; collect and match go on
+./bin/job-engine resume                  # apply again
+./bin/job-engine import ~/old/kalico     # copy the config/ and data/ of another folder into this one
 ```
+
+`status --json` and `onboard --json` print the same reports for programs. The app reads them.
 
 Run a few `--dry-run`s first and look at the screenshots before letting it submit.
 
@@ -301,7 +327,7 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
 ```text
 cmd/job-engine/        entry point (signal-aware context)
 internal/cli/          Cobra commands: onboard, sync-visa-db, collect, match, apply, requeue, mark-applied,
-                       status, launchd
+                       status, pause, resume, import, launchd
 internal/app/          wiring of config, database and services
 internal/config/       strict YAML loaders + validation (unknown keys are errors)
 internal/db/           SQLite (modernc, WAL), migrations, jobs, applications, boards, visa, breakers
@@ -314,6 +340,7 @@ internal/resume/       tailoring, Typst compile, pdftotext validation
 internal/mail/         IMAP (codes, confirmations) and SMTP
 internal/applicator/   browser, pre-flight, form engine, adapters (greenhouse.go, lever.go,
                        ashby.go, workable.go), a11y fallback, letters, runner/daemon, requeue
+macos/                 Kalico.app: SwiftUI over the commands above (KalicoCore has no UI), Bundle/, scripts/
 config/                *.example.yaml (versioned) + templates/ats_resume.typ
 data/                  jobs.db, browser_profile/, resumes/, logs/ (git-ignored)
 ```

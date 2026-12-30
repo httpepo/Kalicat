@@ -1,0 +1,99 @@
+import AppKit
+import KalicoCore
+import SwiftUI
+
+struct AttentionSection: View {
+    let model: KalicoModel
+    let phrasing: Phrasing
+
+    var body: some View {
+        let items = Attention.items(setup: model.setup, status: model.status, phrasing: phrasing)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Precisa de atenção")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if model.isCheckingSetup {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Verificando")
+                }
+                Button("Verificar de novo") {
+                    Task { await model.reload() }
+                }
+                .disabled(model.isCheckingSetup)
+            }
+            ForEach(items) { item in
+                CardRow(symbol: item.symbol, color: item.color, title: item.title, detail: item.detail) {
+                    if let message = item.engineMessage {
+                        EngineMessage(message)
+                    }
+                } action: {
+                    if let fix = item.fix {
+                        FixButton(fix: fix, home: model.home)
+                    }
+                }
+            }
+            if items.isEmpty {
+                Text(model.isUpToDate ? "Nada precisa de atenção." : "Verificando…")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct FixButton: View {
+    private static let modelApp = "app.omlx"
+
+    let fix: Attention.Fix
+    let home: KalicoHome
+
+    var body: some View {
+        switch fix {
+        case let .edit(file):
+            Button(file.editTitle) { open(home.url(of: file)) }
+        case .openModelApp:
+            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.modelApp) {
+                Button("Abrir oMLX") { open(app) }
+            }
+        }
+    }
+
+    private func open(_ file: URL) {
+        if !NSWorkspace.shared.open(file) {
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        }
+    }
+}
+
+extension ConfigFile {
+    fileprivate var editTitle: String {
+        switch self {
+        case .masterCV: "Editar currículo"
+        case .profileRules: "Editar regras"
+        case .qaMemory: "Editar respostas"
+        case .engine: "Editar ajustes"
+        }
+    }
+}
+
+extension Attention {
+    fileprivate var symbol: String {
+        switch id {
+        case .setup, .check, .lastSearch, .failedApplications: "exclamationmark.triangle.fill"
+        case .pausedSite: "pause.circle.fill"
+        case .review: "questionmark.circle.fill"
+        case .refusedSources, .failedSources: "hourglass"
+        case .missingSkills: "doc.text.magnifyingglass"
+        }
+    }
+
+    fileprivate var color: Color {
+        switch severity {
+        case .problem: .red
+        case .warning: .orange
+        case .notice: .yellow
+        }
+    }
+}
