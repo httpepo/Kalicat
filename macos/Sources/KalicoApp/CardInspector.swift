@@ -36,6 +36,22 @@ struct CardInspector: View {
                     LabeledContent("Local", value: location)
                 }
             }
+            if let reply = card.reply {
+                Section {
+                    LabeledContent(reply.kind.title, value: phrasing.ago(reply.receivedAt))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(reply.subject)
+                        Text(reply.sender)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .textSelection(.enabled)
+                } header: {
+                    Text("Resposta da empresa")
+                } footer: {
+                    Text("A mensagem está no e-mail do Kalico. Se ele entendeu errado, mude a etapa.")
+                }
+            }
             Section("Anotação") {
                 NoteEditor(
                     text: Binding(get: { board.note(of: card) }, set: { board.write($0, on: card) }),

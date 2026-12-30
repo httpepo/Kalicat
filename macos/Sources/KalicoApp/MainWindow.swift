@@ -60,6 +60,7 @@ struct MainWindow: View {
             case .status: StatusView(model: model)
             }
         }
+        .environment(board)
         .environment(jobs)
         .alert(
             model.failure?.title ?? "", isPresented: $model.isShowingFailure, presenting: model.failure,

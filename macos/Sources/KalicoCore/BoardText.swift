@@ -30,7 +30,7 @@ extension Board.Card {
     }
 
     public var spokenState: String {
-        [column.title, note].compactMap(\.self).joined(separator: ". ")
+        [column.title, reply?.kind.title, note].compactMap(\.self).joined(separator: ". ")
     }
 }
 

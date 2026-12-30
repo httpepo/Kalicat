@@ -22,13 +22,18 @@ struct BoardTests {
         #expect(cards.map(\.company) == [
             "Vela Robotics", "Quill & Co", "Tidewater Maps", "Orchard Labs", "Fable Audio", "Brisa Energia",
         ])
-        #expect(cards.map(\.column) == [.sent, .sent, .confirmed, .interview, .offer, .closed])
+        #expect(cards.map(\.column) == [.sent, .interview, .confirmed, .interview, .offer, .closed])
         #expect(cards.map(\.addedByHand) == [false, false, false, false, false, true])
         #expect(try cards[2] == .init(
             id: 4, company: "Tidewater Maps", title: "iOS Engineer, Offline", location: "Remote - Europe",
             link: "https://jobs.example.com/tidewater", channel: "ashby", column: .confirmed, note: nil,
             appliedAt: date("2026-12-12T16:00:00Z"), confirmedAt: date("2026-12-12T16:42:00Z"),
-            resumePath: "data/resumes/Tidewater_Maps_iOS_Engineer_Offline.pdf", addedByHand: false,
+            resumePath: "data/resumes/Tidewater_Maps_iOS_Engineer_Offline.pdf", addedByHand: false, reply: nil,
+        ))
+        #expect(cards.map(\.reply?.kind) == [nil, .interview, nil, nil, .offer, .rejection])
+        #expect(try cards[1].reply == .init(
+            kind: .interview, subject: "Can we talk on Thursday?", sender: "Marta Reis <marta@quill.example.com>",
+            receivedAt: date("2026-12-13T17:20:00Z"),
         ))
         #expect(cards[3].note == "Conversa com a Marta na quinta, 14h\nLevar o portfólio")
         #expect(cards[5].location == nil && cards[5].link == nil && cards[5].resumePath == nil)
@@ -54,6 +59,12 @@ struct BoardTests {
         #expect(try board(["column": "offer"]).applications.first?.spokenState == "Proposta")
         #expect(try board(["column": "interview", "note": "Quinta, 14h"]).applications.first?.spokenState
             == "Entrevista. Quinta, 14h")
+        let reply = [
+            "kind": "interview", "subject": "Hello", "sender": "Marta <marta@acme.test>",
+            "received_at": "2026-12-13T14:20:00-03:00",
+        ]
+        #expect(try board(["column": "sent", "note": "Quinta, 14h", "reply": reply]).applications.first?.spokenState
+            == "Enviado. Quer conversar. Quinta, 14h")
     }
 
     @Test func aColumnIsReadWithItsCount() {

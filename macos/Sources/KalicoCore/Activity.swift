@@ -7,6 +7,7 @@ public struct Activity: Decodable, Hashable, Sendable {
         case confirmed(Posting)
         case failed(Posting)
         case review(Posting)
+        case replied(ReplyKind, Posting)
     }
 
     public struct Posting: Decodable, Hashable, Sendable {
@@ -22,6 +23,7 @@ public struct Activity: Decodable, Hashable, Sendable {
         case confirmed
         case failed
         case review
+        case reply
     }
 
     private enum CodingKeys: CodingKey {
@@ -29,6 +31,7 @@ public struct Activity: Decodable, Hashable, Sendable {
         case kind
         case count
         case sources
+        case detail
     }
 
     public let at: Date
@@ -47,6 +50,7 @@ public struct Activity: Decodable, Hashable, Sendable {
         case .confirmed: try .confirmed(Posting(from: decoder))
         case .failed: try .failed(Posting(from: decoder))
         case .review: try .review(Posting(from: decoder))
+        case .reply: try .replied(values.decode(ReplyKind.self, forKey: .detail), Posting(from: decoder))
         }
     }
 }
