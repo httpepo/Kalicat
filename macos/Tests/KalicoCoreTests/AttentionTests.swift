@@ -7,7 +7,7 @@ struct AttentionTests {
         _ status: EngineStatus?,
         setup: Result<[SetupCheck], EngineError>? = .success([]),
     ) throws -> [Attention] {
-        try Attention.items(setup: setup, status: status, phrasing: phrasing())
+        try Attention.items(setup: setup, status: status, update: nil, phrasing: phrasing())
     }
 
     private func only(_ changes: [String: Any]) throws -> Attention {

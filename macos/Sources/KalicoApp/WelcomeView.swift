@@ -45,6 +45,9 @@ struct WelcomeView: View {
             }
             .disabled(model.running != nil)
             outcome
+            if let update = model.updates.update {
+                UpdateRow(update: update, updates: model.updates)
+            }
             Text("A pasta original continua como está. Depois da cópia, o que vale são os dados deste app.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
