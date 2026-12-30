@@ -12,6 +12,8 @@ type ProfileRules struct {
 	StackRules     StackRules     `yaml:"stack_rules"`
 	SalaryFloor    SalaryFloor    `yaml:"salary_floor"`
 	GeoReview      GeoReview      `yaml:"geo_review"`
+
+	ExcludedCompanies []string `yaml:"excluded_companies"`
 	// IgnoredGaps are requirements the candidate does not care about: they
 	// never count as gaps in the coverage or for the auditor.
 	IgnoredGaps []string `yaml:"ignored_gaps"`
@@ -212,6 +214,11 @@ func (r *ProfileRules) validate() error {
 		}
 		if rr.OnlyLargeCompanies && len(rr.LargeCompanyWhitelist) == 0 {
 			v.addf("remote.allowed_regions[%d]: only_large_companies needs large_company_whitelist", i)
+		}
+	}
+	for i, name := range r.ExcludedCompanies {
+		if strings.TrimSpace(name) == "" {
+			v.addf("excluded_companies[%d] is blank", i)
 		}
 	}
 	if len(r.StackRules.MustHaveAny) == 0 {

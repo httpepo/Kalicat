@@ -106,6 +106,10 @@ func (e *Engine) stackCheck(p *job.Posting) string {
 // place detects the language, then applies the workplace, geography, visa and
 // company-size rules on top of d.
 func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision {
+	if name, excluded := ExcludedCompany(e.Rules.ExcludedCompanies, p); excluded {
+		d.Reason = ExcludedReason(name)
+		return d
+	}
 	text := p.Title + "\n" + p.Requirements + "\n" + p.Description
 	if e.Lang != nil {
 		d.Language = e.Lang.Detect(textutil.Truncate(text, 4000))
@@ -120,6 +124,21 @@ func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision
 	}
 	d.Accept, d.Region = true, region
 	return d
+}
+
+func ExcludedCompany(names []string, p *job.Posting) (string, bool) {
+	padded := textutil.Padded(p.Company)
+	company, slug := job.CompanyKey(p.Company), job.CompanyKey(p.CompanySlug)
+	for _, name := range names {
+		if key := job.CompanyKey(name); key == company || key == slug || textutil.ContainsPhrase(padded, name) {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+func ExcludedReason(name string) string {
+	return fmt.Sprintf("company: %q is in excluded_companies", name)
 }
 
 // salary rejects a posting whose annual pay never reaches salary_floor for

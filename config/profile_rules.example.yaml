@@ -80,6 +80,8 @@ geo_review:
 # must-have coverage nor for the auditor, and never discard a job by themselves.
 ignored_gaps: ["WebSockets", "Sentry"]
 
+excluded_companies: []
+
 stack_rules:
   must_have_any: ["Swift", "iOS", "SwiftUI", "UIKit", "macOS", "watchOS"]
   # Rejected when required (title or must-have section) and absent from the

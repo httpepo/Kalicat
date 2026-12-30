@@ -171,7 +171,7 @@ func (a *App) Runner(ctx context.Context, dryRun bool) (*applicator.Runner, erro
 		Writer:      &applicator.Writer{LLM: model, CV: a.Config.CV, Ontology: ont},
 		Resume:      a.Resume(model, ont),
 		Summarizer:  &applicator.Summarizer{LLM: model},
-		SalaryFloor: a.Config.Rules.SalaryFloor,
+		SalaryFloor: a.Config.Rules.SalaryFloor, ExcludedCompanies: a.Config.Rules.ExcludedCompanies,
 		CoverLetterPDF: func(ctx context.Context, body string) ([]byte, error) {
 			return a.Resume(model, ont).CoverLetterPDF(ctx, body)
 		},

@@ -354,6 +354,13 @@ func TestOptionalRulesLoad(t *testing.T) {
 	if _, err := load(`"uscis_db_or_jd_mention"`, `"whatever"`); err == nil {
 		t.Error("an unknown visa_check_mode loaded")
 	}
+	r, err = load("excluded_companies: []", `excluded_companies: ["Globex", "Initech"]`)
+	if err != nil || len(r.ExcludedCompanies) != 2 {
+		t.Fatalf("excluded_companies: %+v, %v", r, err)
+	}
+	if _, err := load("excluded_companies: []", `excluded_companies: ["Globex", " "]`); err == nil {
+		t.Error("a blank name in excluded_companies loaded")
+	}
 	remote := "      - country: \"Portugal\"\n"
 	r, err = load(remote, remote+"        visa_check_mode: \"jd_refusal\"\n")
 	if err != nil || r.WorkplaceRules.Remote.AllowedRegions[1].VisaCheckMode != VisaRefusalOnly {

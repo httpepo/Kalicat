@@ -311,6 +311,37 @@ func TestSponsorshipRefusalsAsCompaniesWriteThem(t *testing.T) {
 	}
 }
 
+func TestExcludedCompanies(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "en")
+	e.Rules.ExcludedCompanies = []string{"Acme", "Blue Harbor"}
+	cases := []struct {
+		company, slug string
+		excluded      bool
+	}{
+		{"Acme", "", true},
+		{"ACME S.A.", "", true},
+		{"Banco Acme", "", true},
+		{"Acme&Co", "", true},
+		{"Acme Payments, Inc.", "", true},
+		{"Blue Harbor Tecnologia Ltda", "", true},
+		{"BlueHarbor", "", true},
+		{"BH Holdings", "blue-harbor", true},
+		{"Acmeware", "acmeware", false},
+		{"Harbor Blue", "", false},
+		{"Globex", "globex", false},
+	}
+	for _, c := range cases {
+		p := posting("iOS Engineer", "Remote - Europe", job.Remote, now.Add(-time.Hour))
+		p.Company, p.CompanySlug = c.company, c.slug
+		for name, d := range map[string]Decision{"Evaluate": e.Evaluate(ctx, p, now), "EvaluateIgnoringAge": e.EvaluateIgnoringAge(ctx, p)} {
+			if d.Accept == c.excluded || (c.excluded && !strings.Contains(d.Reason, "excluded_companies")) {
+				t.Errorf("%s %q (%s): %+v", name, c.company, c.slug, d)
+			}
+		}
+	}
+}
+
 func TestOptionalSalaryFloorRejectsNothing(t *testing.T) {
 	ctx := context.Background()
 	e, now := engine(t, "en")

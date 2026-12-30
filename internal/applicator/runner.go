@@ -28,6 +28,7 @@ import (
 	"github.com/httpepo/kalico/internal/job"
 	"github.com/httpepo/kalico/internal/mail"
 	"github.com/httpepo/kalico/internal/matcher"
+	"github.com/httpepo/kalico/internal/rules"
 	"github.com/httpepo/kalico/internal/textutil"
 )
 
@@ -82,6 +83,8 @@ type Runner struct {
 	CoverLetterPDF func(ctx context.Context, body string) ([]byte, error)
 	// SalaryFloor answers salary expectation questions (profile_rules.yaml).
 	SalaryFloor config.SalaryFloor
+
+	ExcludedCompanies []string
 }
 
 // Outcome reports one attempt.
@@ -115,6 +118,9 @@ func (r *Runner) Apply(ctx context.Context, j *job.Job) Outcome {
 			}
 		}
 		return out
+	}
+	if name, excluded := rules.ExcludedCompany(r.ExcludedCompanies, &j.Posting); excluded {
+		return finish(job.StatusSkippedRules, rules.ExcludedReason(name))
 	}
 	ch, chk := SelectChannel(j)
 	out.Channel = ch.Name

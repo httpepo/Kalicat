@@ -201,7 +201,9 @@ or, with `visa_check_mode: jd_refusal`, only turn down a posting that refuses
 sponsorship, and may block terms such as "US Citizen Only" unless sponsorship is offered), remote
 only in allowed regions/languages (offline language detection; `visa_check_mode:
 jd_refusal` works there too), no blocked terms,
-Brazil-remote only at whitelisted companies, at least one must-have stack term, and
+Brazil-remote only at whitelisted companies, no company in `excluded_companies` (whole
+words, so "Acme" also matches "Acme Payments" but not "Acmeware"; checked again right before
+applying), at least one must-have stack term, and
 a posted salary range that reaches `salary_floor` for its currency (monthly
 ×12, hourly ×2080; postings without a salary pass). With `salary_floor.required: false`
 the salary turns nothing down. A posting that names a country
