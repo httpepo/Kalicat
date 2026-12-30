@@ -92,6 +92,11 @@ copy counts: editing `config/` here no longer changes what the app does.
 turns the two agents below on and off. They keep working after you close the app. **Pausar envios**
 finishes the application in progress and holds the next ones, while the search for jobs goes on.
 
+**Candidaturas** is a board of the applications sent. A card starts in Enviado and goes to Confirmado
+when the company's confirmation e-mail arrives. Drag it to Entrevista, Proposta or Encerrado, and
+write a note on it. Once you move a card, it stays where you put it. The + button adds an application
+you made outside Kalico, which starts the company cooldown like any other.
+
 **Vagas** lists the jobs found in the last 30 days that did not get your resume, with the reason, in
 five groups: those that need you, the queue, those that failed, those your resume does not fit and
 those outside your rules. Queued, failed and held jobs stay in the list however old they are. You can
@@ -113,13 +118,15 @@ says when one of them is missing.
 ./bin/job-engine status                  # quota, pipeline, queue, failed jobs, applications, sources, breakers
 ./bin/job-engine status --review         # jobs the auditor left for you (REVIEW_GEO, GAP_PARTIAL)
 ./bin/job-engine jobs                    # every job without an application and why (--days 30)
+./bin/job-engine applications            # the applications sent, each in its column of the board
+./bin/job-engine applications move 3 interview   # or: note 3, add --company ... --title ..., remove 3
 ./bin/job-engine pause                   # hold the next applications; collect and match go on
 ./bin/job-engine resume                  # apply again
 ./bin/job-engine import ~/old/kalico     # copy the config/ and data/ of another folder into this one
 ```
 
-`status`, `onboard` and `jobs` print the same reports for programs with `--json`, and `requeue <id>...`
-and `mark-applied <id>...` one result per job. The app reads them.
+`status`, `onboard`, `jobs` and `applications` print the same reports for programs with `--json`, and
+`requeue <id>...` and `mark-applied <id>...` one result per job. The app reads them.
 
 Run a few `--dry-run`s first and look at the screenshots before letting it submit.
 
@@ -308,6 +315,8 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
   the company's other jobs. The daily cap only counts the engine's own applications. A
   `QUEUED` job leaves the queue — mark it before you apply to it by hand, so the daemon
   does not take it meanwhile; `SUBMITTED` and `CONFIRMED` jobs are refused.
+- **Jobs Kalico never found** go in with `applications add --company <name> --title <title>`.
+  They start the company cooldown too, and the same job collected later is merged into them.
 
 ## Troubleshooting
 
@@ -334,7 +343,7 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
 ```text
 cmd/job-engine/        entry point (signal-aware context)
 internal/cli/          Cobra commands: onboard, sync-visa-db, collect, match, apply, requeue, mark-applied,
-                       jobs, status, pause, resume, import, launchd
+                       jobs, applications, status, pause, resume, import, launchd
 internal/app/          wiring of config, database and services
 internal/config/       strict YAML loaders + validation (unknown keys are errors)
 internal/db/           SQLite (modernc, WAL), migrations, jobs, applications, boards, visa, breakers

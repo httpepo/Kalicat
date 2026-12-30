@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct KalicoApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var model = KalicoModel()
 
     init() {
@@ -15,7 +16,7 @@ struct KalicoApp: App {
             RootView(model: model)
                 .frame(minWidth: 900, minHeight: 480)
         }
-        .defaultSize(width: 1000, height: 720)
+        .defaultSize(width: 1280, height: 760)
         .windowResizability(.contentMinSize)
     }
 }

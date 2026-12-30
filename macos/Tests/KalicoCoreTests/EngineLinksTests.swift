@@ -24,4 +24,12 @@ struct EngineLinksTests {
         #expect(url.scheme == "mailto" && url.query == nil)
         #expect(url.absoluteString == "mailto:jobs@acme.com%3Fcc=boss@acme.com&body=hi")
     }
+
+    @Test func onlyDocumentsOpenWithTheirApp() throws {
+        #expect(EngineLinks.canOpen(URL(filePath: "/p/data/resumes/Acme.pdf")))
+        #expect(EngineLinks.canOpen(URL(filePath: "/p/data/logs/failed-job7-20261213-091000.PNG")))
+        #expect(!EngineLinks.canOpen(URL(filePath: "/p/data/resumes/Acme.app")))
+        #expect(!EngineLinks.canOpen(URL(filePath: "/p/data/resumes/run.command")))
+        #expect(try !EngineLinks.canOpen(#require(URL(string: "https://acme.com/resume.pdf"))))
+    }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Phrasing: Sendable {
+public struct Phrasing: Equatable, Sendable {
     private static let listLimit = 4
     private static let siteNames = [
         "hackernews": "Hacker News",
@@ -26,7 +26,12 @@ public struct Phrasing: Sendable {
         formatter.locale = locale
         formatter.calendar = calendar
         formatter.unitsStyle = .short
-        let text = formatter.localizedString(for: date, relativeTo: now)
+        let age = calendar.dateComponents([.month, .day], from: date, to: now)
+        let text = if age.month == 0, let days = age.day, days >= 7 {
+            formatter.localizedString(from: DateComponents(day: -days))
+        } else {
+            formatter.localizedString(for: date, relativeTo: now)
+        }
         return text.hasSuffix(".") ? String(text.dropLast()) : text
     }
 
