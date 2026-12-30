@@ -123,6 +123,14 @@ skills:
 	application(zeta, "lever", job.StatusFailed, "unconfirmed after submit: no confirmation after submit", 5*time.Hour)
 	application(eta, "greenhouse", job.StatusSubmitted, "confirmed on page: application received", 3*time.Hour)
 	application(iota, job.ChannelManual, job.StatusSubmitted, markedByHand, time.Hour)
+	reply := func(jobID int64, kind job.ReplyKind, subject string, received time.Duration) {
+		exec(`INSERT INTO replies (message_id, application_id, kind, subject, sender, received_at)
+			SELECT ?, id, ?, ?, 'People <people@example.com>', ? FROM applications WHERE job_id = ?`,
+			subject, string(kind), subject, ago(received).Unix(), jobID)
+	}
+	reply(theta, job.ReplyInterview, "Can we talk on Thursday?", 100*time.Minute)
+	reply(eta, job.ReplyRejection, "Your application to Eta", 150*time.Minute)
+	reply(iota, job.ReplyOther, "Thank you for applying", 50*time.Minute)
 
 	exec(`INSERT INTO source_runs (source, started_at, finished_at, fetched, inserted, error) VALUES
 		('himalayas', ?, ?, 0, 0, 'HTTP 429 Too Many Requests'), ('greenhouse', ?, ?, 120, 3, ''), ('ashby', ?, ?, 80, 6, '')`,
@@ -187,7 +195,7 @@ func TestStatusJSONOnEmptyDatabase(t *testing.T) {
 	}
 	fields := statusFields(t, []byte(out))
 	for _, key := range []string{"agents", "counts", "queue", "review", "failed", "applications", "sources", "breakers",
-		"missing_skills", "activity"} {
+		"missing_skills", "activity", "replies"} {
 		if list, ok := fields[key].([]any); !ok || (key != "agents" && len(list) != 0) {
 			t.Errorf("%s = %#v, want an empty list", key, fields[key])
 		}

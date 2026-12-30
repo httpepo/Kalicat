@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -53,6 +55,7 @@ type Client struct {
 
 // Message is a fetched e-mail reduced to what the engine needs.
 type Message struct {
+	ID      string
 	From    string
 	Subject string
 	Date    time.Time
@@ -106,15 +109,59 @@ func (c *Client) Recent(ctx context.Context, since time.Time) ([]Message, error)
 		return nil, err
 	}
 	defer cl.Close()
+	uids, err := uidsSince(cl, since)
+	if err != nil {
+		return nil, err
+	}
+	if len(uids) > 40 {
+		uids = uids[len(uids)-40:]
+	}
+	msgs, err := fetchMessages(cl, uids, since.Add(-time.Minute))
+	if err != nil {
+		return nil, err
+	}
+	return msgs, ctx.Err()
+}
+
+func (c *Client) OldestSince(ctx context.Context, since time.Time, limit int) ([]Message, error) {
+	cl, err := c.dialIMAP()
+	if err != nil {
+		return nil, err
+	}
+	defer cl.Close()
+	uids, err := uidsSince(cl, since)
+	if err != nil || len(uids) == 0 {
+		return nil, err
+	}
+	dated, err := cl.Fetch(imap.UIDSet{{Start: uids[0], Stop: uids[len(uids)-1]}},
+		&imap.FetchOptions{InternalDate: true, UID: true}).Collect()
+	if err != nil {
+		return nil, fmt.Errorf("imap fetch: %w", err)
+	}
+	dated = slices.DeleteFunc(dated, func(b *imapclient.FetchMessageBuffer) bool { return b.InternalDate.Before(since) })
+	slices.SortStableFunc(dated, func(a, b *imapclient.FetchMessageBuffer) int { return a.InternalDate.Compare(b.InternalDate) })
+	uids = uids[:0]
+	for _, b := range dated[:min(limit, len(dated))] {
+		uids = append(uids, b.UID)
+	}
+	msgs, err := fetchMessages(cl, uids, since)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(msgs, func(a, b Message) int { return a.Date.Compare(b.Date) })
+	return msgs, ctx.Err()
+}
+
+func uidsSince(cl *imapclient.Client, since time.Time) ([]imap.UID, error) {
 	day := since.UTC().Add(-24 * time.Hour) // IMAP SINCE has day precision
 	data, err := cl.UIDSearch(&imap.SearchCriteria{Since: time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)}, nil).Wait()
 	if err != nil {
 		return nil, fmt.Errorf("imap search: %w", err)
 	}
-	uids := data.AllUIDs()
-	if len(uids) > 40 {
-		uids = uids[len(uids)-40:]
-	}
+	return data.AllUIDs(), nil
+}
+
+func fetchMessages(cl *imapclient.Client, uids []imap.UID, since time.Time) ([]Message, error) {
 	if len(uids) == 0 {
 		return nil, nil
 	}
@@ -127,20 +174,23 @@ func (c *Client) Recent(ctx context.Context, since time.Time) ([]Message, error)
 	}
 	var out []Message
 	for _, b := range bufs {
-		if !b.InternalDate.IsZero() && b.InternalDate.Before(since.Add(-time.Minute)) {
+		if !b.InternalDate.IsZero() && b.InternalDate.Before(since) {
 			continue
 		}
 		m := Message{Date: b.InternalDate}
 		if b.Envelope != nil {
-			m.Subject = b.Envelope.Subject
+			m.ID, m.Subject = b.Envelope.MessageID, b.Envelope.Subject
 			for _, a := range b.Envelope.From {
 				m.From = strings.TrimSpace(a.Name + " <" + a.Addr() + ">")
 			}
 		}
+		if m.ID == "" {
+			m.ID = fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s\n%d\n%s", m.From, m.Date.Unix(), m.Subject)))
+		}
 		m.Text = bodyText(b.FindBodySection(section))
 		out = append(out, m)
 	}
-	return out, ctx.Err()
+	return out, nil
 }
 
 // bodyText extracts readable text from a raw RFC 5322 message.

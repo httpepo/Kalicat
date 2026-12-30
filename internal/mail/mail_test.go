@@ -39,6 +39,11 @@ func startIMAP(t *testing.T) string {
 
 func appendMail(t *testing.T, addr, raw string) {
 	t.Helper()
+	appendMailAt(t, addr, time.Now(), raw)
+}
+
+func appendMailAt(t *testing.T, addr string, received time.Time, raw string) {
+	t.Helper()
 	cl, err := imapclient.DialInsecure(addr, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +53,7 @@ func appendMail(t *testing.T, addr, raw string) {
 		t.Fatal(err)
 	}
 	raw = strings.ReplaceAll(raw, "\n", "\r\n")
-	cmd := cl.Append("INBOX", int64(len(raw)), &imap.AppendOptions{Time: time.Now()})
+	cmd := cl.Append("INBOX", int64(len(raw)), &imap.AppendOptions{Time: received})
 	cmd.Write([]byte(raw))
 	cmd.Close()
 	if _, err := cmd.Wait(); err != nil {

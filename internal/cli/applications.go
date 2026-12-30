@@ -40,10 +40,11 @@ func newApplicationsCmd(g *globals) *cobra.Command {
 		Long: `Lists the applications sent, by the engine or by hand, newest first. Each one is
 in a column: sent, confirmed, interview, offer or closed.
 
-An application starts in sent and goes to confirmed when the company's
-confirmation e-mail arrives. Once you move it, it stays where you put it. The
-column and the note are yours: they change neither the daily cap nor the
-company cooldown (application.company_cooldown_days).
+An application starts in sent, goes to confirmed when the company's confirmation
+e-mail arrives, and to interview, offer or closed when the company answers. Once
+you move it, it stays where you put it. The column and the note are yours: they
+change neither the daily cap nor the company cooldown
+(application.company_cooldown_days).
 
 --json prints the board as one JSON object (schema 1) for the macOS app.`,
 		Args: cobra.NoArgs,
@@ -153,6 +154,7 @@ func printApplications(cmd *cobra.Command, a *app.App, asJSON bool) error {
 	for i := range cards {
 		c := &cards[i]
 		c.AppliedAt, c.ConfirmedAt = c.AppliedAt.In(now.Location()), c.ConfirmedAt.In(now.Location())
+		c.Reply.ReceivedAt = c.Reply.ReceivedAt.In(now.Location())
 	}
 	if asJSON {
 		return printJSON(cmd, applicationsReport{Schema: applicationsSchema, GeneratedAt: now.Truncate(time.Second),

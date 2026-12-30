@@ -198,6 +198,16 @@ func (s *Store) NextApplication(ctx context.Context) (at time.Time, ok bool, err
 	return s.savedTime(ctx, nextApplicationKey)
 }
 
+const repliesReadKey = "replies:read_until"
+
+func (s *Store) SetRepliesReadUntil(ctx context.Context, at time.Time) error {
+	return s.SetKV(ctx, repliesReadKey, at.Format(time.RFC3339))
+}
+
+func (s *Store) RepliesReadUntil(ctx context.Context) (at time.Time, ok bool, err error) {
+	return s.savedTime(ctx, repliesReadKey)
+}
+
 func (s *Store) savedTime(ctx context.Context, key string) (at time.Time, ok bool, err error) {
 	value, ok, err := s.GetKV(ctx, key)
 	if err != nil || !ok {

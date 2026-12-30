@@ -31,6 +31,10 @@ func newCycleCmd(g *globals) *cobra.Command {
 com.jobengine.collect LaunchAgent (launchd install --interval). Keeping the
 timer here instead of in launchd means no cycle is silently skipped.
 
+After match it reads the answers of the companies in the engine's mailbox. The
+local model tells interviews, offers and rejections apart, which moves the card
+on the board (job-engine applications), and an alert tells you about each one.
+
 While it runs on AC power it keeps the Mac awake (application.keep_awake), and
 it exits when the binary or a config file changes so launchd starts the new
 version.`,
@@ -61,6 +65,9 @@ version.`,
 				if ctx.Err() == nil {
 					note("match", matchOnce(cmd, g, limit))
 				}
+				if ctx.Err() == nil {
+					note("replies", repliesOnce(cmd, g))
+				}
 				release()
 				if ctx.Err() == nil {
 					saveCycle(cmd, g, db.Cycle{StartedAt: start, FinishedAt: time.Now(), NextAt: start.Add(every),
@@ -89,6 +96,19 @@ version.`,
 	cmd.Flags().IntVar(&limit, "limit", 20, "match --limit of each cycle")
 	cmd.Flags().IntVar(&count, "count", 0, "stop after this many cycles (0 = run until stopped)")
 	return cmd
+}
+
+func repliesOnce(cmd *cobra.Command, g *globals) error {
+	a, err := g.open(cmd, config.Needs{})
+	if err != nil {
+		return err
+	}
+	defer a.Close()
+	reader, err := a.ReplyReader(cmd.Context())
+	if err != nil || reader == nil {
+		return err
+	}
+	return reader.Check(cmd.Context())
 }
 
 func saveCycle(cmd *cobra.Command, g *globals, c db.Cycle) {

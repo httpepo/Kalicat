@@ -45,7 +45,8 @@ tables.
 With --json it prints one JSON object (schema 1) for the macOS app: every
 queued, review and FAILED job, the latest --limit applications, and also the
 launchd agents, the last cycle, the time of the next application, the skills
-the jobs asked for and the resume lacks, and the recent activity.
+the jobs asked for and the resume lacks, the recent activity, and the companies
+that answered with an interview or an offer in the last 7 days.
 
 --review lists the jobs the auditor sent to manual review (REVIEW_GEO and
 GAP_PARTIAL) with their links, so you can apply to them by hand.
@@ -123,6 +124,7 @@ type statusReport struct {
 	VisaSponsors      int                 `json:"visa_sponsors"`
 	MissingSkills     []statusSkill       `json:"missing_skills"`
 	Activity          []statusActivity    `json:"activity"`
+	Replies           []statusReply       `json:"replies"`
 }
 
 type statusCycle struct {
@@ -214,9 +216,18 @@ type activityCollection struct {
 	Sources []string `json:"sources"`
 }
 
+type statusReply struct {
+	ApplicationID int64         `json:"application_id"`
+	Company       string        `json:"company"`
+	Title         string        `json:"title"`
+	Kind          job.ReplyKind `json:"kind"`
+	ReceivedAt    time.Time     `json:"received_at"`
+}
+
 const (
 	missingSkillsWindow = 30 * 24 * time.Hour
 	activityLimit       = 50
+	repliesWindow       = 7 * 24 * time.Hour
 )
 
 func buildStatus(ctx context.Context, a *app.App, limit int) (*statusReport, error) {
@@ -350,6 +361,14 @@ func buildStatus(ctx context.Context, a *app.App, limit int) (*statusReport, err
 			return statusActivity{At: in(ac.At), Kind: ac.Kind, activityCollection: &activityCollection{ac.Count, ac.Sources}}
 		}
 		return statusActivity{At: in(ac.At), Kind: ac.Kind, activityJob: &activityJob{ac.JobID, ac.Company, ac.Title, ac.Detail}}
+	})
+
+	replied, err := a.Store.CardsWithGoodNewsSince(ctx, now.Add(-repliesWindow))
+	if err != nil {
+		return nil, err
+	}
+	r.Replies = mapped(replied, func(c db.Card) statusReply {
+		return statusReply{ApplicationID: c.ID, Company: c.Company, Title: c.Title, Kind: c.Reply.Kind, ReceivedAt: in(c.Reply.ReceivedAt)}
 	})
 	return r, nil
 }

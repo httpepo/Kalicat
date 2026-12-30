@@ -128,6 +128,15 @@ func (a *App) Mail(ctx context.Context) (*mail.Client, error) {
 		IMAPHost: m.IMAPHost, IMAPPort: m.IMAPPort, SMTPHost: m.SMTPHost, SMTPPort: m.SMTPPort}, Log: a.Log}, nil
 }
 
+func (a *App) ReplyReader(ctx context.Context) (*applicator.ReplyReader, error) {
+	inbox, err := a.Mail(ctx)
+	if err != nil || inbox == nil {
+		return nil, err
+	}
+	return &applicator.ReplyReader{Store: a.Store, Inbox: inbox, LLM: a.LLM(),
+		Notify: func(ctx context.Context, key, subject, body string) { a.Notifier(ctx).Send(ctx, key, subject, body) }}, nil
+}
+
 // Notifier builds the alert sender: e-mail to the engine's own mailbox (or
 // alerts.to) and macOS banners. Without a usable mailbox only banners remain.
 func (a *App) Notifier(ctx context.Context) *notify.Notifier {

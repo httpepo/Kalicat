@@ -120,6 +120,26 @@ func TestChatReportsEveryFailure(t *testing.T) {
 	}
 }
 
+func TestTheCapOnAnAnswerReachesTheServer(t *testing.T) {
+	var sent []map[string]any
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]any
+		json.NewDecoder(r.Body).Decode(&in)
+		sent = append(sent, in)
+		answer(w, "Once upon", "length")
+	})
+	if _, err := c.Chat(context.Background(), ChatRequest{Prompt: "hi", MaxTokens: 10}); !errors.Is(err, ErrCutAnswer) {
+		t.Errorf("err = %v, want ErrCutAnswer", err)
+	}
+	c.Chat(context.Background(), ChatRequest{Prompt: "hi"})
+	if len(sent) != 2 || sent[0]["max_tokens"] != 10.0 {
+		t.Fatalf("requests = %v, want max_tokens 10 in the first", sent)
+	}
+	if limit, set := sent[1]["max_tokens"]; set {
+		t.Errorf("a request without a cap sent max_tokens %v", limit)
+	}
+}
+
 func TestUnavailableKeyAndServer(t *testing.T) {
 	c := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("a request went out without its key") })
 	c.APIKey = func(context.Context) (string, error) { return "", errors.New("llm.api_key_command: exit status 44") }

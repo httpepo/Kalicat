@@ -278,6 +278,22 @@
       "detail": "location: hybrid in Lisbon, relocation not stated"
     },
     {
+      "at": "2026-12-13T13:20:00-03:00",
+      "kind": "reply",
+      "job_id": 9,
+      "company": "Theta",
+      "title": "Senior iOS Engineer",
+      "detail": "interview"
+    },
+    {
+      "at": "2026-12-13T12:30:00-03:00",
+      "kind": "reply",
+      "job_id": 8,
+      "company": "Eta",
+      "title": "iOS Engineer",
+      "detail": "rejection"
+    },
+    {
       "at": "2026-12-13T12:01:00-03:00",
       "kind": "submitted",
       "job_id": 8,
@@ -313,6 +329,15 @@
       "company": "Epsilon",
       "title": "Mobile Engineer (React Native)",
       "detail": "gap: React Native 2 years < 4"
+    }
+  ],
+  "replies": [
+    {
+      "application_id": 1,
+      "company": "Theta",
+      "title": "Senior iOS Engineer",
+      "kind": "interview",
+      "received_at": "2026-12-13T13:20:00-03:00"
     }
   ]
 }

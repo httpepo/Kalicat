@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -78,6 +79,67 @@ func TestCycleIsSavedAtItsStartAndEnd(t *testing.T) {
 	c := lastCycle(t)
 	if !c.StartedAt.Equal(during.StartedAt) || c.FinishedAt.Before(c.StartedAt) || !c.NextAt.Equal(c.StartedAt.Add(2*time.Hour)) || c.Error != "" {
 		t.Errorf("after it ends = %+v, want it finished without error and the next 2h after %v", c, during.StartedAt)
+	}
+}
+
+const unreachableMailbox = "mail:\n  address: \"engine@kalico.test\"\n  imap_host: \"127.0.0.1\"\n  imap_port: 9\n" +
+	"  smtp_host: \"127.0.0.1\"\n  password_command: \"echo secret\"\n"
+
+func addMailbox(t *testing.T) {
+	t.Helper()
+	path := filepath.Join("config", "engine.yaml")
+	engine, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, string(engine)+unreachableMailbox, 0o600)
+}
+
+func TestCycleSavesTheFailureOfTheReplyCheckWithTheOthers(t *testing.T) {
+	const mailboxFailed = "replies failed: imap 127.0.0.1:9: dial tcp 127.0.0.1:9: connect: connection refused"
+	for _, c := range []struct {
+		name, rules, want string
+	}{
+		{"alone", "", mailboxFailed},
+		{"after collect and match", "freshness: {same_day_only: true}\n",
+			"collect failed: profile_rules.yaml: stack_rules.must_have_any must list at least one technology\n" +
+				"match failed: profile_rules.yaml: stack_rules.must_have_any must list at least one technology\n" + mailboxFailed},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cycleFixture(t)
+			addMailbox(t)
+			if c.rules != "" {
+				writeFile(t, filepath.Join("config", "profile_rules.yaml"), c.rules, 0o600)
+			}
+			if _, err := runCycle(t, func(context.CancelFunc) {}); err != nil {
+				t.Fatalf("cycle = %v, want it to go on", err)
+			}
+			saved := lastCycle(t)
+			if saved.Error != c.want {
+				t.Errorf("saved error:\n%s\nwant:\n%s", saved.Error, c.want)
+			}
+			if saved.FinishedAt.Before(saved.StartedAt) || !saved.NextAt.Equal(saved.StartedAt.Add(2*time.Hour)) {
+				t.Errorf("saved cycle = %+v, want its start, end and next time", saved)
+			}
+		})
+	}
+}
+
+func TestCycleWithoutAMailboxLooksForNoReplies(t *testing.T) {
+	cycleFixture(t)
+	if _, err := runCycle(t, func(context.CancelFunc) {}); err != nil {
+		t.Fatal(err)
+	}
+	store, err := db.Open(t.Context(), filepath.Join("data", "jobs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if at, checked, err := store.RepliesReadUntil(t.Context()); err != nil || checked {
+		t.Errorf("replies read until %v, %v; want no check at all", at, err)
+	}
+	if c := lastCycle(t); c.FinishedAt.IsZero() || c.Error != "" {
+		t.Errorf("cycle = %+v, want it finished without error", c)
 	}
 }
 
