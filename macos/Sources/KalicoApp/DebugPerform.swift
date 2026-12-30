@@ -17,6 +17,9 @@ enum DebugPerform {
             describe(model)
             return model.statusError == nil && (try? model.setup?.get()) != nil
         }
+        if let isDone = await DebugBoard.perform(action, model) {
+            return isDone
+        }
         if let isDone = await performOnJobs(action, model) {
             return isDone
         }

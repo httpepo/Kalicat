@@ -93,7 +93,7 @@ private struct JobsTable: View {
             Table(jobs.rows, selection: $jobs.selection) {
                 TableColumn("Empresa") { job in
                     HStack(spacing: 8) {
-                        Monogram(company: job.company)
+                        Monogram(name: job.company)
                         Text(job.company)
                             .fontWeight(.medium)
                             .lineLimit(1)
@@ -138,24 +138,6 @@ private struct JobsTable: View {
             }
         } primaryAction: { ids in
             jobs.jobs(ids).openLinks()
-        }
-    }
-
-    struct Monogram: View {
-        let company: String
-
-        var body: some View {
-            Text(company.prefix(1).uppercased())
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(color, in: .rect(cornerRadius: 7))
-                .accessibilityHidden(true)
-        }
-
-        private var color: Color {
-            let hash = company.unicodeScalars.reduce(7) { $0 &* 31 &+ Int($1.value) }
-            return Color(hue: Double(abs(hash % 360)) / 360, saturation: 0.5, brightness: 0.72)
         }
     }
 }

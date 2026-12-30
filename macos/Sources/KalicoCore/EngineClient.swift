@@ -55,11 +55,15 @@ public struct EngineClient: Sendable {
         try await text(["resume"])
     }
 
-    private func text(_ arguments: [String]) async throws(EngineError) -> String {
-        try await EngineProcess.text(run(arguments, timeout: timeout))
+    func text(_ arguments: [String], input: Data = Data()) async throws(EngineError) -> String {
+        try await EngineProcess.text(run(arguments, input: input, timeout: timeout))
     }
 
-    func run(_ arguments: [String], timeout: Duration) async throws(EngineError) -> Data {
-        try await EngineProcess(executable: executable, home: home, arguments: arguments, timeout: timeout).run()
+    func run(
+        _ arguments: [String], input: Data = Data(), timeout: Duration,
+    ) async throws(EngineError) -> Data {
+        try await EngineProcess(
+            executable: executable, home: home, arguments: arguments, input: input, timeout: timeout,
+        ).run()
     }
 }

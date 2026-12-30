@@ -39,15 +39,64 @@ struct EngineClientTests {
         #expect(try await client.importFolder(URL(filePath: "/Users/ana/old kalico")) == "import /Users/ana/old kalico")
     }
 
+    @Test func everyBoardCommandHasItsArguments() async throws {
+        let client = try client(running: #"echo "$@" > called; echo 7"#)
+        func called() throws -> String {
+            try EngineProcess.text(Data(contentsOf: home.appending(path: "called")))
+        }
+        try await client.move(3, to: .interview)
+        #expect(try called() == "applications move 3 interview")
+        try await client.setNote("Call Ana", of: 3)
+        #expect(try called() == "applications note 3")
+        try await client.remove(3)
+        #expect(try called() == "applications remove 3")
+        var application = NewApplication()
+        application.company = "Acme"
+        application.title = "iOS Engineer"
+        #expect(try await client.add(application) == 7)
+        #expect(try called() == "applications add --company Acme --title iOS Engineer")
+    }
+
+    @Test func aNoteGoesInThroughStandardInput() async throws {
+        let client = try client(running: "cat > received; echo 7")
+        let received = home.appending(path: "received")
+        try await client.setNote("Ligar para a \"Marta\"\nLevar o portfólio", of: 3)
+        #expect(try String(contentsOf: received, encoding: .utf8) == "Ligar para a \"Marta\"\nLevar o portfólio")
+
+        var application = NewApplication()
+        application.note = "Sent through Ana"
+        _ = try await client.add(application)
+        #expect(try String(contentsOf: received, encoding: .utf8) == "Sent through Ana")
+    }
+
+    @Test func anApplicationWithoutItsNumberIsReported() async throws {
+        let client = try client(running: "echo added")
+
+        await #expect(throws: EngineError.badJSON("added")) {
+            try await client.add(NewApplication())
+        }
+    }
+
+    @Test func anEngineThatIgnoresALongInputStillAnswers() async throws {
+        let client = try client(running: "exec <&-; sleep 0.2; echo 'Error: database is locked' >&2; exit 1")
+
+        await #expect(throws: EngineError.failed(exitCode: 1, output: "Error: database is locked")) {
+            try await client.setNote(String(repeating: "a", count: 2_000_000), of: 3)
+        }
+    }
+
     @Test func theReportsAreReadAsJSON() async throws {
         let status = try Golden.data("status")
         let checks = try Golden.data("onboard")
+        let board = try Golden.data("applications")
         try status.write(to: home.appending(path: "status.json"))
         try checks.write(to: home.appending(path: "onboard.json"))
+        try board.write(to: home.appending(path: "applications.json"))
         let client = try client(running: #"test "$2" = --json && cat "$1.json""#)
 
         #expect(try await client.status() == .decode(status))
         #expect(try await client.checkSetup() == SetupCheck.decode(checks))
+        #expect(try await client.board() == .decode(board))
     }
 
     @Test func importCreatesTheHomeFirst() async throws {

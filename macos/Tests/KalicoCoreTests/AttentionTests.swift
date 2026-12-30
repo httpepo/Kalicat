@@ -216,6 +216,9 @@ struct PhrasingTests {
         ("2026-12-13T15:00:00Z", "há 3 h"),
         ("2026-12-12T17:00:00Z", "há 1 dia"),
         ("2026-12-10T17:00:00Z", "há 3 dias"),
+        ("2026-12-05T17:00:00Z", "há 8 dias"),
+        ("2026-11-14T17:00:00Z", "há 29 dias"),
+        ("2026-10-30T17:00:00Z", "há 1 mês"),
     ])
     func agoHasNoFullStop(_ moment: String, _ text: String) throws {
         #expect(try phrasing().ago(date(moment)) == text)

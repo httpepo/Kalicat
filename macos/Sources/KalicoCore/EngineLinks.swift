@@ -12,4 +12,10 @@ public enum EngineLinks {
         mail.path = link
         return mail.url
     }
+
+    public static let openableExtensions: Set<String> = ["pdf", "docx", "png"]
+
+    public static func canOpen(_ file: URL) -> Bool {
+        file.isFileURL && openableExtensions.contains(file.pathExtension.lowercased())
+    }
 }

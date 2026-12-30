@@ -33,7 +33,7 @@ final class KalicoModel {
 
     let home: KalicoHome
     let examples: URL
-    var screen = Screen.status
+    var screen = Screen.board
     private(set) var isReady: Bool
     private(set) var status: EngineStatus?
     private(set) var statusError: EngineError?

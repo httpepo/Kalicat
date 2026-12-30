@@ -7,6 +7,7 @@ struct EngineProcess: Sendable {
     let executable: URL
     let home: URL
     let arguments: [String]
+    var input = Data()
     let timeout: Duration
 
     @concurrent
@@ -19,9 +20,10 @@ struct EngineProcess: Sendable {
         process.arguments = arguments
         process.currentDirectoryURL = home
         process.environment = ProcessInfo.processInfo.environment.merging(["PATH": Self.searchPath]) { _, new in new }
-        process.standardInput = FileHandle.nullDevice
+        let supply = Pipe()
         let output = Pipe()
         let errors = Pipe()
+        process.standardInput = supply
         process.standardOutput = output
         process.standardError = errors
         let (exits, exit) = AsyncStream<Int32>.makeStream()
@@ -34,6 +36,7 @@ struct EngineProcess: Sendable {
         } catch {
             throw .launchFailed(error.localizedDescription)
         }
+        Self.write(input, to: supply)
         async let outputData = Self.readToEnd(output)
         async let errorData = Self.readToEnd(errors)
         let watchdog = stopWhenLate(process)
@@ -62,6 +65,15 @@ struct EngineProcess: Sendable {
                 kill(-process.processIdentifier, SIGKILL)
             }
             return true
+        }
+    }
+
+    private static func write(_ input: Data, to pipe: Pipe) {
+        let file = pipe.fileHandleForWriting
+        _ = fcntl(file.fileDescriptor, F_SETNOSIGPIPE, 1)
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? file.write(contentsOf: input)
+            try? file.close()
         }
     }
 
