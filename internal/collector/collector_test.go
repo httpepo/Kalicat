@@ -3,11 +3,13 @@ package collector
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -71,6 +73,73 @@ func TestGreenhouseTwoPhase(t *testing.T) {
 	}
 	if _, err := (Greenhouse{Base: srv.URL}).FetchBoard(context.Background(), client(), "nope", all); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown board: %v", err)
+	}
+}
+
+func TestGreenhousePay(t *testing.T) {
+	cases := map[string]struct {
+		ranges string
+		want   job.Salary
+		found  bool
+	}{
+		"one range": {`{"min_cents":19600000,"max_cents":23000000,"currency_type":"USD","title":"USA Annual Base Pay Hiring Range"}`,
+			job.Salary{Currency: "USD", Min: 196000, Max: 230000, Period: job.PerYear}, true},
+		"one range per zone": {`{"min_cents":16600000,"max_cents":19500000,"currency_type":"USD","title":"Zone 1 (Menlo Park, CA)"},
+			{"min_cents":13000000,"max_cents":15200000,"currency_type":"USD","title":"Zone 3 (Lake Mary, FL)"}`,
+			job.Salary{Currency: "USD", Min: 130000, Max: 195000, Period: job.PerYear}, true},
+		"another currency is left out": {`{"min_cents":15000000,"max_cents":18000000,"currency_type":"USD","title":"US"},
+			{"min_cents":9000000,"max_cents":25000000,"currency_type":"CAD","title":"Canada"}`,
+			job.Salary{Currency: "USD", Min: 150000, Max: 180000, Period: job.PerYear}, true},
+		"hourly without saying so": {`{"min_cents":3300,"max_cents":3850,"currency_type":"USD","title":"Zone 1 (Menlo Park, CA)"}`,
+			job.Salary{Currency: "USD", Min: 33, Max: 38.5, Period: job.PerHour}, true},
+		"reais per year": {`{"min_cents":26000000,"max_cents":31000000,"currency_type":"BRL","title":"Brazil Annual Pay Range"}`,
+			job.Salary{Currency: "BRL", Min: 260000, Max: 310000, Period: job.PerYear}, true},
+		"yearly amount titled hourly": {`{"min_cents":18980000,"max_cents":26090000,"currency_type":"USD","title":"Bay Area Hourly Rate"}`,
+			job.Salary{Currency: "USD", Min: 189800, Max: 260900, Period: job.PerYear}, true},
+		"yearly amount in Missouri": {`{"min_cents":13000000,"max_cents":19500000,"currency_type":"USD","title":"Zone 2 (St. Louis, MO)"}`,
+			job.Salary{Currency: "USD", Min: 130000, Max: 195000, Period: job.PerYear}, true},
+		"hourly amount in Missouri": {`{"min_cents":3300,"max_cents":3850,"currency_type":"USD","title":"Zone 2 (St. Louis, MO)"}`,
+			job.Salary{Currency: "USD", Min: 33, Max: 38.5, Period: job.PerHour}, true},
+		"euros per month": {`{"min_cents":641700,"max_cents":750000,"currency_type":"EUR","title":"Gross Monthly Pay Range"}`,
+			job.Salary{Currency: "EUR", Min: 6417, Max: 7500, Period: job.PerMonth}, true},
+		"hourly amount titled annual": {`{"min_cents":3915,"max_cents":4606,"currency_type":"USD","title":"Annual base salary range"}`,
+			job.Salary{Currency: "USD", Min: 39.15, Max: 46.06, Period: job.PerHour}, true},
+		"placeholder amount": {`{"min_cents":100,"max_cents":200,"currency_type":"USD","title":"Annual Salary:"}`, job.Salary{}, false},
+		"no pay":             {``, job.Salary{}, false},
+	}
+	for name, tc := range cases {
+		for _, relevantJobs := range []int{1, 9} {
+			t.Run(fmt.Sprintf("%s in a board with %d", name, relevantJobs), func(t *testing.T) {
+				posting := func(id int, pay bool) string {
+					ranges := ""
+					if pay {
+						ranges = tc.ranges
+					}
+					return fmt.Sprintf(`{"id":%d,"title":"iOS Engineer","company_name":"Acme","pay_input_ranges":[%s]}`, id, ranges)
+				}
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					pay := r.URL.Query().Get("pay_transparency") == "true"
+					if id, ok := strings.CutPrefix(r.URL.Path, "/v1/boards/acme/jobs/"); ok {
+						n, _ := strconv.Atoi(id)
+						io.WriteString(w, posting(n, pay))
+						return
+					}
+					var jobs []string
+					for id := 1; id <= relevantJobs; id++ {
+						jobs = append(jobs, posting(id, pay))
+					}
+					fmt.Fprintf(w, `{"jobs":[%s]}`, strings.Join(jobs, ","))
+				}))
+				defer srv.Close()
+				got, err := Greenhouse{Base: srv.URL}.FetchBoard(context.Background(), client(), "acme", all)
+				if err != nil || len(got) != relevantJobs {
+					t.Fatalf("FetchBoard = %d, %v", len(got), err)
+				}
+				if s, ok := job.SalaryOf(&got[0]); ok != tc.found || s != tc.want {
+					t.Errorf("salary field %q reads as %+v, %v; want %+v, %v", got[0].Salary, s, ok, tc.want, tc.found)
+				}
+			})
+		}
 	}
 }
 

@@ -63,6 +63,40 @@ type ghJob struct {
 		Name     string `json:"name"`
 		Location string `json:"location"`
 	} `json:"offices"`
+	Pay []ghPay `json:"pay_input_ranges"`
+}
+
+type ghPay struct {
+	MinCents float64 `json:"min_cents"`
+	MaxCents float64 `json:"max_cents"`
+	Currency string  `json:"currency_type"`
+	Title    string  `json:"title"`
+}
+
+var payUnit = map[job.SalaryPeriod]string{job.PerHour: "per hour", job.PerMonth: "per month", job.PerYear: "per year"}
+
+func (j ghJob) salary() string {
+	if len(j.Pay) == 0 {
+		return ""
+	}
+	first := j.Pay[0]
+	lo, hi := first.MinCents/100, first.MaxCents/100
+	for _, p := range j.Pay[1:] {
+		if p.Currency == first.Currency {
+			lo, hi = min(lo, p.MinCents/100), max(hi, p.MaxCents/100)
+		}
+	}
+	period, _ := job.PeriodIn(first.Title)
+	switch {
+	case hi < 5:
+		return ""
+	case hi < 1000:
+		period = job.PerHour
+	case period == job.PerHour, hi >= 50000 && period == job.PerMonth:
+		period = job.PeriodUnknown
+	}
+	amount := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	return strings.TrimSpace(first.Currency + " " + amount(lo) + "–" + amount(hi) + " " + payUnit[period])
 }
 
 func (g Greenhouse) base() string {
@@ -91,7 +125,7 @@ func (g Greenhouse) FetchBoard(ctx context.Context, c *Client, slug string, rele
 		var full struct {
 			Jobs []ghJob `json:"jobs"`
 		}
-		if err := c.GetJSON(ctx, boardURL+"?content=true", &full); err != nil {
+		if err := c.GetJSON(ctx, boardURL+"?content=true&pay_transparency=true", &full); err != nil {
 			return nil, err
 		}
 		for _, j := range full.Jobs {
@@ -102,7 +136,7 @@ func (g Greenhouse) FetchBoard(ctx context.Context, c *Client, slug string, rele
 	} else {
 		for _, w := range wanted {
 			var d ghJob
-			if err := c.GetJSON(ctx, fmt.Sprintf("%s/%d", boardURL, w.ID), &d); err != nil {
+			if err := c.GetJSON(ctx, fmt.Sprintf("%s/%d?pay_transparency=true", boardURL, w.ID), &d); err != nil {
 				if errors.Is(err, ErrNotFound) {
 					continue
 				}
@@ -138,7 +172,7 @@ func (g Greenhouse) FetchBoard(ctx context.Context, c *Client, slug string, rele
 			ATS: job.ATSGreenhouse, CompanySlug: slug, Company: company, Title: d.Title,
 			Location: d.Location.Name, URL: d.AbsoluteURL,
 			ApplyURL:        job.ATSRef{ATS: job.ATSGreenhouse, Slug: slug, JobID: strconv.FormatInt(d.ID, 10)}.FormURL(),
-			DescriptionHTML: d.Content, Description: desc, Requirements: req, CompanyInfo: info,
+			DescriptionHTML: d.Content, Description: desc, Requirements: req, CompanyInfo: info, Salary: d.salary(),
 		}
 		for _, o := range d.Offices {
 			p.Locations = append(p.Locations, orDefault(o.Location, o.Name))
