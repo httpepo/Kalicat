@@ -8,7 +8,7 @@ CONTENTS="$APP/Contents"
 INFO="$CONTENTS/Info.plist"
 ICON="$MACOS/Bundle/AppIcon.icon"
 ICON_INFO="$MACOS/build/IconInfo.plist"
-VERSION="$(git -C "$ROOT" describe --tags --always)"
+VERSION="$(git -C "$ROOT" describe --tags --always --dirty)"
 
 is_xcode() {
   [[ -x "$1/usr/bin/xcodebuild" ]]

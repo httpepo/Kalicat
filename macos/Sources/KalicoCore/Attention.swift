@@ -9,6 +9,7 @@ public struct Attention: Equatable, Identifiable, Sendable {
         case failedApplications
         case pausedSite(String)
         case review
+        case update
         case refusedSources
         case failedSources
         case missingSkills
@@ -40,10 +41,15 @@ extension Attention {
     public static func items(
         setup: Result<[SetupCheck], EngineError>?,
         status: EngineStatus?,
+        update: Update?,
         phrasing: Phrasing,
     ) -> [Attention] {
-        (status.map { replies($0, phrasing) } ?? []) + setupItems(setup)
+        var items = (status.map { replies($0, phrasing) } ?? []) + setupItems(setup)
             + (status.map { statusItems($0, phrasing) } ?? [])
+        if let update {
+            items.insert(Attention(update), at: items.firstIndex { $0.severity == .notice } ?? items.endIndex)
+        }
+        return items
     }
 
     private static func replies(_ status: EngineStatus, _ phrasing: Phrasing) -> [Attention] {

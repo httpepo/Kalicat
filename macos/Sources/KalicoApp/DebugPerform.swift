@@ -68,7 +68,9 @@ enum DebugPerform {
     private static func describe(_ model: KalicoModel) {
         let headline = Headline(model)
         print("\(headline.title). \(headline.summary)")
-        for item in Attention.items(setup: model.setup, status: model.status, phrasing: Phrasing()) {
+        for item in Attention.items(
+            setup: model.setup, status: model.status, update: model.updates.update, phrasing: Phrasing(),
+        ) {
             print("- \(item.title). \(item.detail)")
         }
     }

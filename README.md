@@ -103,6 +103,11 @@ five groups: those that need you, the queue, those that failed, those your resum
 those outside your rules. Queued, failed and held jobs stay in the list however old they are. You can
 open a posting, send jobs to the queue again, or say that you applied to them yourself.
 
+**Updates.** The app asks GitHub for a new version when it opens, every six hours and from Procurar
+atualizações… in its menu. Atualizar downloads it, checks that the same Developer ID signed it,
+replaces the app and opens it again. The agents restart by themselves with the new engine. A copy you
+build with `make app` updates itself only from a version tag and with a Developer ID.
+
 oMLX and Chrome stay separate apps, and `typst` and `pdftotext` still come from Homebrew. Status
 says when one of them is missing.
 
@@ -151,7 +156,7 @@ The cycle keeps its own timer (launchd skips `StartInterval` runs that fall whil
 the Mac sleeps). While on AC power both agents keep the Mac awake
 (`application.keep_awake`, `caffeinate -s`); each collection and application also
 holds `caffeinate -i`. Both restart by themselves when `bin/job-engine` or a file in
-`config/` changes. Logs go to `data/logs/collect.log` and `data/logs/apply.log`; a
+`config/` changes, at most once every 5 minutes. Logs go to `data/logs/collect.log` and `data/logs/apply.log`; a
 paused adapter is also reported in `data/logs/alerts.log`.
 
 On Linux, use `launchd print` as a reference for a cron entry or a systemd timer:
@@ -372,6 +377,20 @@ data/                  jobs.db, browser_profile/, resumes/, logs/ (git-ignored)
 the Greenhouse, Lever and Ashby forms (they use your Chrome, or `$CHROME_BIN`,
 and are skipped when none is found). The binary is ~140 MB because lingua-go
 embeds its language models.
+
+### Releasing the app
+
+```bash
+xcrun notarytool store-credentials kalico-notary --apple-id <apple-id> --team-id <team-id>  # once
+git tag v1.0.0
+KALICO_NOTARY_PROFILE=kalico-notary make dmg    # macos/build/Kalico-1.0.0.dmg, signed and notarized
+git push origin v1.0.0
+gh release create v1.0.0 macos/build/Kalico-1.0.0.dmg
+```
+
+`make dmg` needs a Developer ID certificate and publishes nothing. The installed apps look for the
+latest release with a tag like `v1.0.0` and a file named `Kalico-1.0.0.dmg`. They do not see a
+prerelease.
 
 ## Decisions beyond the documentation
 

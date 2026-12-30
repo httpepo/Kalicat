@@ -15,9 +15,15 @@ struct KalicoApp: App {
         Window("Kalico", id: "main") {
             RootView(model: model)
                 .frame(minWidth: 900, minHeight: 480)
+                .followsUpdates(model)
         }
         .defaultSize(width: 1280, height: 760)
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                UpdateCommand(updates: model.updates)
+            }
+        }
     }
 }
 

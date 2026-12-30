@@ -7,7 +7,9 @@ struct AttentionSection: View {
     let phrasing: Phrasing
 
     var body: some View {
-        let items = Attention.items(setup: model.setup, status: model.status, phrasing: phrasing)
+        let items = Attention.items(
+            setup: model.setup, status: model.status, update: model.updates.update, phrasing: phrasing,
+        )
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Precisa de atenção")
@@ -25,13 +27,17 @@ struct AttentionSection: View {
                 .disabled(model.isCheckingSetup)
             }
             ForEach(items) { item in
-                CardRow(symbol: item.symbol, color: item.color, title: item.title, detail: item.detail) {
-                    if let message = item.engineMessage {
-                        EngineMessage(message)
-                    }
-                } action: {
-                    if let fix = item.fix {
-                        FixButton(fix: fix, model: model)
+                if item.id == .update, let update = model.updates.update {
+                    UpdateRow(update: update, updates: model.updates)
+                } else {
+                    CardRow(symbol: item.symbol, color: item.color, title: item.title, detail: item.detail) {
+                        if let message = item.engineMessage {
+                            EngineMessage(message)
+                        }
+                    } action: {
+                        if let fix = item.fix {
+                            FixButton(fix: fix, model: model)
+                        }
                     }
                 }
             }
@@ -91,23 +97,24 @@ extension ConfigFile {
 }
 
 extension Attention {
-    fileprivate var symbol: String {
+    var symbol: String {
         switch id {
         case .reply: "envelope.fill"
         case .setup, .check, .lastSearch, .failedApplications: "exclamationmark.triangle.fill"
         case .pausedSite: "pause.circle.fill"
         case .review: "questionmark.circle.fill"
+        case .update: severity == .notice ? "arrow.down.circle.fill" : "exclamationmark.triangle.fill"
         case .refusedSources, .failedSources: "hourglass"
         case .missingSkills: "doc.text.magnifyingglass"
         }
     }
 
-    fileprivate var color: Color {
+    var color: Color {
         switch severity {
         case .news: .green
         case .problem: .red
         case .warning: .orange
-        case .notice: .yellow
+        case .notice: id == .update ? .accentColor : .yellow
         }
     }
 }

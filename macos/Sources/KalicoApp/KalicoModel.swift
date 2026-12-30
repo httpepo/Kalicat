@@ -33,6 +33,7 @@ final class KalicoModel {
 
     let home: KalicoHome
     let examples: URL
+    let updates: UpdateModel
     var screen = Screen.board
     private(set) var isReady: Bool
     private(set) var status: EngineStatus?
@@ -55,6 +56,7 @@ final class KalicoModel {
         let executable = environment["KALICO_ENGINE"].map { URL(filePath: $0) }
             ?? bundle.bundleURL.appending(path: "Contents/Helpers/job-engine")
         engine = EngineClient(executable: executable, home: home.folder)
+        updates = .ofThisApp(bundle, environment)
         #if DEBUG
         screen = environment["KALICO_SCREEN"].flatMap(Screen.init) ?? screen
         #endif
