@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -167,4 +168,67 @@ func (s *Store) AdapterStates(ctx context.Context) ([]AdapterState, error) {
 		out = append(out, st)
 	}
 	return out, nil
+}
+
+const applyPausedKey = "apply:paused"
+
+func (s *Store) PauseApplying(ctx context.Context) error {
+	now := s.Now()
+	_, err := s.db.ExecContext(ctx, `INSERT INTO kv (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING`,
+		applyPausedKey, now.Format(time.RFC3339), now.Unix())
+	return err
+}
+
+func (s *Store) ResumeApplying(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM kv WHERE key = ?`, applyPausedKey)
+	return err
+}
+
+func (s *Store) ApplyingPausedSince(ctx context.Context) (since time.Time, paused bool, err error) {
+	return s.savedTime(ctx, applyPausedKey)
+}
+
+const nextApplicationKey = "apply:next"
+
+func (s *Store) SetNextApplication(ctx context.Context, at time.Time) error {
+	return s.SetKV(ctx, nextApplicationKey, at.Format(time.RFC3339))
+}
+
+func (s *Store) NextApplication(ctx context.Context) (at time.Time, ok bool, err error) {
+	return s.savedTime(ctx, nextApplicationKey)
+}
+
+func (s *Store) savedTime(ctx context.Context, key string) (at time.Time, ok bool, err error) {
+	value, ok, err := s.GetKV(ctx, key)
+	if err != nil || !ok {
+		return time.Time{}, false, err
+	}
+	at, err = time.Parse(time.RFC3339, value)
+	return at, err == nil, err
+}
+
+type Cycle struct {
+	StartedAt  time.Time
+	FinishedAt time.Time
+	NextAt     time.Time
+	Error      string
+}
+
+const lastCycleKey = "cycle:last"
+
+func (s *Store) SaveCycle(ctx context.Context, c Cycle) error {
+	value, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return s.SetKV(ctx, lastCycleKey, string(value))
+}
+
+func (s *Store) LastCycle(ctx context.Context) (c Cycle, ok bool, err error) {
+	value, ok, err := s.GetKV(ctx, lastCycleKey)
+	if err != nil || !ok {
+		return Cycle{}, false, err
+	}
+	err = json.Unmarshal([]byte(value), &c)
+	return c, err == nil, err
 }

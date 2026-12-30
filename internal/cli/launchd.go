@@ -23,6 +23,8 @@ const (
 	applyLabel   = "com.jobengine.apply"
 )
 
+const appBundleID = "com.jobengine.kalico"
+
 type launchdOptions struct {
 	interval int
 	limit    int
@@ -36,6 +38,7 @@ type agent struct {
 	WorkDir   string
 	Log       string
 	Path      string
+	Bundle    string
 	Interval  int  // StartInterval in seconds (0 = none)
 	KeepAlive bool // restart the daemon when it exits with an error
 }
@@ -80,6 +83,10 @@ var plistTemplate = template.Must(template.New("plist").Funcs(template.FuncMap{"
 {{- end}}
 	<key>ProcessType</key>
 	<string>Background</string>
+{{- if .Bundle}}
+	<key>AssociatedBundleIdentifiers</key>
+	<string>{{x .Bundle}}</string>
+{{- end}}
 </dict>
 </plist>
 `))
@@ -210,7 +217,7 @@ func buildAgents(g *globals, o *launchdOptions) ([]agent, error) {
 	if o.interval < 300 {
 		return nil, fmt.Errorf("--interval %d is too short (minimum 300 seconds)", o.interval)
 	}
-	bin, err := os.Executable()
+	bin, err := executable()
 	if err != nil {
 		return nil, err
 	}
@@ -234,14 +241,18 @@ func buildAgents(g *globals, o *launchdOptions) ([]agent, error) {
 		logs = filepath.Join(wd, logs)
 	}
 	path := "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+	bundle := ""
+	if strings.Contains(bin, ".app/Contents/") {
+		bundle = appBundleID
+	}
 	// The cycle keeps its own timer (launchd skips StartInterval runs that
 	// fall while the Mac sleeps) and, like the apply daemon, keeps the Mac
 	// awake on AC power and exits when the binary or config changes.
 	collectArgs := []string{bin, "--config", cfgDir, "cycle", "--every", fmt.Sprintf("%ds", o.interval), "--limit", fmt.Sprint(o.limit)}
 	applyArgs := []string{bin, "--config", cfgDir, "apply", "--daemon"}
 	return []agent{
-		{Label: collectLabel, Args: collectArgs, WorkDir: wd, Log: filepath.Join(logs, "collect.log"), Path: path, KeepAlive: true},
-		{Label: applyLabel, Args: applyArgs, WorkDir: wd, Log: filepath.Join(logs, "apply.log"), Path: path, KeepAlive: true},
+		{Label: collectLabel, Args: collectArgs, WorkDir: wd, Log: filepath.Join(logs, "collect.log"), Path: path, Bundle: bundle, KeepAlive: true},
+		{Label: applyLabel, Args: applyArgs, WorkDir: wd, Log: filepath.Join(logs, "apply.log"), Path: path, Bundle: bundle, KeepAlive: true},
 	}, nil
 }
 
@@ -261,7 +272,9 @@ func launchAgentsDir() (string, error) {
 
 func guiDomain() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
 
-func launchctl(args ...string) (string, error) {
+var executable = os.Executable
+
+var launchctl = func(args ...string) (string, error) {
 	out, err := exec.Command("launchctl", args...).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }

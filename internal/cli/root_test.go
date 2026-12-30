@@ -7,14 +7,12 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/spf13/cobra"
 )
 
 func TestCommandTree(t *testing.T) {
 	root := newRootCmd()
-	for _, path := range [][]string{{"onboard"}, {"sync-visa-db"}, {"collect"}, {"match"}, {"apply"}, {"requeue"}, {"mark-applied"},
-		{"status"}, {"launchd", "install"}, {"launchd", "uninstall"}, {"launchd", "print"}} {
+	for _, path := range [][]string{{"onboard"}, {"import"}, {"sync-visa-db"}, {"collect"}, {"match"}, {"apply"}, {"requeue"}, {"mark-applied"},
+		{"status"}, {"pause"}, {"resume"}, {"launchd", "install"}, {"launchd", "uninstall"}, {"launchd", "print"}} {
 		cmd, _, err := root.Find(path)
 		if err != nil || cmd.Name() != path[len(path)-1] {
 			t.Errorf("subcommand %q is not registered (err: %v)", strings.Join(path, " "), err)
@@ -73,6 +71,16 @@ func project(t *testing.T) string {
 	// Never talk to a real local oMLX from the tests.
 	os.WriteFile(filepath.Join(dir, "config", "engine.yaml"), []byte("llm:\n  base_url: \"http://127.0.0.1:9\"\n"), 0o600)
 	return dir
+}
+
+func writeFile(t *testing.T, path, content string, perm os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), perm); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestOnboardCreatesConfigsAndReportsPlaceholders(t *testing.T) {
@@ -190,13 +198,11 @@ func TestCheckESCO(t *testing.T) {
 		filepath.Join(dir, "missing.csv"): "esco.ec.europa.eu",
 		csvPath:                           "2 synonyms added",
 	} {
-		cmd := &cobra.Command{}
 		var out bytes.Buffer
-		cmd.SetOut(&out)
-		c := &checklist{cmd: cmd}
+		c := &checklist{text: &out}
 		checkESCO(c, path, nil)
-		if !strings.Contains(out.String(), want) || c.pending != 0 {
-			t.Errorf("checkESCO(%q) = %q (pending %d), want it to mention %q", path, out.String(), c.pending, want)
+		if !strings.Contains(out.String(), want) || c.pending() != 0 {
+			t.Errorf("checkESCO(%q) = %q (pending %d), want it to mention %q", path, out.String(), c.pending(), want)
 		}
 	}
 }

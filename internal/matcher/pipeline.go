@@ -1,11 +1,13 @@
 package matcher
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -272,6 +274,66 @@ func RejectedBySkills(j *job.Job) bool {
 func lowCoverageReason(coverage, minCoverage float64, missing []string, tversky float64) string {
 	return fmt.Sprintf(lowCoveragePrefix+"%.0f%% < %.0f%% (missing %s); tversky %.2f", coverage*100, minCoverage*100,
 		strings.Join(missing, ", "), tversky)
+}
+
+var lowCoverageMissing = regexp.MustCompile(`^` + lowCoveragePrefix + `\d+% < \d+% \(missing (.+)\); tversky [\d.]+$`)
+
+func missingInReason(reason string) []string {
+	m := lowCoverageMissing.FindStringSubmatch(reason)
+	if m == nil {
+		return nil
+	}
+	return strings.Split(m[1], ", ")
+}
+
+type MissingSkill struct {
+	Name string
+	Jobs int
+}
+
+const (
+	minJobsMissingASkill = 2
+	maxMissingSkills     = 5
+)
+
+func MissingSkills(decisions []db.Decision, cv *config.MasterCV, ignoredGaps []string) []MissingSkill {
+	ont := NewOntology(cv)
+	known := CandidateSkills(ont, cv)
+	for _, g := range ignoredGaps {
+		if canon, ok := ont.Canonical(g); ok {
+			known[canon] = true
+		}
+	}
+	jobs := map[string]int{}
+	for _, d := range decisions {
+		for _, name := range missingRequirements(d) {
+			if !known[name] {
+				jobs[name]++
+			}
+		}
+	}
+	var out []MissingSkill
+	for name, n := range jobs {
+		if n >= minJobsMissingASkill {
+			out = append(out, MissingSkill{name, n})
+		}
+	}
+	slices.SortFunc(out, func(a, b MissingSkill) int {
+		return cmp.Or(cmp.Compare(b.Jobs, a.Jobs), strings.Compare(a.Name, b.Name))
+	})
+	return out[:min(maxMissingSkills, len(out))]
+}
+
+func missingRequirements(d db.Decision) []string {
+	lowCoverage := d.Status == job.StatusRejected && d.AuditCategory != Rejeitada && strings.HasPrefix(d.Reason, lowCoveragePrefix)
+	if !lowCoverage && d.Status != job.StatusGapPartial {
+		return nil
+	}
+	var v Verdict
+	if json.Unmarshal([]byte(d.AuditJSON), &v) == nil && len(v.Missing) > 0 {
+		return v.Missing
+	}
+	return missingInReason(d.Reason)
 }
 
 // verdict reuses a stored ALTA_ADERENCIA audit (when only the resume failed

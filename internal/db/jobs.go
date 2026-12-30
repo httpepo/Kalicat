@@ -287,6 +287,37 @@ func (s *Store) JobsByStatus(ctx context.Context, statuses ...job.Status) ([]*jo
 	return s.queryJobs(ctx, `WHERE status IN (`+placeholders(len(statuses))+`) ORDER BY `+effectivePublished+` DESC`, args...)
 }
 
+type Decision struct {
+	Status        job.Status
+	Reason        string
+	AuditCategory string
+	AuditJSON     string
+}
+
+func (s *Store) DecisionsSince(ctx context.Context, since time.Time, statuses ...job.Status) ([]Decision, error) {
+	args := []any{since.Unix()}
+	for _, st := range statuses {
+		args = append(args, string(st))
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT status, reason, audit_category, audit_json FROM jobs
+		WHERE updated_at >= ? AND status IN (`+placeholders(len(statuses))+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Decision
+	for rows.Next() {
+		var d Decision
+		var status string
+		if err := rows.Scan(&status, &d.Reason, &d.AuditCategory, &d.AuditJSON); err != nil {
+			return nil, err
+		}
+		d.Status = job.Status(status)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
 // JobsSeenSince lists non-duplicate jobs first seen at or after since (the
 // deduplication window).
 func (s *Store) JobsSeenSince(ctx context.Context, since time.Time) ([]*job.Job, error) {

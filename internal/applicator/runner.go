@@ -13,6 +13,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -811,6 +813,24 @@ func (r *Runner) screenshot(page *rod.Page, jobID int64, kind string) {
 	os.WriteFile(filepath.Join(r.LogsDir, fmt.Sprintf("%s-job%d-%s.png", kind, jobID, r.now().Format("20060102-150405"))), data, 0o644)
 }
 
+var screenshotName = regexp.MustCompile(`^[a-z]+-job(\d+)-(\d{8}-\d{6})\.png$`)
+
+func Screenshots(logsDir string) map[int64]string {
+	entries, _ := os.ReadDir(logsDir)
+	newest, stamps := map[int64]string{}, map[int64]string{}
+	for _, e := range entries {
+		m := screenshotName.FindStringSubmatch(e.Name())
+		if m == nil {
+			continue
+		}
+		id, err := strconv.ParseInt(m[1], 10, 64)
+		if err == nil && m[2] > stamps[id] {
+			stamps[id], newest[id] = m[2], filepath.Join(logsDir, e.Name())
+		}
+	}
+	return newest
+}
+
 // SubmittedToday counts today's submissions in the configured timezone.
 func (r *Runner) SubmittedToday(ctx context.Context) (int, error) {
 	now := r.now().In(r.loc())
@@ -892,6 +912,7 @@ func (r *Runner) CheckConfirmations(ctx context.Context) (int, error) {
 func (r *Runner) Daemon(ctx context.Context) error {
 	excluded := map[int64]bool{}
 	day := r.now().In(r.loc()).YearDay()
+	r.saveNextApplication(ctx, r.now())
 	for ctx.Err() == nil {
 		if r.changed() {
 			r.log().Info("binary or configuration changed: restarting the daemon")
@@ -913,7 +934,13 @@ func (r *Runner) Daemon(ctx context.Context) error {
 			now := r.now().In(r.loc())
 			next := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, r.loc()).Add(time.Duration(1+rand.IntN(15)) * time.Minute)
 			r.log().Info("daily cap reached", "submitted", used, "resume_at", next.Format(time.RFC3339))
+			r.saveNextApplication(ctx, next)
 			r.wait(ctx, next.Sub(now))
+			continue
+		}
+		if held, err := r.waitWhilePaused(ctx); err != nil {
+			return err
+		} else if held {
 			continue
 		}
 		ids := make([]int64, 0, len(excluded))
@@ -939,7 +966,9 @@ func (r *Runner) Daemon(ctx context.Context) error {
 		if out.Attempted {
 			wait := time.Duration(r.App.MinIntervalMinutes)*time.Minute +
 				time.Duration(rand.Int64N(int64(time.Duration(r.App.MaxIntervalMinutes-r.App.MinIntervalMinutes)*time.Minute)+1))
-			r.log().Info("next application", "at", r.now().Add(wait).Format(time.Kitchen))
+			next := r.now().Add(wait)
+			r.log().Info("next application", "at", next.Format(time.Kitchen))
+			r.saveNextApplication(ctx, next)
 			r.wait(ctx, wait)
 		} else {
 			sleep(ctx, 2*time.Second)
@@ -957,6 +986,38 @@ func (r *Runner) Daemon(ctx context.Context) error {
 var ErrRestart = errors.New("binary or configuration changed: exiting so launchd restarts the daemon")
 
 func (r *Runner) changed() bool { return r.Changed != nil && r.Changed() }
+
+func (r *Runner) saveNextApplication(ctx context.Context, at time.Time) {
+	if err := r.Store.SetNextApplication(ctx, at); err != nil {
+		r.log().Warn("time of the next application not saved", "err", err)
+	}
+}
+
+var pausePoll = 15 * time.Second
+
+func (r *Runner) waitWhilePaused(ctx context.Context) (held bool, err error) {
+	for ctx.Err() == nil {
+		since, paused, err := r.Store.ApplyingPausedSince(ctx)
+		if err != nil {
+			return held, err
+		}
+		if !paused {
+			if held {
+				r.log().Info("applying resumed")
+			}
+			return held, nil
+		}
+		if !held {
+			r.log().Info("applying paused: job-engine resume starts it again", "since", since.Format(time.RFC3339))
+			held = true
+		}
+		if r.changed() {
+			return held, nil
+		}
+		sleep(ctx, pausePoll)
+	}
+	return held, nil
+}
 
 // wait sleeps d, waking every minute to notice a new binary or config.
 func (r *Runner) wait(ctx context.Context, d time.Duration) {

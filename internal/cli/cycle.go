@@ -3,14 +3,18 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/httpepo/kalico/internal/app"
 	"github.com/httpepo/kalico/internal/applicator"
 	"github.com/httpepo/kalico/internal/collector"
 	"github.com/httpepo/kalico/internal/config"
+	"github.com/httpepo/kalico/internal/db"
 )
 
 // errRestart ends a long-running command after the binary or a config file
@@ -44,16 +48,24 @@ version.`,
 			for n := 1; ; n++ {
 				start := time.Now()
 				printf(cmd, "=== cycle %s\n", start.Format("2006-01-02 15:04:05"))
+				saveCycle(cmd, g, db.Cycle{StartedAt: start})
 				release := applicator.KeepAwake() // a collection or inference is not cut by sleep
-				if err := collectOnce(cmd, g, collector.Options{}); err != nil {
-					printf(cmd, "collect failed: %v\n", err)
-				}
-				if ctx.Err() == nil {
-					if err := matchOnce(cmd, g, limit); err != nil {
-						printf(cmd, "match failed: %v\n", err)
+				var failures []string
+				note := func(step string, err error) {
+					if err != nil {
+						failures = append(failures, fmt.Sprintf("%s failed: %v", step, err))
+						printf(cmd, "%s\n", failures[len(failures)-1])
 					}
 				}
+				note("collect", collectOnce(cmd, g, collector.Options{}))
+				if ctx.Err() == nil {
+					note("match", matchOnce(cmd, g, limit))
+				}
 				release()
+				if ctx.Err() == nil {
+					saveCycle(cmd, g, db.Cycle{StartedAt: start, FinishedAt: time.Now(), NextAt: start.Add(every),
+						Error: strings.ReplaceAll(strings.Join(failures, "\n"), "\n"+app.OnboardHint, "")})
+				}
 				if count > 0 && n >= count {
 					return nil
 				}
@@ -77,4 +89,14 @@ version.`,
 	cmd.Flags().IntVar(&limit, "limit", 20, "match --limit of each cycle")
 	cmd.Flags().IntVar(&count, "count", 0, "stop after this many cycles (0 = run until stopped)")
 	return cmd
+}
+
+func saveCycle(cmd *cobra.Command, g *globals, c db.Cycle) {
+	a, err := g.open(cmd, config.Needs{})
+	if err == nil {
+		err = errors.Join(a.Store.SaveCycle(cmd.Context(), c), a.Close())
+	}
+	if err != nil {
+		slog.Warn("cycle not saved for status", "err", err)
+	}
 }

@@ -1,0 +1,30 @@
+Configuration (config)
+  • created config/master_cv.yaml from the example — edit it
+  • created config/profile_rules.yaml from the example — edit it
+  • created config/qa_memory.yaml from the example — edit it
+  ✓ engine.yaml
+  ✓ profile_rules.yaml
+  ✗ master_cv.yaml: personal.email must be a real address
+  ✗ qa_memory.yaml: answers[0] (notice period) still has a placeholder answer "<e.g. 30 days>"
+
+Data
+  ✓ directories under data
+  ✓ database data/jobs.db (schema up to date)
+  • 0 seed slugs in engine.yaml, 0 company boards known (Common Crawl discovery adds more on `collect`)
+  ✗ USCIS H-1B data not loaded: download the CSV from the H-1B Employer Data Hub and run `job-engine sync-visa-db --csv <file>`
+  • ESCO taxonomy not configured (optional): set matching.esco_skills_csv
+
+Tools
+  ✓ typst (typst 0.14.2)
+  ✗ pdftotext not found: brew install poppler
+  • pandoc not found: optional, only for forms that refuse PDF resumes (brew install pandoc)
+  ✓ browser /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+Local AI (oMLX at http://127.0.0.1:9)
+  ✗ oMLX: Get "http://127.0.0.1:9/v1/models": dial tcp 127.0.0.1:9: connect: connection refused (is oMLX running?)
+  • reranker configured at http://127.0.0.1:9
+
+Mailbox
+  ✗ mail.* not configured in engine.yaml: needed for e-mail applications and Greenhouse security codes
+
+6 item(s) need attention (✗ above). Run `job-engine onboard` again after fixing them.

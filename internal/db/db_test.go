@@ -1,8 +1,10 @@
 package db
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -315,5 +317,111 @@ func TestKVAndSourceRuns(t *testing.T) {
 	runs, _ := s.LatestSourceRuns(ctx)
 	if len(runs) != 1 || runs[0].Inserted != 2 {
 		t.Errorf("latest = %+v", runs)
+	}
+}
+
+func TestPausingTwiceKeepsTheFirstTimeAndResumingTwiceIsHarmless(t *testing.T) {
+	ctx := context.Background()
+	s, now := newStore(t)
+	if _, paused, err := s.ApplyingPausedSince(ctx); err != nil || paused {
+		t.Fatalf("a new database is paused = %v, %v", paused, err)
+	}
+	first := *now
+	for range 2 {
+		if err := s.PauseApplying(ctx); err != nil {
+			t.Fatal(err)
+		}
+		*now = now.Add(time.Hour)
+	}
+	if since, paused, err := s.ApplyingPausedSince(ctx); err != nil || !paused || !since.Equal(first) {
+		t.Errorf("after two pauses = %v, %v, %v; want paused since %v", since, paused, err, first)
+	}
+	for range 2 {
+		if err := s.ResumeApplying(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, paused, err := s.ApplyingPausedSince(ctx); err != nil || paused {
+		t.Errorf("after resume, paused = %v, %v", paused, err)
+	}
+}
+
+func TestTheLatestNextApplicationTimeIsKept(t *testing.T) {
+	ctx := context.Background()
+	s, now := newStore(t)
+	if _, ok, err := s.NextApplication(ctx); err != nil || ok {
+		t.Fatalf("a new database has a next application = %v, %v", ok, err)
+	}
+	want := now.Add(25 * time.Minute)
+	for _, at := range []time.Time{now.Add(time.Hour), want} {
+		if err := s.SetNextApplication(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if at, ok, err := s.NextApplication(ctx); err != nil || !ok || !at.Equal(want) {
+		t.Errorf("next application = %v, %v, %v; want %v", at, ok, err, want)
+	}
+}
+
+func TestTheLastCycleReplacesTheOneBefore(t *testing.T) {
+	ctx := context.Background()
+	s, now := newStore(t)
+	if _, ok, err := s.LastCycle(ctx); err != nil || ok {
+		t.Fatalf("a new database has a cycle = %v, %v", ok, err)
+	}
+	finished := Cycle{StartedAt: *now, FinishedAt: now.Add(6 * time.Minute), NextAt: now.Add(time.Hour), Error: "collect: no network"}
+	running := Cycle{StartedAt: now.Add(time.Hour)}
+	for _, want := range []Cycle{finished, running} {
+		if err := s.SaveCycle(ctx, want); err != nil {
+			t.Fatal(err)
+		}
+		got, ok, err := s.LastCycle(ctx)
+		if err != nil || !ok || got.Error != want.Error || !got.StartedAt.Equal(want.StartedAt) ||
+			!got.FinishedAt.Equal(want.FinishedAt) || !got.NextAt.Equal(want.NextAt) {
+			t.Errorf("last cycle = %+v, %v, %v; want %+v", got, ok, err, want)
+		}
+	}
+}
+
+func TestCopyReadsTheWALAndNeverWritesToTheSource(t *testing.T) {
+	ctx := context.Background()
+	live := filepath.Join(t.TempDir(), "jobs.db")
+	s, err := Open(ctx, live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.InsertJob(ctx, &job.Job{Posting: job.Posting{Source: "lever", ExternalID: "1", Title: "iOS Engineer"}, Status: job.StatusNew}); err != nil {
+		t.Fatal(err)
+	}
+	crashed := filepath.Join(t.TempDir(), "old #1, 100%?", "jobs.db")
+	if err := os.MkdirAll(filepath.Dir(crashed), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := map[string][]byte{}
+	for _, suffix := range []string{"", "-wal"} {
+		if before[suffix], err = os.ReadFile(live + suffix); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(crashed+suffix, before[suffix], 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := filepath.Join(t.TempDir(), "copy.db")
+	if err := Copy(ctx, crashed, target); err != nil {
+		t.Fatal(err)
+	}
+	for suffix, want := range before {
+		if got, err := os.ReadFile(crashed + suffix); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("the copy changed jobs.db%s of the source (%v)", suffix, err)
+		}
+	}
+	copied, err := Open(ctx, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer copied.Close()
+	if counts, err := copied.CountByStatus(ctx); err != nil || counts[job.StatusNew] != 1 {
+		t.Errorf("jobs in the copy = %v, %v; want the one of the WAL", counts, err)
 	}
 }

@@ -1,0 +1,26 @@
+Configuration (config)
+  ✓ engine.yaml
+  ✓ profile_rules.yaml
+  ✓ master_cv.yaml
+  ✓ qa_memory.yaml
+
+Data
+  ✓ directories under data
+  ✓ database data/jobs.db (schema up to date)
+  • 0 seed slugs in engine.yaml, 0 company boards known (Common Crawl discovery adds more on `collect`)
+  ✓ ESCO taxonomy: 2 synonyms added from data/esco/skills_en.csv
+
+Tools
+  ✓ typst (typst 0.14.2)
+  ✓ pdftotext (pdftotext 1.0)
+  ✓ pandoc (pandoc 1.0)
+  ✓ browser /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+Local AI (oMLX at http://127.0.0.1:8000)
+  ✓ model test-model
+
+Mailbox
+  ✓ engine@souza.test (password found; use --check-mail to test the login)
+
+Ready. Next: job-engine collect && job-engine match, then job-engine apply --dry-run.
+Applying as Ana Souza <ana@souza.test>.
