@@ -12,7 +12,7 @@ public struct FileStamp: Equatable, Sendable {
         versions = files.map { file in
             guard
                 let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
-                let size = attributes[.size] as? Int,
+                let size = attributes[.size] as? Int, size > 0,
                 let modifiedAt = attributes[.modificationDate] as? Date
             else { return nil }
             return Version(size: size, modifiedAt: modifiedAt)

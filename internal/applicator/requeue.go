@@ -40,6 +40,10 @@ var queueAgain = []job.Status{job.StatusFailed, job.StatusGapPartial, job.Status
 // someone has checked the mailbox or the ATS.
 func Unconfirmed(reason string) bool { return strings.HasPrefix(reason, unconfirmedPrefix) }
 
+func CanRequeue(st job.Status) bool {
+	return st == job.StatusRejected || slices.Contains(queueAgain, st)
+}
+
 // Requeuer puts FAILED jobs back in the queue after a fix, and, by id, the
 // jobs held for a review or for answers (queueAgain). The current profile
 // rules and negative gate are checked again, age apart, and a missing or
@@ -174,12 +178,12 @@ func anyRefused(results []Requeued) bool {
 
 func (q *Requeuer) requeue(ctx context.Context, j *job.Job) Requeued {
 	res := unchanged(j, "")
-	if j.Status == job.StatusRejected {
-		return q.reopen(ctx, j, "requeued after: ")
-	}
-	if !slices.Contains(queueAgain, j.Status) {
+	if !CanRequeue(j.Status) {
 		res.Err = fmt.Errorf("job #%d is %s: requeue takes %s and REJECTED jobs", j.ID, j.Status, statusList(queueAgain))
 		return res
+	}
+	if j.Status == job.StatusRejected {
+		return q.reopen(ctx, j, "requeued after: ")
 	}
 	if why := q.refusal(ctx, j); why != "" {
 		if res.Err = q.Store.SetStatusFrom(ctx, j.ID, j.Status, job.StatusSkippedRules, why); res.Err == nil {

@@ -1,0 +1,90 @@
+import Foundation
+
+public enum JobGroup: String, CaseIterable, Decodable, Sendable {
+    case needsYou = "needs_you"
+    case queue
+    case failed
+    case unfit
+    case out
+}
+
+public enum JobStatus: String, CaseIterable, Decodable, Sendable {
+    case new = "NEW"
+    case queued = "QUEUED"
+    case reviewGeo = "REVIEW_GEO"
+    case gapPartial = "GAP_PARTIAL"
+    case skippedTextareas = "SKIPPED_TEXTAREAS"
+    case skippedLowConfidence = "SKIPPED_LOW_CONFIDENCE"
+    case skippedDomain = "SKIPPED_DOMAIN"
+    case skippedCaptcha = "SKIPPED_CAPTCHA"
+    case skippedLogin = "SKIPPED_LOGIN"
+    case skippedMedia = "SKIPPED_MEDIA"
+    case skippedFormat = "SKIPPED_FORMAT"
+    case failed = "FAILED"
+    case rejected = "REJECTED"
+    case skippedRules = "SKIPPED_RULES"
+    case skippedCooldown = "SKIPPED_COOLDOWN"
+    case skippedClosed = "SKIPPED_CLOSED"
+}
+
+public enum JobAction: String, Decodable, Sendable {
+    case requeue
+    case markApplied = "mark_applied"
+}
+
+public struct FoundJob: Decodable, Equatable, Identifiable, Sendable {
+    public let id: Int64
+    public let status: JobStatus
+    public let group: JobGroup
+    public let company: String
+    public let title: String
+    public let location: String
+    public let source: String
+    public let link: String
+    public let postedAt: Date
+    public let reason: String
+    public let afterSubmit: Bool
+    public let actions: [JobAction]
+}
+
+public struct JobsReport: Decodable, Equatable, Sendable {
+    private enum CodingKeys: CodingKey {
+        case cooldownDays
+        case jobs
+    }
+
+    static let days = 30
+
+    public let cooldownDays: Int
+    public let jobs: [FoundJob]
+    private let groups: [JobGroup: [FoundJob]]
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        cooldownDays = try values.decode(Int.self, forKey: .cooldownDays)
+        jobs = try values.decode([FoundJob].self, forKey: .jobs)
+        groups = Dictionary(grouping: jobs, by: \.group)
+    }
+
+    public subscript(group: JobGroup) -> [FoundJob] {
+        groups[group] ?? []
+    }
+
+    public static func decode(_ data: Data) throws(EngineError) -> JobsReport {
+        try EngineJSON.decode(JobsReport.self, from: data)
+    }
+}
+
+public struct JobResult: Decodable, Equatable, Sendable {
+    public let id: Int64
+    public let status: String
+    public let detail: String
+    public let error: String
+
+    public static func decode(_ data: Data) throws(EngineError) -> [JobResult] {
+        struct Report: Decodable {
+            let results: [JobResult]
+        }
+        return try EngineJSON.decode(Report.self, from: data).results
+    }
+}

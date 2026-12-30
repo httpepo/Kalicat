@@ -13,7 +13,7 @@ struct KalicoApp: App {
     var body: some Scene {
         Window("Kalico", id: "main") {
             RootView(model: model)
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 900, minHeight: 480)
         }
         .defaultSize(width: 1000, height: 720)
         .windowResizability(.contentMinSize)

@@ -1,0 +1,179 @@
+import Foundation
+@testable import KalicoCore
+import Testing
+
+func foundJob(_ id: Int64, _ company: String, _ changes: [String: Any] = [:]) -> [String: Any] {
+    let job: [String: Any] = [
+        "id": id, "status": "REVIEW_GEO", "group": "needs_you", "company": company, "title": "iOS Engineer",
+        "location": "Berlin", "source": "lever", "link": "https://jobs.example.com/\(id)",
+        "posted_at": "2026-12-13T09:00:00-03:00", "reason": "geographic concern", "after_submit": false,
+        "actions": ["requeue", "mark_applied"],
+    ]
+    return job.merging(changes) { _, new in new }
+}
+
+func jobsData(_ jobs: [[String: Any]]) throws -> Data {
+    try JSONSerialization.data(withJSONObject: ["schema": 1, "cooldown_days": 120, "jobs": jobs])
+}
+
+func resultsData(_ results: [[String: Any]]) throws -> Data {
+    let done: [String: Any] = ["status": "QUEUED", "detail": "requeue 1", "error": ""]
+    return try JSONSerialization.data(withJSONObject: [
+        "schema": 1, "results": results.map { done.merging($0) { _, new in new } },
+    ])
+}
+
+struct FoundJobTests {
+    @Test func decodesTheListOfTheEngine() throws {
+        let report = try JobsReport.decode(Golden.data("jobs"))
+        let vela = try #require(report.jobs.first { $0.company == "Vela Robotics" })
+        let marble = try #require(report.jobs.first { $0.company == "Marble Games" })
+
+        #expect(report.cooldownDays == 120)
+        #expect(JobGroup.allCases.map { report[$0].count } == [10, 2, 2, 1, 3])
+        #expect(JobGroup.allCases.flatMap { report[$0] }.count == report.jobs.count)
+        #expect(vela.group == .needsYou)
+        #expect(vela.status == .reviewGeo)
+        #expect(vela.location == "Berlin")
+        #expect(vela.link == "https://jobs.example.com/velarobotics")
+        #expect(try vela.postedAt == date("2026-12-13T11:00:00Z"))
+        #expect(vela.reason == "the posting asks for work authorization in Germany")
+        #expect(vela.actions == [.requeue, .markApplied])
+        #expect(marble.afterSubmit && !vela.afterSubmit)
+    }
+
+    @Test func theGoldenFileCoversEveryStatus() throws {
+        let report = try JobsReport.decode(Golden.data("jobs"))
+
+        #expect(Set(report.jobs.map(\.status)) == Set(JobStatus.allCases))
+    }
+
+    @Test func everyStatusHasItsOwnSentence() throws {
+        let jobs = try JobsReport.decode(Golden.data("jobs")).jobs
+        let sentences = Dictionary(grouping: jobs, by: \.why).mapValues { Set($0.map(\.status)) }
+
+        #expect(sentences.values.allSatisfy { $0.count == 1 })
+        #expect(sentences.count == JobStatus.allCases.count + 1)
+        #expect(sentences.keys.allSatisfy { !$0.isEmpty && !$0.hasSuffix(".") })
+    }
+
+    @Test func aFailureThatMayHaveArrivedSaysSo() throws {
+        let failed = try JobsReport.decode(Golden.data("jobs"))[.failed]
+
+        #expect(failed.map(\.why) == ["O envio deu erro", "Pode ter chegado à empresa"])
+    }
+
+    @Test func everyGroupHasItsOwnNameAndEmptyMessage() {
+        #expect(JobGroup.allCases.map(\.title) == [
+            "Precisa de você", "Na fila", "Falharam", "Não combinaram", "Fora das regras",
+        ])
+        #expect(Set(JobGroup.allCases.map(\.emptyTitle)).count == JobGroup.allCases.count)
+        #expect(Set(JobGroup.allCases.map(\.emptyText)).count == JobGroup.allCases.count)
+    }
+}
+
+struct JobCommandTextTests {
+    private func command(_ action: JobAction, _ jobs: [[String: Any]]) throws -> JobCommand {
+        try JobCommand(action: action, jobs: JobsReport.decode(jobsData(jobs)).jobs)
+    }
+
+    private let unfit: [String: Any] = ["group": "unfit", "status": "REJECTED"]
+    private let mayHaveArrived: [String: Any] = ["group": "failed", "status": "FAILED", "after_submit": true]
+
+    @Test func markingSaysHowLongTheCompanyIsLeftAlone() throws {
+        let one = try command(.markApplied, [foundJob(1, "Vela Robotics")])
+        let two = try command(.markApplied, [foundJob(1, "Vela Robotics"), foundJob(2, "Cedar Bank")])
+
+        #expect(one.question == "Você já se candidatou a esta vaga?")
+        #expect(try one.warning(cooldownDays: 90, phrasing())
+            == "O Kalico não vai enviar currículo para Vela Robotics nos próximos 90 dias. A vaga sai desta lista.")
+        #expect(two.question == "Você já se candidatou a estas 2 vagas?")
+        #expect(try two.warning(cooldownDays: 120, phrasing())
+            == "O Kalico não vai enviar currículo para Vela Robotics e Cedar Bank nos próximos 120 dias. "
+            + "As vagas saem desta lista.")
+    }
+
+    @Test func sendingAgainNamesOnlyTheCompaniesThatMayHaveIt() throws {
+        let one = try command(.requeue, [foundJob(1, "Marble Games", mayHaveArrived)])
+        let mixed = try command(.requeue, [
+            foundJob(1, "Marble Games", mayHaveArrived), foundJob(2, "Kite Freight"),
+            foundJob(3, "Lumen Bikes", mayHaveArrived),
+        ])
+
+        #expect(one.question == "Enviar de novo para Marble Games?")
+        #expect(try one.warning(cooldownDays: 120, phrasing()) == "A candidatura para Marble Games pode ter chegado. "
+            + "Confira seu e-mail antes, para não enviar o currículo duas vezes.")
+        #expect(mixed.question == "Mandar 3 vagas para a fila?")
+        #expect(try mixed.warning(cooldownDays: 120, phrasing())
+            == "As candidaturas para Marble Games e Lumen Bikes podem ter chegado. "
+            + "Confira seu e-mail antes, para não enviar o currículo duas vezes.")
+    }
+
+    @Test func jobsThatDidNotFitAreEvaluatedAgain() throws {
+        let queue = try command(.requeue, [foundJob(1, "Vela Robotics")])
+        let evaluate = try command(.requeue, [foundJob(1, "Atlas Grocery", unfit), foundJob(2, "Hollow Tree", unfit)])
+
+        #expect(queue.title == "Mandar para a fila")
+        #expect(queue.progress == "Mandando 1 vaga para a fila…")
+        #expect(evaluate.title == "Avaliar de novo")
+        #expect(evaluate.progress == "Mandando 2 vagas para avaliação…")
+    }
+
+    @Test func theResultsOfTheEngineSayWhichFailedAndWhy() throws {
+        let jobs = [foundJob(1, "Atlas Grocery", unfit), foundJob(2, "Kite Freight"), foundJob(3, "Papaya Travel"),
+                    foundJob(9, "Opal Dental")]
+        let results = try JobResult.decode(Golden.data("requeue"))
+        let failure = try #require(try JobsFailure(command(.requeue, [jobs[1], jobs[2], jobs[3]]), .success(
+            Array(results.dropFirst()),
+        )))
+
+        #expect(failure.title == "3 de 3 vagas não foram para a fila")
+        #expect(failure.message.split(separator: "\n") == [
+            "Kite Freight, iOS Engineer: fora das suas regras (stack: none of Swift mentioned)",
+            "Papaya Travel, iOS Engineer: job #3 is QUEUED: requeue takes FAILED, GAP_PARTIAL, REVIEW_GEO, "
+                + "SKIPPED_TEXTAREAS, SKIPPED_LOW_CONFIDENCE and REJECTED jobs",
+            "Opal Dental, iOS Engineer: job #9 not found",
+        ])
+        #expect(try JobsFailure(command(.requeue, [jobs[0]]), .success([results[0]])) == nil)
+    }
+
+    @Test func aFailureAgreesInNumber() throws {
+        let refused = try JobResult.decode(resultsData([["id": 1, "error": "resume: typst failed"]]))
+        let done = try JobResult.decode(resultsData([["id": 2]]))
+        let vela = foundJob(1, "Vela Robotics")
+
+        #expect(try JobsFailure(command(.requeue, [vela]), .success(refused))?.title == "A vaga não foi para a fila")
+        #expect(try JobsFailure(command(.requeue, [vela, foundJob(2, "Cedar Bank")]), .success(refused + done))?.title
+            == "1 de 2 vagas não foi para a fila")
+        #expect(try JobsFailure(command(.requeue, [vela.merging(unfit) { _, new in new }]), .success(refused))?.title
+            == "A vaga não voltou para avaliação")
+        #expect(try JobsFailure(command(.markApplied, [vela]), .success(refused))?.title == "A vaga não foi marcada")
+    }
+
+    @Test func aLongListOfFailuresIsCut() throws {
+        let ids = Array(1 ... 30).map(Int64.init)
+        let results = try JobResult.decode(resultsData(ids.map { ["id": $0, "error": "resume: typst failed"] }))
+        let failure = try JobsFailure(command(.requeue, ids.map { foundJob($0, "Empresa \($0)") }), .success(results))
+        let lines = try #require(failure).message.split(separator: "\n")
+
+        #expect(lines.count == 6)
+        #expect(lines.last == "E mais 25.")
+    }
+
+    @Test func aLongReasonIsCut() throws {
+        let results = try JobResult.decode(resultsData([["id": 1, "error": String(repeating: "typst ", count: 500)]]))
+        let failure = try JobsFailure(command(.requeue, [foundJob(1, "Vela Robotics")]), .success(results))
+
+        #expect(try #require(failure).message.count < 200)
+        #expect(failure?.message.hasPrefix("Vela Robotics, iOS Engineer: typst typst") == true)
+    }
+
+    @Test func aCommandThatDidNotRunIsExplained() throws {
+        let error = EngineError.failed(exitCode: 1, output: "Error: master_cv.yaml: personal.email is missing")
+        let failure = try JobsFailure(command(.requeue, [foundJob(1, "Vela Robotics")]), .failure(error))
+
+        #expect(failure == JobsFailure(
+            title: "Não foi possível mandar para a fila", message: "Error: master_cv.yaml: personal.email is missing",
+        ))
+    }
+}

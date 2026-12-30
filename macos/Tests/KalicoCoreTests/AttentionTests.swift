@@ -130,6 +130,11 @@ struct AttentionTests {
         #expect(try only(["review": [job("Vela Robotics"), job("Cedar Bank")]]).title == "2 vagas esperam sua decisão")
     }
 
+    @Test func failedAndReviewedJobsOpenOnTheirGroup() throws {
+        #expect(try only(["failed": [failedJob("Kite Freight", afterSubmit: false)]]).fix == .openJobs(.failed))
+        #expect(try only(["review": [job("Vela Robotics")]]).fix == .openJobs(.needsYou))
+    }
+
     private func source(_ name: String, fetched: Int, error: String) -> [String: Any] {
         ["source": name, "started_at": "2026-12-13T14:40:00-03:00", "fetched": fetched, "inserted": 0, "error": error]
     }
