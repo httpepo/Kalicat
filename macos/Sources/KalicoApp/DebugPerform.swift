@@ -20,6 +20,9 @@ enum DebugPerform {
         if let isDone = await DebugBoard.perform(action, model) {
             return isDone
         }
+        if let isDone = await DebugResume.perform(action, model) {
+            return isDone
+        }
         if let isDone = await performOnJobs(action, model) {
             return isDone
         }

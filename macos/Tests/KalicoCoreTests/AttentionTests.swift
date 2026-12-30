@@ -56,13 +56,27 @@ struct AttentionTests {
 
     @Test func aProblemInAFileCarriesTheFileAndTheWordsOfTheEngine() throws {
         let files: [(SetupCheck.Subject, ConfigFile)] = [
-            (.engine, .engine), (.profileRules, .profileRules), (.masterCV, .masterCV), (.qaMemory, .qaMemory),
+            (.engine, .engine), (.profileRules, .profileRules), (.qaMemory, .qaMemory),
         ]
         let checks = files.map { SetupCheck(subject: $0.0, state: .problem, detail: "\($0.1.rawValue): broken") }
         let items = try items(nil, setup: .success(checks))
 
         #expect(items.map(\.fix) == files.map { .edit($0.1) })
         #expect(items.map(\.engineMessage) == files.map { "\($0.1.rawValue): broken" })
+    }
+
+    @Test(arguments: [
+        ("master_cv.yaml: personal.email must be a real address", ResumeSection.personal),
+        ("master_cv.yaml: experience[0].bullets[2] is empty; awards[1] is empty", .experience),
+        ("master_cv.yaml: yaml: unmarshal errors:\n  line 3: field fone not found; skills[2].name is empty", .skills),
+        ("open config/master_cv.yaml: no such file or directory", .personal),
+    ])
+    func aProblemInTheResumeOpensItsSection(_ message: String, _ section: ResumeSection) throws {
+        let checks = [SetupCheck(subject: .masterCV, state: .problem, detail: message)]
+        let item = try #require(items(nil, setup: .success(checks)).first)
+
+        #expect(item.fix == .openResume(section))
+        #expect(item.engineMessage == message)
     }
 
     @Test func aMissingModelOpensTheModelApp() throws {
@@ -192,7 +206,7 @@ struct AttentionTests {
 
         #expect(one.title == "Currículo: 3 vagas pediram GraphQL")
         #expect(two.title == "Currículo: vagas pediram GraphQL e Fastlane")
-        #expect(one.fix == .edit(.masterCV))
+        #expect(one.fix == .openResume(.skills))
     }
 }
 

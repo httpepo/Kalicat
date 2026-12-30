@@ -56,6 +56,10 @@ extension KalicoHome {
         changes(to: configFiles, latency: latency)
     }
 
+    public func resumeChanges(latency: TimeInterval = 1) -> AsyncStream<Void> {
+        changes(to: [url(of: .masterCV)], latency: latency)
+    }
+
     private func changes(to files: [URL], latency: TimeInterval) -> AsyncStream<Void> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let watcher = FileWatcher(files: files, under: folder, latency: latency) { continuation.yield() }

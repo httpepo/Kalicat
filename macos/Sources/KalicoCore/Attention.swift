@@ -27,6 +27,7 @@ public struct Attention: Equatable, Identifiable, Sendable {
         case openModelApp
         case openJobs(JobGroup)
         case openBoard(Board.Card.ID)
+        case openResume(ResumeSection)
     }
 
     public let id: Subject
@@ -89,7 +90,8 @@ extension Attention {
             ("Corrija as regras de busca", "Sem regras válidas, a busca de vagas não funciona.",
              .edit(.profileRules))
         case .masterCV:
-            ("Complete ou corrija o currículo", "Sem um currículo válido, nada é enviado.", .edit(.masterCV))
+            ("Complete ou corrija o currículo", "Sem um currículo válido, nada é enviado.",
+             .openResume(ResumeProblem.section(in: message) ?? .personal))
         case .qaMemory:
             ("Complete ou corrija as respostas prontas", "Elas preenchem os formulários. Sem elas, nada é enviado.",
              .edit(.qaMemory))
@@ -204,7 +206,7 @@ extension Attention {
             id: .missingSkills, severity: .notice,
             title: isOnly ? "Currículo: \(first.jobs) vagas pediram \(names)" : "Currículo: vagas pediram \(names)",
             detail: "Se você sabe, adicione nas habilidades e essas vagas voltam para avaliação.",
-            fix: .edit(.masterCV),
+            fix: .openResume(.skills),
         )
     }
 }

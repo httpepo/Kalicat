@@ -34,9 +34,3 @@ public struct NewApplication: Equatable, Sendable {
         return flags
     }
 }
-
-extension String {
-    fileprivate var isBlank: Bool {
-        allSatisfy(\.isWhitespace)
-    }
-}

@@ -146,6 +146,13 @@ type Language struct {
 	Level string `yaml:"level" json:"level,omitempty"`
 }
 
+func (l Language) Label() string {
+	if strings.TrimSpace(l.Level) == "" {
+		return l.Name
+	}
+	return l.Name + " (" + l.Level + ")"
+}
+
 // LoadMasterCV reads, completes and validates master_cv.yaml.
 func LoadMasterCV(path string) (*MasterCV, error) {
 	data, err := os.ReadFile(path)

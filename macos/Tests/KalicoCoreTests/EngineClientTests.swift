@@ -99,6 +99,61 @@ struct EngineClientTests {
         #expect(try await client.board() == .decode(board))
     }
 
+    @Test func theResumeIsReadAndSentAsJSON() async throws {
+        let report = try Golden.data("cv")
+        try report.write(to: home.appending(path: "show.json"))
+        let client = try client(running: """
+        test "$*" = "cv show" && exec cat show.json
+        test "$*" = "cv save" && cat > request.json && echo '{"schema": 1, "saved": true, "version": "v2"}'
+        """)
+        let shown = try await client.readResume()
+        let answer = try await client.saveResume(shown.resume, over: shown.version)
+
+        #expect(answer == .saved(version: "v2"))
+        let request = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: home.appending(path: "request.json")),
+        ) as? NSDictionary
+        var golden = try JSONSerialization.jsonObject(with: report) as? [String: Any]
+        golden?["schema"] = nil
+        golden?["problems"] = nil
+        #expect(request == golden as NSDictionary?)
+    }
+
+    @Test(arguments: [
+        (#"{"schema": 1, "saved": false, "reason": "changed", "problems": []}"#, ResumeAnswer.changed),
+        (#"{"schema": 1, "saved": false, "reason": "invalid", "problems": ["a"]}"#, .invalid(problems: ["a"])),
+    ])
+    func aRefusedSaveSaysWhy(_ answer: String, _ meaning: ResumeAnswer) async throws {
+        let client = try client(running: "cat > /dev/null; echo '\(answer)'")
+
+        #expect(try await client.saveResume(Resume(), over: "v1") == meaning)
+    }
+
+    @Test func aReasonThatTheAppDoesNotKnowIsReported() async throws {
+        let client = try client(running: #"echo '{"schema": 1, "saved": false, "reason": "locked", "problems": []}'"#)
+
+        await #expect {
+            try await client.saveResume(Resume(), over: "v1")
+        } throws: { error in
+            if case .badJSON = error as? EngineError { true } else { false }
+        }
+    }
+
+    @Test func inputLargerThanAPipeArrivesWhole() async throws {
+        let client = try client(running: "wc -c")
+        let input = Data(repeating: 0x61, count: 3_000_000)
+
+        #expect(try await client.text(["count"], input: input).contains("3000000"))
+    }
+
+    @Test func anEngineThatIgnoresItsInputIsNotAProblem() async throws {
+        let client = try client(running: "echo 'Error: unknown command' >&2; exit 1")
+
+        await #expect(throws: EngineError.failed(exitCode: 1, output: "Error: unknown command")) {
+            try await client.text(["count"], input: Data(repeating: 0x61, count: 3_000_000))
+        }
+    }
+
     @Test func importCreatesTheHomeFirst() async throws {
         try FileManager.default.removeItem(at: home)
         let client = try client(running: "pwd")

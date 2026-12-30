@@ -97,3 +97,10 @@ func TestProfileTextStatesEducationAndCertifications(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileTextStatesALanguageWithoutALevelAlone(t *testing.T) {
+	cv := &config.MasterCV{Languages: []config.Language{{Name: "Portuguese", Level: "Native"}, {Name: "Norwegian"}}}
+	if text := ProfileText(cv, nil); !strings.Contains(text, "Languages: Portuguese (Native), Norwegian\n") {
+		t.Errorf("profile = %q, want no empty parentheses", text)
+	}
+}

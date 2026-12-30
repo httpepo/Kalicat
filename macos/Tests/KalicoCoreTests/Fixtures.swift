@@ -2,11 +2,12 @@ import Foundation
 @testable import KalicoCore
 
 enum Golden {
+    static let repository = URL(filePath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent()
+
     static func data(_ name: String) throws -> Data {
-        let repository = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent()
-        return try Data(contentsOf: repository.appending(path: "internal/cli/testdata/\(name).golden.json"))
+        try Data(contentsOf: repository.appending(path: "internal/cli/testdata/\(name).golden.json"))
     }
 
     static func status() throws -> EngineStatus {

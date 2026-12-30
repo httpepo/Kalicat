@@ -230,3 +230,12 @@ func TestProjectDatesShowThePublicationMonth(t *testing.T) {
 		t.Errorf("project dates = %+v", d.Projects)
 	}
 }
+
+func TestALanguageWithoutALevelIsPrintedAlone(t *testing.T) {
+	c := fidelityCV()
+	c.Languages = []config.Language{{Name: "Portuguese", Level: "Native"}, {Name: "Norwegian"}, {Name: "Greek", Level: " "}}
+	d := (&Builder{CV: c}).render(Selection{}, &job.Job{})
+	if got := strings.Join(d.Languages, ", "); got != "Portuguese (Native), Norwegian, Greek" {
+		t.Errorf("languages = %q, want no empty parentheses", got)
+	}
+}
