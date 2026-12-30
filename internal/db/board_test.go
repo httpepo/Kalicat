@@ -283,6 +283,33 @@ func TestAddCardCountsForTheCooldownAndNotForTheDailyCap(t *testing.T) {
 	}
 }
 
+func TestACardOfAnEarlierKalicoBehavesLikeOneTheEngineSent(t *testing.T) {
+	ctx := context.Background()
+	s, now := newStore(t)
+	applied, confirmed := now.Add(-48*time.Hour), now.Add(-47*time.Hour)
+	id := handCard(t, s, AppliedByHand{Company: "Acme", Title: "iOS Engineer", Channel: job.ATSGreenhouse,
+		AppliedAt: applied, ConfirmedAt: confirmed})
+	if got := cardsByID(t, s)[id]; got.Channel != job.ATSGreenhouse || got.Column != job.ColumnConfirmed ||
+		!got.ConfirmedAt.Equal(confirmed) || !got.AddedByHand {
+		t.Errorf("card = %+v, want it confirmed through greenhouse", got)
+	}
+	if n, err := s.SubmittedSince(ctx, applied); err != nil || n != 1 {
+		t.Errorf("SubmittedSince = %d, %v; want 1", n, err)
+	}
+	if pending, err := s.PendingConfirmations(ctx, applied); err != nil || len(pending) != 0 {
+		t.Errorf("PendingConfirmations = %+v, %v; want none", pending, err)
+	}
+	if _, err := s.SaveReply(ctx, Reply{MessageID: "1", ApplicationID: id, Kind: job.ReplyInterview, ReceivedAt: *now}); err != nil {
+		t.Fatal(err)
+	}
+	if got := cardsByID(t, s)[id]; got.Column != job.ColumnInterview {
+		t.Errorf("column = %s after an invitation, want interview", got.Column)
+	}
+	if err := s.RemoveCard(ctx, id); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestAddAndRemoveAreAllOrNothing(t *testing.T) {
 	ctx := context.Background()
 	s, now := newStore(t)

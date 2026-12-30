@@ -1,7 +1,9 @@
 package job
 
 import (
+	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -17,6 +19,16 @@ const (
 	ChannelEmail  = "email"
 	ChannelManual = "manual"
 )
+
+var channels = []string{ChannelManual, ChannelEmail, ATSGreenhouse, ATSLever, ATSAshby, ATSWorkable, ATSRecruitee,
+	ATSPersonio, ATSTeamtailor}
+
+func ParseChannel(s string) (string, error) {
+	if !slices.Contains(channels, s) {
+		return "", fmt.Errorf("%q is not a channel: use %s", s, strings.Join(channels, ", "))
+	}
+	return s, nil
+}
 
 // ATSRef identifies a posting on a supported ATS.
 type ATSRef struct {

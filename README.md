@@ -334,6 +334,9 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
   does not take it meanwhile; `SUBMITTED` and `CONFIRMED` jobs are refused.
 - **Jobs Kalico never found** go in with `applications add --company <name> --title <title>`.
   They start the company cooldown too, and the same job collected later is merged into them.
+- **Applications an earlier Kalico sent**, missing from the database, go in the same way:
+  `--channel greenhouse` (or `email`, `lever`...) says how, and `--confirmed <day>` when the
+  company confirmed. They count as the engine's own.
 
 ## Troubleshooting
 
