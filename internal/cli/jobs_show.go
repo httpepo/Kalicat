@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -85,8 +86,13 @@ With --json it prints one JSON object (schema 1) for the macOS app.`,
 }
 
 func describeJob(a *app.App, j *job.Job) *jobDetails {
-	d := &jobDetails{Schema: jobSchema, ID: j.ID, Workplace: j.Workplace, Locations: j.AllLocations(),
+	d := &jobDetails{Schema: jobSchema, ID: j.ID, Workplace: j.Workplace, Locations: []string{},
 		Description: textutil.Paragraphs(j.DescriptionHTML, j.Description), Skills: jobSkills{Matched: []string{}, Missing: []string{}}}
+	for _, l := range j.AllLocations() {
+		if !slices.Contains(d.Locations, l) {
+			d.Locations = append(d.Locations, l)
+		}
+	}
 	if text, s, _ := job.PostedSalary(&j.Posting); text != "" {
 		d.Salary = &jobSalary{Text: text, Currency: s.Currency, Min: s.Min, Max: s.Max, Period: periodNames[s.Period]}
 	}

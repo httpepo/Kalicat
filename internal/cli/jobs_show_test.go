@@ -26,7 +26,7 @@ func jobToShow() *job.Job {
 		AuditJSON: `{"category": "GAP_PARCIAL", "missing_skills": ["Kotlin", "WebSockets"], "missing_requirements": ["GraphQL", "Kotlin"],
 			"summary": "Strong Swift and payments, no Kotlin."}`,
 		Posting: job.Posting{Source: "ashby", Company: "Kite Freight", Title: "iOS Engineer, Payments", Workplace: job.Remote,
-			Location: "Remote", Locations: []string{"Remote", "Americas"}, Salary: "US$ 130,000 - US$ 160,000 per year",
+			Location: "Remote", Locations: []string{"Remote", "Americas", "Americas"}, Salary: "US$ 130,000 - US$ 160,000 per year",
 			DescriptionHTML: `<p>You will own <strong>payments</strong> in our iOS app, from the cart to the receipt.</p>
 <h3>What we expect</h3>
 <ul><li><p>Solid Swift &amp; SwiftUI</p></li><li>Some StoreKit, and XCTest</li><li>Three years with Kotlin</li></ul>

@@ -75,11 +75,15 @@ func walkHTML(s string, onText func(text string), onTag func(tag string, opens b
 var (
 	invisible  = strings.NewReplacer("\u200b", "", "\ufeff", "", "\u00ad", "")
 	listMarker = regexp.MustCompile(`^[-*•·▪◦‣●–]\s+`)
+	htmlTag    = regexp.MustCompile(`</?[a-zA-Z]`)
 )
 
 func Paragraphs(markup, plain string) string {
-	if !strings.Contains(markup, "<") {
+	if !htmlTag.MatchString(markup) {
 		markup = html.UnescapeString(markup)
+	}
+	if !htmlTag.MatchString(markup) && strings.TrimSpace(markup) != "" {
+		return plainParagraphs(markup)
 	}
 	var b strings.Builder
 	marker := ""
@@ -108,11 +112,15 @@ func Paragraphs(markup, plain string) string {
 	if text := separate(b.String()); text != "" {
 		return text
 	}
-	plain = CleanLines(plain)
-	if !strings.Contains(plain, "\n\n") {
-		plain = strings.ReplaceAll(plain, "\n", "\n\n")
+	return plainParagraphs(plain)
+}
+
+func plainParagraphs(text string) string {
+	text = CleanLines(text)
+	if !strings.Contains(text, "\n\n") {
+		text = strings.ReplaceAll(text, "\n", "\n\n")
 	}
-	return separate(plain)
+	return separate(text)
 }
 
 func separate(text string) string {

@@ -119,6 +119,7 @@ func TestParagraphs(t *testing.T) {
 		"bullets typed by hand":    {"<p>You know:</p><p>• Swift</p><p>· SwiftUI</p><p>Apply!</p>", "", "You know:\n\n- Swift\n- SwiftUI\n\nApply!"},
 		"cells of a table":         {"<table><tr><td>Pay</td><td>$100k</td></tr><tr><td>Place</td><td>Remote</td></tr></table>", "", "Pay $100k\n\nPlace Remote"},
 		"text and tags of HN":      {"Acme | iOS | REMOTE<p>We build apps.<p>Apply at <a href=\"https://acme.test\">acme.test</a>", "", "Acme | iOS | REMOTE\n\nWe build apps.\n\nApply at acme.test"},
+		"plain text in the markup": {"We do R&D.\nLatency < 100 ms.\n\nJoin us &amp; grow.", "We do R&D. Latency", "We do R&D.\nLatency < 100 ms.\n\nJoin us & grow."},
 		"plain text":               {"", "One.\r\nStill one.\n\n\n\nTwo.\n* Swift\n* Kotlin\nThree.", "One.\nStill one.\n\nTwo.\n\n- Swift\n- Kotlin\nThree."},
 		"plain text on its lines":  {"", "One.\nTwo.\n- Swift\n- Kotlin\nThree.", "One.\n\nTwo.\n\n- Swift\n- Kotlin\n\nThree."},
 		"tags without any text":    {"<div><br></div>", "One.", "One."},
