@@ -6,12 +6,14 @@ struct SettingsView: View {
     let model: KalicoModel
     @State private var settings: SettingsModel
     @State private var server: ModelConnection
+    @State private var mail: MailConnection
 
     init(page: SettingsPage, model: KalicoModel) {
         self.page = page
         self.model = model
         settings = SettingsModel(engine: model.engine, home: model.home)
         server = ModelConnection(engine: model.engine)
+        mail = MailConnection(engine: model.engine)
     }
 
     var body: some View {
@@ -20,12 +22,14 @@ struct SettingsView: View {
             case .general: GeneralPage(model: model)
             case .look: LookPage()
             case .model: ModelPage(model: model)
-            case .access, .accessibility, .updates: SettingsColumn(page: page) {}
+            case .access: AccessPage(model: model)
+            case .accessibility, .updates: SettingsColumn(page: page) {}
             }
         }
         .navigationTitle(page.title)
         .environment(settings)
         .environment(server)
+        .environment(mail)
         .task { await settings.followFile() }
         .onDisappear {
             Task { await settings.finish() }

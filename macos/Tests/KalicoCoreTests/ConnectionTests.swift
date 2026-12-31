@@ -56,13 +56,13 @@ private struct FakeServers {
 
 private func settings(
     model: String = "gemma-4-12B-it-oQ4e-mtp", address: String = "http://127.0.0.1:8000", timeout: Int = 300,
-    hasKey: Bool = true, hasMailbox: Bool = true, hasPassword: Bool = true,
+    hasKey: Bool = true, hasMailbox: Bool = true, hasPassword: Bool = true, browser: String = "", found: String = "",
 ) throws -> EngineSettings {
     try .decode(Data("""
     {"schema":1,"application":{"max_per_day":20,"min_interval_minutes":20,"max_interval_minutes":40,\
     "company_cooldown_days":120,"keep_awake":true},"alerts":{"mac_notification":true,"email":true},\
     "llm":{"base_url":"\(address)","chat_model":"\(model)","timeout_seconds":\(timeout),"reranker_url":"",\
-    "has_key":\(hasKey)},"browser":{"chrome_path":"","found":""},\
+    "has_key":\(hasKey)},"browser":{"chrome_path":"\(browser)","found":"\(found)"},\
     "mail":{"address":"ana@example.org","is_configured":\(hasMailbox),"has_password":\(hasPassword)}}
     """.utf8))
 }
@@ -234,6 +234,15 @@ struct AccessTests {
         let folder = try TemporaryFolder()
 
         #expect(BackgroundAccess.read(in: folder.url) == .off)
+    }
+
+    @Test(arguments: [
+        ("", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "Google Chrome"),
+        ("/Applications/Chromium.app/Contents/MacOS/Chromium", "/Applications/Google Chrome.app/x", "Chromium"),
+        ("/opt/homebrew/bin/chromium", "", "chromium"), ("", "", "Google Chrome"),
+    ])
+    func theBrowserIsCalledByItsName(_ chosen: String, _ found: String, _ name: String) throws {
+        #expect(try settings(browser: chosen, found: found).browser.name == name)
     }
 
     @Test func theKeychainSaysWhichSecretIsMissing() throws {

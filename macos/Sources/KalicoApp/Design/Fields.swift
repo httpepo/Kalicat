@@ -49,21 +49,22 @@ struct FieldPrompt: View {
 
 struct CommandLineBox<Action: View>: View {
     let command: String
+    var isLarge = false
     @ViewBuilder let action: Action
     @Environment(\.textScale) private var scale
 
     var body: some View {
         HStack(spacing: 8) {
             Text(command)
-                .lettering(.support, isMonospaced: true)
-                .foregroundStyle(.text)
+                .lettering(isLarge ? .body : .support, isMonospaced: true)
+                .foregroundStyle(isLarge ? .text : .textMuted)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
             action
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)
-        .frame(minHeight: 34 * scale)
+        .frame(minHeight: (isLarge ? 40 : 34) * scale)
         .background(.window, in: .rect(cornerRadius: 9))
         .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.line) }
     }

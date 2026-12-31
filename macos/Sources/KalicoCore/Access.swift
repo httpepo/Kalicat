@@ -75,6 +75,20 @@ extension BackgroundAccess {
     }
 }
 
+extension EngineSettings.Browser {
+    private static let usualName = "Google Chrome"
+
+    public var path: String {
+        chromePath.isEmpty ? found : chromePath
+    }
+
+    public var name: String {
+        let parts = path.split(separator: "/")
+        let app = parts.last { $0.hasSuffix(".app") }?.dropLast(4) ?? parts.last
+        return app.map(String.init) ?? Self.usualName
+    }
+}
+
 extension EngineSettings {
     public var missingSecrets: String? {
         switch (model.hasKey, mail.hasPassword || !mail.isConfigured) {

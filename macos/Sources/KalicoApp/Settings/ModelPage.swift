@@ -135,7 +135,7 @@ private struct ModelAppButton: View {
 
     var body: some View {
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.identifier) {
-            Button("Abrir o oMLX", systemImage: "arrow.up.forward.square") { NSWorkspace.shared.open(app) }
+            Button("Abrir o oMLX", systemImage: "arrow.up.right.square") { NSWorkspace.shared.open(app) }
         } else if let site = Self.site {
             Button("Baixar o oMLX", systemImage: "arrow.down.circle") { NSWorkspace.shared.open(site) }
         }
