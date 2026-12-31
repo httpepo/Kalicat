@@ -46,7 +46,7 @@ struct AccessibilityPage: View {
                 .buttonStyle(.pill(.quiet, .small))
                 .disabled(preferences.hasUsualTextSize)
             QuantityStepper(
-                title: "Tamanho do texto", text: "\(preferences.textSize)%",
+                title: "Tamanho do texto", text: "\(preferences.textSize)%", width: QuantityStepper.settingWidth,
                 lower: preferences.smallerText.map { size in { preferences.textSize = size } },
                 raise: preferences.largerText.map { size in { preferences.textSize = size } },
             )

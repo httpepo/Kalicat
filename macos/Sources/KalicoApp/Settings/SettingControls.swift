@@ -2,9 +2,12 @@ import KalicoCore
 import SwiftUI
 
 extension QuantityStepper {
+    static let settingWidth: CGFloat = 64
+
     init(_ title: String, _ quantity: Quantity, text: String, set: @escaping (Int) -> Void) {
         self.init(
-            title: title, text: text, lower: quantity.lower.map { value in { set(value) } },
+            title: title, text: text, width: Self.settingWidth,
+            lower: quantity.lower.map { value in { set(value) } },
             raise: quantity.higher.map { value in { set(value) } },
         )
     }

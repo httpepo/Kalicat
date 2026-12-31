@@ -18,7 +18,7 @@ struct QuantityStepper: View {
                 .frame(minWidth: width * scale)
             button("Aumentar", "plus", raise)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 3)
         .frame(minHeight: 32 * scale)
         .background { Capsule().fill(.panel) }
         .overlay { Capsule().strokeBorder(.lineStrong) }
