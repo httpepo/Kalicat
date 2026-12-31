@@ -925,11 +925,11 @@ func (r *Runner) Daemon(ctx context.Context) (err error) {
 	}()
 	excluded := map[int64]bool{}
 	day := r.now().In(r.loc()).YearDay()
-	if at, ok := r.plannedApplication(ctx); ok {
-		r.log().Info("next application", "at", at.Format(time.Kitchen))
-		r.wait(ctx, at.Sub(r.now()))
-	} else {
-		r.saveNextApplication(ctx, r.now())
+	next := r.plannedApplication(ctx)
+	r.saveNextApplication(ctx, next)
+	if d := next.Sub(r.now()); d > 0 {
+		r.log().Info("next application", "at", next.Format(time.Kitchen))
+		r.wait(ctx, d)
 	}
 	for ctx.Err() == nil {
 		if r.changed() {
@@ -1002,10 +1002,17 @@ var ErrRestart = errors.New("binary or configuration changed: exiting so launchd
 
 func (r *Runner) changed() bool { return r.Changed != nil && r.Changed() }
 
-func (r *Runner) plannedApplication(ctx context.Context) (at time.Time, ok bool) {
-	at, saved, err := r.Store.NextApplication(ctx)
-	latest := r.now().Add(time.Duration(r.App.MaxIntervalMinutes) * time.Minute)
-	return at, err == nil && saved && at.After(r.now()) && !at.After(latest)
+func (r *Runner) plannedApplication(ctx context.Context) time.Time {
+	now := r.now()
+	at, _, err := r.Store.NextApplication(ctx)
+	if err == nil && at.After(now.Add(time.Duration(r.App.MaxIntervalMinutes)*time.Minute)) {
+		at, err = r.Store.LastAttempt(ctx)
+		at = at.Add(time.Duration(r.App.MinIntervalMinutes) * time.Minute)
+	}
+	if err != nil || at.Before(now) {
+		return now
+	}
+	return at
 }
 
 func (r *Runner) saveNextApplication(ctx context.Context, at time.Time) {

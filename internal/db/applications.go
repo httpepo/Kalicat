@@ -108,6 +108,13 @@ func (s *Store) LastSubmissionTo(ctx context.Context, companyKey string) (time.T
 	return time.Unix(t.Int64, 0), true, nil
 }
 
+func (s *Store) LastAttempt(ctx context.Context) (time.Time, error) {
+	var t sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `SELECT MAX(finished_at) FROM applications WHERE channel != ? AND status IN (?, ?, ?)`,
+		job.ChannelManual, string(job.StatusSubmitted), string(job.StatusConfirmed), string(job.StatusFailed)).Scan(&t)
+	return fromUnix(t), err
+}
+
 // PendingConfirmations lists submitted, unconfirmed applications since a time.
 func (s *Store) PendingConfirmations(ctx context.Context, since time.Time) ([]Application, error) {
 	return s.applications(ctx, `WHERE a.status = ? AND a.started_at >= ?`, string(job.StatusSubmitted), since.Unix())
