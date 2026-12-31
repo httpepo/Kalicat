@@ -60,7 +60,7 @@ public enum JobAction: String, Decodable, Sendable {
 
 public struct FoundJob: Decodable, Equatable, Identifiable, Sendable {
     public let id: Int64
-    public let status: JobStatus
+    public internal(set) var status: JobStatus
     public let group: JobGroup
     public let company: String
     public let title: String
@@ -68,7 +68,7 @@ public struct FoundJob: Decodable, Equatable, Identifiable, Sendable {
     public let source: String
     public let link: String
     public let postedAt: Date
-    public let reason: String
+    public internal(set) var reason: String
     public let afterSubmit: Bool
     public let actions: [JobAction]
 

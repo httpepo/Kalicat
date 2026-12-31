@@ -123,7 +123,7 @@ private struct DecisionCard: View {
                     }
                 }
             }
-            JobControls(jobs: jobs, targets: [job], hint: job.hint)
+            JobControls(jobs: jobs, targets: [job], hint: job.hint(jobs.pace))
                 .padding(.top, 2)
         }
         .padding(20)

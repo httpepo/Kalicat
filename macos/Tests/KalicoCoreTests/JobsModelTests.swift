@@ -15,7 +15,7 @@ struct JobsModelTests {
         #!/bin/sh
         echo "$*" >> calls.log
         name="$1"
-        if [ "$2" = show ]; then name="show-$3"; fi
+        if [ "$1 $2" = "jobs show" ]; then name="show-$3"; fi
         if [ -f "fail-$name" ]; then cat "fail-$name" >&2; exit 1; fi
         cat "$name.json"
         if [ -f "after-$name" ]; then . "./after-$name"; fi
@@ -269,7 +269,7 @@ struct JobsModelTests {
         await model.refresh()
         model.selectAll()
         try answer("requeue", resultsData([
-            ["id": 1], ["id": 2, "status": "SKIPPED_RULES", "detail": "salary below floor"],
+            ["id": 1], ["id": 2, "status": "SKIPPED_RULES", "detail": "stale: posted 60h ago (> 48h)"],
             ["id": 3, "error": "resume: typst failed"],
         ]))
         try list(
@@ -280,7 +280,7 @@ struct JobsModelTests {
         await model.choose(.requeue, for: model.selected)
 
         #expect(model.failure == JobsFailure(title: "2 de 3 vagas não foram para a fila", message: """
-        Cedar Bank, iOS Engineer: fora das suas regras (salary below floor)
+        Cedar Bank, iOS Engineer: A vaga foi publicada há mais tempo do que suas regras aceitam.
         Tern Weather, iOS Engineer: resume: typst failed
         """))
         #expect(model.report?[.queue].map(\.company) == ["Vela Robotics"])
@@ -404,6 +404,26 @@ struct JobsModelTests {
         await model.readDetails()
 
         #expect(text(of: 1) == "text")
+    }
+
+    @Test func thePaceOfTheQueueIsReadOnceForTheJobsInIt() async throws {
+        try list(vela, cedar.merging(queued) { _, new in new }, tern.merging(queued) { _, new in new })
+        try answer("settings", settingsData(least: 20, most: 40))
+        await model.refresh()
+        await model.readDetails()
+        #expect(!calls.contains("settings show --json"))
+
+        model.group = .queue
+        await model.readDetails()
+        model.move(by: 1)
+        await model.readDetails()
+        #expect(model.pace?.maxIntervalMinutes == 40)
+        #expect(calls.filter { $0 == "settings show --json" }.count == 1)
+
+        try answer("settings", settingsData(least: 5, most: 10))
+        try write("application: {max_interval_minutes: 10}", to: folder.url.appending(path: "config/engine.yaml"))
+        await model.readDetails()
+        #expect(model.pace?.maxIntervalMinutes == 10)
     }
 
     @Test func severalJobsHaveNoDetailsToRead() async throws {

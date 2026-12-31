@@ -75,19 +75,26 @@ extension FoundJob {
         afterSubmit ? "Pode ter chegado à empresa" : status.why
     }
 
-    public var hint: String? {
+    public func hint(_ pace: EngineSettings.Application?) -> String? {
         switch status {
         case .reviewGeo: "Na fila, seu currículo vai mesmo com essa dúvida."
         case .gapPartial: "Na fila, seu currículo vai mesmo sem esse requisito."
         case .skippedTextareas, .skippedLowConfidence: "Responda no site da vaga e depois marque que se candidatou."
         case .skippedDomain, .skippedCaptcha, .skippedLogin, .skippedMedia, .skippedFormat:
             "Envie pelo site da vaga e depois marque que se candidatou."
-        case .queued: "O Kalicat envia uma por vez, com um intervalo entre elas."
+        case .queued: "O Kalicat envia uma por vez, com \(pace?.interval ?? "um intervalo") entre elas."
         case .failed where afterSubmit: "Confira seu e-mail antes de mandar de novo."
         case .failed: "Na fila, o Kalicat tenta de novo."
         case .rejected: "Se você sabe, adicione ao currículo e mande avaliar de novo."
         case .new, .skippedRules, .skippedCooldown, .skippedClosed: nil
         }
+    }
+}
+
+extension EngineSettings.Application {
+    fileprivate var interval: String {
+        let most = Phrasing.count(maxIntervalMinutes, "minuto", "minutos")
+        return minIntervalMinutes < maxIntervalMinutes ? "\(minIntervalMinutes) a \(most)" : most
     }
 }
 
@@ -213,13 +220,13 @@ extension JobsFailure {
     private static let mostListed = 5
     private static let longestReason = 160
 
-    init?(_ command: JobCommand, _ outcome: Result<[JobResult], EngineError>) {
+    init?(_ command: JobCommand, _ outcome: Result<[JobResult], EngineError>, _ phrasing: Phrasing) {
         switch outcome {
         case let .failure(error):
             self.init(title: "Não foi possível \(command.whatFailed)", message: error.explanation)
         case let .success(results):
             let refusals = zip(command.jobs, results).compactMap { job, result in
-                result.refusal.map { "\(job.company), \(job.title): \(Self.cut($0))" }
+                result.refusal(of: job, phrasing).map { "\(job.company), \(job.title): \(Self.cut($0))" }
             }
             guard !refusals.isEmpty else { return nil }
             let unlisted = refusals.count - Self.mostListed
@@ -234,13 +241,12 @@ extension JobsFailure {
 }
 
 extension JobResult {
-    fileprivate var refusal: String? {
-        if !error.isEmpty {
-            error
-        } else if status == JobStatus.skippedRules.rawValue {
-            "fora das suas regras (\(detail))"
-        } else {
-            nil
-        }
+    fileprivate func refusal(of job: FoundJob, _ phrasing: Phrasing) -> String? {
+        guard error.isEmpty else { return error }
+        guard status == JobStatus.skippedRules.rawValue else { return nil }
+        var refused = job
+        refused.status = .skippedRules
+        refused.reason = detail
+        return refused.explanation(nil, cooldownDays: 0, phrasing)
     }
 }

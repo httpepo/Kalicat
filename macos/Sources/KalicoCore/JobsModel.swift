@@ -45,6 +45,7 @@ public final class JobsModel {
     public private(set) var asking: JobCommand?
     public private(set) var running: JobCommand?
     public private(set) var failure: JobsFailure?
+    public private(set) var pace: EngineSettings.Application?
     private var databaseStamp: FileStamp?
     private var readings: [FoundJob.ID: Reading] = [:]
 
@@ -52,6 +53,7 @@ public final class JobsModel {
     @ObservationIgnored private let home: KalicoHome
     @ObservationIgnored private let pauseBeforeReading: @MainActor () async -> Void
     @ObservationIgnored private let reportRefresh = SerialRefresh()
+    @ObservationIgnored private var paceStamp: FileStamp?
 
     public init(
         engine: EngineClient, home: KalicoHome,
@@ -161,7 +163,7 @@ public final class JobsModel {
         defer { running = nil }
         let outcome = await run(command)
         await refresh()
-        failure = JobsFailure(command, outcome)
+        failure = JobsFailure(command, outcome, Phrasing())
         return failure == nil
     }
 
@@ -201,12 +203,26 @@ public final class JobsModel {
     public func readDetails() async {
         await pauseBeforeReading()
         guard !Task.isCancelled, selection.ids.count == 1, let position else { return }
-        let ids = rows.map(\.id)
+        let (ids, isQueued) = (rows.map(\.id), rows[position].status == .queued)
         await read(ids[position])
+        if isQueued {
+            await readPace()
+        }
         for neighbor in [position + 1, position - 1] where ids.indices.contains(neighbor) && !Task.isCancelled {
             if readings[ids[neighbor]] == nil {
                 await read(ids[neighbor])
             }
+        }
+    }
+
+    private func readPace() async {
+        let config = home.configStamp
+        guard paceStamp != config else { return }
+        paceStamp = config
+        do throws(EngineError) {
+            pace = try await engine.settings().application
+        } catch {
+            Self.log.error("settings: \(error.kind, privacy: .public)")
         }
     }
 
