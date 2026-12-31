@@ -37,9 +37,6 @@ struct SearchPage: View {
                 search.discardChanges()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            search.payBeingTyped = nil
-        }
         .onDisappear {
             Task { await finish() }
         }
