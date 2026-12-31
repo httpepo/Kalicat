@@ -64,9 +64,13 @@ With --json it prints one JSON object (schema 1) for the macOS app.`,
 }
 
 func readModels(ctx context.Context, l config.LLM) modelsReport {
+	key, err := l.APIKey(ctx)
+	return askModels(ctx, l, key, err)
+}
+
+func askModels(ctx context.Context, l config.LLM, key string, noKey error) modelsReport {
 	r := modelsReport{Schema: modelsSchema, State: modelsReady, Current: l.ChatModel,
 		Recommended: config.DefaultEngine().LLM.ChatModel, Models: []string{}}
-	key, noKey := l.APIKey(ctx)
 	client := llm.New(l.BaseURL, l.ChatModel, "", 10*time.Second)
 	client.APIKey = func(context.Context) (string, error) { return key, nil }
 	models, err := client.Models(ctx)

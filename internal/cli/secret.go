@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -34,8 +36,9 @@ func newSecretCmd(g *globals) *cobra.Command {
 		Use:   "set omlx",
 		Short: "Store the oMLX key, read from stdin, in the Keychain",
 		Long: `Stores the API key of oMLX in the macOS Keychain and makes llm.api_key_command of
-config/engine.yaml read it. The key goes on stdin, never as an argument, and
-nothing is printed. It is on the Security screen of the oMLX app:
+config/engine.yaml read it. A key that oMLX refuses is not stored; when oMLX is
+closed the key is stored unchecked. The key goes on stdin, never as an argument,
+and nothing is printed. It is on the Security screen of the oMLX app:
 
   pbpaste | job-engine secret set omlx`,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -66,6 +69,9 @@ func setModelKey(ctx context.Context, g *globals, key string) error {
 	if err != nil {
 		return err
 	}
+	if why := keyRefusal(ctx, eng.LLM, key); why != "" {
+		return fmt.Errorf("oMLX refused this key: %s", why)
+	}
 	if err := omlxKey.store(ctx, key); err != nil {
 		return err
 	}
@@ -79,7 +85,7 @@ func setModelKey(ctx context.Context, g *globals, key string) error {
 }
 
 func readSecret(name, text string) (string, error) {
-	secret := strings.TrimSpace(text)
+	secret := strings.TrimSpace(strings.Map(plainSpace, text))
 	switch {
 	case secret == "":
 		return "", fmt.Errorf("the %s is empty", name)
@@ -93,13 +99,31 @@ func readSecret(name, text string) (string, error) {
 	return secret, nil
 }
 
+func plainSpace(r rune) rune {
+	if r > '~' && unicode.IsSpace(r) {
+		return ' '
+	}
+	return r
+}
+
+var keyRefusal = func(ctx context.Context, l config.LLM, key string) string {
+	if r := askModels(ctx, l, key, nil); r.State == modelsUnauthorized {
+		return cmp.Or(r.Detail, "it gave no reason")
+	}
+	return ""
+}
+
 func (k keychainItem) command() string {
 	return fmt.Sprintf("security find-generic-password -s %s -a %s -w", k.service, k.account)
 }
 
 func gives(ctx context.Context, command, secret string) bool {
-	given, err := config.LLM{APIKeyCommand: command}.APIKey(ctx)
+	given, err := secretOf(ctx, command)
 	return err == nil && given == secret
+}
+
+func secretOf(ctx context.Context, command string) (string, error) {
+	return config.LLM{APIKeyCommand: command}.APIKey(ctx)
 }
 
 func (k keychainItem) store(ctx context.Context, secret string) error {

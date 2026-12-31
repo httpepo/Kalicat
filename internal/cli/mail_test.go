@@ -260,6 +260,35 @@ func TestMailConnectChangesNothingWhenItCannotStore(t *testing.T) {
 	}
 }
 
+func TestMailConnectGivesBackTheOldPasswordWhenTheFileIsNotSaved(t *testing.T) {
+	recordLogins(t, nil)
+	keychain := newFakeKeychain(t)
+	keychain.put(t, "job-engine-mail", "engine", "the old password")
+	old := renameFile
+	defer func() { renameFile = old }()
+	renameFile = func(string, string) error { return errors.New("disk full") }
+	dir, _ := secretProject(t, "mail: {address: \"ana@souza.test\"}\n")
+	if _, errOut, err := runInput(t, dir, login("ana@prado.test", testPassword), "mail", "connect"); err == nil || !strings.Contains(errOut, "disk full") {
+		t.Errorf("err %v, printed %q", err, errOut)
+	}
+	if got := keychain.get("job-engine-mail", "engine"); got != "the old password" {
+		t.Errorf("the Keychain has %q", got)
+	}
+}
+
+func TestMailConnectTakesAPasswordCopiedFromAWebPage(t *testing.T) {
+	logins := recordLogins(t, nil)
+	keychain := newFakeKeychain(t)
+	dir, _ := secretProject(t, "mail: {}\n")
+	copied := strings.ReplaceAll(testPassword, " ", "\u00a0") + "\u202f"
+	if _, _, err := runInput(t, dir, login("ana@prado.test", copied), "mail", "connect"); err != nil {
+		t.Fatal(err)
+	}
+	if got := keychain.get("job-engine-mail", "engine"); got != testPassword || len(*logins) != 1 || (*logins)[0].Password != testPassword {
+		t.Errorf("stored %q and logged in with %+v, want plain spaces", got, *logins)
+	}
+}
+
 func TestMailCheckTellsWhatIsWrong(t *testing.T) {
 	port := imapServer(t, "ana@prado.test")
 	mailbox := fmt.Sprintf("mail:\n  address: \"ana@prado.test\"\n  imap_host: \"127.0.0.1\"\n  imap_port: %d\n  smtp_host: \"127.0.0.1\"\n", port)

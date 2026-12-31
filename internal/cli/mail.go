@@ -117,6 +117,7 @@ func connectMail(ctx context.Context, g *globals, address, password string) (con
 	if err := logIn(ctx, m, password); err != nil {
 		return m, err
 	}
+	former, _ := secretOf(ctx, mailPassword.command())
 	if err := mailPassword.store(ctx, password); err != nil {
 		return m, err
 	}
@@ -128,6 +129,9 @@ func connectMail(ctx context.Context, g *globals, address, password string) (con
 		}
 		return nil
 	}); err != nil {
+		if former != "" {
+			err = errors.Join(err, mailPassword.store(ctx, former))
+		}
 		return m, err
 	}
 	return m, os.Chtimes(path, time.Time{}, time.Now())

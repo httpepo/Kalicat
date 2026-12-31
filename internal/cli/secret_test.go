@@ -211,6 +211,28 @@ func TestSecretSetRefusesAndTellsNothing(t *testing.T) {
 	}
 }
 
+var askOMLX = keyRefusal
+
+func TestSecretSetKeepsTheKeyThatWorksWhenOMLXRefusesTheNewOne(t *testing.T) {
+	old := keyRefusal
+	defer func() { keyRefusal = old }()
+	keyRefusal = askOMLX
+	keychain := newFakeKeychain(t)
+	keychain.put(t, "job-engine-omlx", "omlx", testKey)
+	engine := "llm:\n  base_url: \"" + omlxServer(t, true).URL + "\"\n  api_key_command: \"" + readsTheKey + "\"\n"
+	dir, path := secretProject(t, engine)
+	_, errOut, err := runInput(t, dir, "pasted-by-mistake", "secret", "set", "omlx")
+	if err == nil || !strings.Contains(errOut, "oMLX refused this key") || strings.Contains(errOut, "pasted-by-mistake") {
+		t.Errorf("err %v, printed %q", err, errOut)
+	}
+	if got := keychain.get("job-engine-omlx", "omlx"); got != testKey || len(keychain.commands) > 0 || cvText(t, path) != engine {
+		t.Errorf("the Keychain has %q after %d commands, engine.yaml:\n%s", got, len(keychain.commands), cvText(t, path))
+	}
+	if _, _, err := runInput(t, dir, testKey, "secret", "set", "omlx"); err != nil {
+		t.Errorf("the key that works: %v", err)
+	}
+}
+
 func TestSecretSetChecksThatTheKeychainGivesTheKeyBack(t *testing.T) {
 	keychain := newFakeKeychain(t)
 	keychain.forgets = true
