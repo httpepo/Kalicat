@@ -139,17 +139,18 @@ private struct JobRow: View {
             .accessibilityAction(.default) { jobs.select(job.id) }
             .accessibilityActions {
                 Button(isSelected ? "Tirar da escolha" : "Somar à escolha") { jobs.toggle(job.id) }
-                RowActions(job: job, jobs: jobs)
+                RowActions(job: job, jobs: jobs, hidesWhatIsOff: true)
             }
     }
 
     private struct RowActions: View {
         let job: FoundJob
         let jobs: JobsModel
+        var hidesWhatIsOff = false
 
         var body: some View {
             let targets = jobs.selection.ids.contains(job.id) ? jobs.selected : [job]
-            ForEach(targets.steps, id: \.self) { step in
+            ForEach(targets.steps.filter { !hidesWhatIsOff || jobs.canTake($0, for: targets) }, id: \.self) { step in
                 JobStepButton(step: step, targets: targets, jobs: jobs)
             }
         }

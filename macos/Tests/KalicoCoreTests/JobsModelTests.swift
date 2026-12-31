@@ -258,10 +258,27 @@ struct JobsModelTests {
         try list(vela, cedar, tern.merging(["actions": ["mark_applied"]]) { _, new in new })
         await model.refresh()
 
-        #expect(model.canPerform(.requeue, on: model.jobs([1, 2])))
-        #expect(!model.canPerform(.requeue, on: model.jobs([1, 3])))
-        #expect(model.canPerform(.markApplied, on: model.jobs([1, 3])))
-        #expect(!model.canPerform(.markApplied, on: []))
+        #expect(model.canTake(.act(.requeue), for: model.jobs([1, 2])))
+        #expect(!model.canTake(.act(.requeue), for: model.jobs([1, 3])))
+        #expect(model.canTake(.act(.markApplied), for: model.jobs([1, 3])))
+        #expect(!model.canTake(.act(.markApplied), for: []))
+
+        await model.choose(.requeue, for: model.jobs([1, 3]))
+        #expect(calls == ["jobs --json --days 30"])
+    }
+
+    @Test func onlyAFewLinksOpenAtOnce() async throws {
+        try answer("jobs", jobsData((1 ... 11).map { foundJob($0, "Empresa \($0)") } + [
+            foundJob(12, "Sem link", ["link": ""]), foundJob(13, "Por e-mail", ["link": "jobs@example.com"]),
+        ]))
+        await model.refresh()
+
+        #expect(model.jobs([1, 2]).links.map(\.absoluteString)
+            == ["https://jobs.example.com/1", "https://jobs.example.com/2"])
+        #expect(model.canTake(.open, for: model.jobs(Set(1 ... 10))))
+        #expect(!model.canTake(.open, for: model.jobs(Set(1 ... 11))))
+        #expect(!model.canTake(.open, for: model.jobs([12])))
+        #expect(model.jobs([12, 13]).links.map(\.absoluteString) == ["mailto:jobs@example.com"])
     }
 
     @Test func theOthersGoThroughWhenSomeAreRefused() async throws {

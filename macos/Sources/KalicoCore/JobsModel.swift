@@ -143,13 +143,17 @@ public final class JobsModel {
         ids.isEmpty ? [] : report?.jobs.filter { ids.contains($0.id) } ?? []
     }
 
-    public func canPerform(_ action: JobAction, on jobs: [FoundJob]) -> Bool {
-        running == nil && !jobs.isEmpty && jobs.allSatisfy { $0.actions.contains(action) }
+    public func canTake(_ step: JobStep, for jobs: [FoundJob]) -> Bool {
+        switch step {
+        case .open: !jobs.links.isEmpty
+        case let .act(action): running == nil && !jobs.isEmpty && jobs.allSatisfy { $0.actions.contains(action) }
+        }
     }
 
     @discardableResult
     public func choose(_ action: JobAction, for jobs: [FoundJob]) async -> Bool {
         let command = JobCommand(action: action, jobs: jobs)
+        guard canTake(.act(action), for: jobs) else { return false }
         guard command.needsConfirmation else { return await perform(command) }
         asking = command
         return false

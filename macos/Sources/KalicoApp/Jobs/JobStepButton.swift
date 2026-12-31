@@ -9,12 +9,17 @@ struct JobStepButton: View {
     @Environment(Toaster.self) private var toaster
 
     var body: some View {
+        button
+            .disabled(!jobs.canTake(step, for: targets))
+    }
+
+    @ViewBuilder
+    private var button: some View {
         switch step {
         case .open:
             Button(targets.count > 1 ? "Abrir as vagas" : "Abrir a vaga", systemImage: "arrow.up.right.square") {
                 targets.openLinks()
             }
-            .disabled(targets.links.isEmpty)
             .help(targets.count > [FoundJob].mostOpened ? "Escolha até \([FoundJob].mostOpened) vagas" : "")
         case let .act(action):
             Button(action.title(in: jobs.group), systemImage: action.symbol(in: jobs.group)) {
@@ -24,7 +29,6 @@ struct JobStepButton: View {
                     }
                 }
             }
-            .disabled(!jobs.canPerform(action, on: targets))
         }
     }
 }
@@ -39,10 +43,6 @@ extension JobAction {
 }
 
 extension [FoundJob] {
-    fileprivate var links: [URL] {
-        count > Self.mostOpened ? [] : compactMap { EngineLinks.web($0.link) }
-    }
-
     func openLinks() {
         for link in links {
             NSWorkspace.shared.open(link)
