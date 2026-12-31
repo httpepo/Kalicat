@@ -5,6 +5,7 @@ struct Chip: View {
         case plain
         case outlined
         case missing
+        case new
     }
 
     let text: String
@@ -20,7 +21,7 @@ struct Chip: View {
     private var ink: Ink {
         switch look {
         case .plain: .text
-        case .outlined: .textSecondary
+        case .outlined, .new: .textSecondary
         case .missing: .accentText
         }
     }
@@ -45,15 +46,23 @@ private struct ChipShape: ViewModifier {
             .background { RoundedRectangle(cornerRadius: height * scale / 2).fill(fill) }
             .overlay {
                 RoundedRectangle(cornerRadius: height * scale / 2)
-                    .strokeBorder(look == .outlined ? AnyShapeStyle(.lineStrong) : AnyShapeStyle(.clear))
+                    .strokeBorder(edge, style: StrokeStyle(lineWidth: 1, dash: look == .new ? [3, 2] : []))
             }
     }
 
     private var fill: AnyShapeStyle {
         switch look {
         case .plain: AnyShapeStyle(.raised)
-        case .outlined: AnyShapeStyle(.clear)
+        case .outlined, .new: AnyShapeStyle(.clear)
         case .missing: AnyShapeStyle(.accentSoft)
+        }
+    }
+
+    private var edge: AnyShapeStyle {
+        switch look {
+        case .outlined: AnyShapeStyle(.lineStrong)
+        case .new: AnyShapeStyle(.accentLine)
+        case .plain, .missing: AnyShapeStyle(.clear)
         }
     }
 }

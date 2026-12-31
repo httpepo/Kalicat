@@ -13,7 +13,7 @@ enum Lettering {
     case support
     case detail
 
-    fileprivate var size: CGFloat {
+    var size: CGFloat {
         switch self {
         case .number: 52
         case .phrase: 38
@@ -27,7 +27,7 @@ enum Lettering {
         }
     }
 
-    fileprivate var lineHeight: CGFloat {
+    var lineHeight: CGFloat {
         switch self {
         case .number: 52
         case .phrase: 42
@@ -42,7 +42,7 @@ enum Lettering {
         }
     }
 
-    fileprivate var tracking: CGFloat {
+    var tracking: CGFloat {
         switch self {
         case .phrase: -0.025
         case .headline: -0.02
@@ -58,11 +58,15 @@ enum Lettering {
         }
     }
 
+    var baseline: CGFloat {
+        lineHeight / 2 + size * (isDisplay ? 0.33 : 0.378)
+    }
+
     fileprivate var drop: CGFloat {
         lineHeight / 2 - size * (isDisplay ? 0.66 : 0.622)
     }
 
-    fileprivate func font(scale: CGFloat, weight: Font.Weight?) -> Font {
+    func font(scale: CGFloat, weight: Font.Weight?) -> Font {
         switch self {
         case .number, .phrase, .headline: .custom("Gabarito-ExtraBold", fixedSize: size * scale)
         case .title, .column: .custom("Gabarito-Bold", fixedSize: size * scale)

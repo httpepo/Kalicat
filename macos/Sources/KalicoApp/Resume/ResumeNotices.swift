@@ -9,8 +9,8 @@ struct ResumeNotices: View {
         VStack(spacing: 8) {
             diskNotice
             if case let .failed(error) = resume.refusal {
-                CardRow(
-                    symbol: "exclamationmark.triangle.fill", color: .red, title: "Não foi possível salvar o currículo",
+                NoticeRow(
+                    kind: .problem, symbol: "exclamationmark.triangle", title: "Não foi possível salvar o currículo",
                     detail: "Suas alterações continuam na tela.",
                 ) {
                     EngineMessage(error.explanation)
@@ -19,39 +19,36 @@ struct ResumeNotices: View {
                         Task { await resume.save() }
                     }
                 }
+                .card()
             }
             if !resume.problems.isEmpty {
                 ProblemsCard(resume: resume, openFile: openFile)
             }
         }
-        .padding([.horizontal, .top], hasNotices ? 16 : 0)
-    }
-
-    private var hasNotices: Bool {
-        resume.disk != .asLoaded || resume.refusal != nil || !resume.problems.isEmpty
     }
 
     @ViewBuilder
     private var diskNotice: some View {
         switch resume.disk {
         case .changed:
-            CardRow(
-                symbol: "doc.badge.clock", color: .orange, title: "O currículo mudou fora do app",
+            NoticeRow(
+                kind: .decision, symbol: "clock.arrow.circlepath", title: "O currículo mudou fora do app",
                 detail: "Suas alterações continuam na tela, mas não dá para salvar por cima. "
                     + "Copie o que quiser guardar.",
-                note: {},
             ) {
                 Button("Carregar o arquivo") { resume.isAskingToReload = true }
             }
+            .card()
         case let .unreadable(error):
-            CardRow(
-                symbol: "exclamationmark.triangle.fill", color: .red, title: "O arquivo do currículo ficou com um erro",
+            NoticeRow(
+                kind: .problem, symbol: "exclamationmark.triangle", title: "O arquivo do currículo ficou com um erro",
                 detail: "Suas alterações continuam na tela. Corrija o arquivo para voltar a salvar.",
             ) {
                 EngineMessage(error.explanation)
             } action: {
                 Button("Abrir o arquivo", action: openFile)
             }
+            .card()
         case .asLoaded:
             EmptyView()
         }
@@ -66,79 +63,44 @@ private struct ProblemsCard: View {
     @State private var height: CGFloat = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label {
-                VStack(alignment: .leading, spacing: 1) {
+        HStack(alignment: .top, spacing: 12) {
+            Signal(kind: .problem, symbol: "exclamationmark.triangle")
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(resume.problemsTitle)
-                        .fontWeight(.medium)
+                        .lettering(.name)
+                        .foregroundStyle(.title)
                     Text(resume.problemsAdvice)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .lettering(.support)
+                        .foregroundStyle(.textSecondary)
                 }
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.title3)
-                    .foregroundStyle(.red)
-            }
-            .readAsOneText()
-            ScrollView {
-                VStack(spacing: 6) {
-                    ForEach(Array(resume.problems.enumerated()), id: \.offset) { _, problem in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(problem.text)
-                                .textSelection(.enabled)
-                            Spacer()
-                            if let spot = problem.spot {
-                                Button(spot.section.title) { resume.show(spot) }
-                                    .accessibilityLabel("Ir para \(spot.section.title)")
-                            } else {
-                                Button("Abrir o arquivo", action: openFile)
+                .readAsOneText()
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(Array(resume.problems.enumerated()), id: \.offset) { _, problem in
+                            HStack(spacing: 12) {
+                                Text(problem.text)
+                                    .lettering(.body)
+                                    .foregroundStyle(.text)
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if let spot = problem.spot {
+                                    Button(spot.section.title) { resume.show(spot) }
+                                        .accessibilityLabel("Ir para \(spot.section.title)")
+                                } else {
+                                    Button("Abrir o arquivo", action: openFile)
+                                }
                             }
                         }
                     }
+                    .buttonStyle(.pill(.secondary, .small))
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height, action: { height = $0 })
                 }
-                .controlSize(.small)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height, action: { height = $0 })
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(height, Self.mostHeight))
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(height, Self.mostHeight))
         }
-        .padding(12)
-        .background(.background, in: .rect(cornerRadius: 10))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(.separator)
-        }
-    }
-}
-
-struct ResumeNoticeBar: View {
-    let resume: ResumeModel
-    let isOn: Bool
-
-    var body: some View {
-        if let notice = resume.notice {
-            HStack(spacing: 10) {
-                switch notice {
-                case .saved:
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .accessibilityHidden(true)
-                    Text(ResumeModel.savedText(isOn: isOn))
-                    Spacer()
-                case let .removed(name, _):
-                    Text("Você removeu \(name).")
-                        .help(name)
-                        .lineLimit(1)
-                    Spacer()
-                    Button("Desfazer") { resume.undoRemoval() }
-                        .keyboardShortcut("z")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
-        }
+        .padding(16)
+        .card(radius: 14)
     }
 }

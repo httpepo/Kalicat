@@ -5,6 +5,10 @@ struct Toast: Equatable {
     let text: String
     var undo: Undo?
 
+    fileprivate var isLong: Bool {
+        text.count > 80
+    }
+
     struct Undo: Equatable {
         let act: @MainActor () -> Void
         private let id = UUID()
@@ -65,6 +69,8 @@ private struct ToastLayer: ViewModifier {
 }
 
 private struct ToastView: View {
+    private static let shape = RoundedRectangle(cornerRadius: 22)
+
     let toast: Toast
     let dismiss: () -> Void
 
@@ -75,8 +81,9 @@ private struct ToastView: View {
                 .foregroundStyle(.accentText)
                 .accessibilityHidden(true)
             Text(toast.text)
-                .lettering(.name)
+                .lettering(.name, toast.isLong ? .regular : .semibold)
                 .foregroundStyle(.title)
+                .fixedSize(horizontal: false, vertical: true)
             if let undo = toast.undo {
                 Button("Desfazer") {
                     undo.act()
@@ -86,10 +93,12 @@ private struct ToastView: View {
                 .keyboardShortcut("z")
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, toast.isLong ? 18 : 16)
+        .padding(.vertical, 10)
         .frame(minHeight: 40)
-        .background(.raised, in: .capsule)
-        .overlay { Capsule().strokeBorder(.lineStrong) }
+        .background(.raised, in: Self.shape)
+        .overlay { Self.shape.strokeBorder(.lineStrong) }
+        .frame(maxWidth: 560)
         .accessibilityElement(children: .contain)
     }
 }

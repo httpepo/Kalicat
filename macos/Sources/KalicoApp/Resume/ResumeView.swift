@@ -5,64 +5,61 @@ import SwiftUI
 struct ResumeView: View {
     let model: KalicoModel
     @Bindable var resume: ResumeModel
+    @Environment(Toaster.self) private var toaster
 
     var body: some View {
-        content
-            .navigationTitle(Screen.resume.title)
-            .navigationSubtitle(subtitle)
-            .toolbar {
-                ToolbarItemGroup {
+        VStack(spacing: 0) {
+            ScreenHeader(title: Screen.resume.title) {
+                ResumeState(resume: resume)
+            } trailing: {
+                HStack(spacing: 8) {
                     Button("Descartar alterações", systemImage: "arrow.counterclockwise") {
                         resume.isAskingToReload = true
                     }
+                    .buttonStyle(.pill())
                     .disabled(!resume.hasChanges)
                     Button("Salvar") {
                         Task { await resume.save() }
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.pill(.primary))
                     .keyboardShortcut("s")
                     .disabled(!resume.hasChanges || resume.isSaving)
                 }
             }
-            .confirmationDialog(reloadTitle, isPresented: $resume.isAskingToReload) {
-                switch resume.disk {
-                case .asLoaded:
-                    Button("Descartar", role: .destructive, action: reload)
-                    Button("Cancelar", role: .cancel) {}
-                case .changed:
-                    Button("Carregar o arquivo", role: .destructive, action: reload)
-                    Button("Manter na tela", role: .cancel) {}
-                case .unreadable:
-                    Button("Abrir o arquivo", action: openFile)
-                    Button("Manter na tela", role: .cancel) {}
-                }
-            } message: {
-                Text(reloadWarning)
+            content
+        }
+        .sheet(isPresented: $resume.isAskingToReload) {
+            ReloadDialog(resume: resume, openFile: openFile)
+        }
+        .onChange(of: resume.notice) { tell() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if resume.isLoaded {
+            GeometryReader { space in
+                ResumeColumns(
+                    resume: resume, missing: resume.missing(model.status?.missingSkills ?? []), width: space.size.width,
+                    openFile: openFile,
+                )
             }
-    }
-
-    private var reloadTitle: String {
-        switch resume.disk {
-        case .asLoaded: "Descartar suas alterações?"
-        case .changed: "O currículo mudou fora do app"
-        case .unreadable: "O arquivo do currículo ficou com um erro"
+        } else if case let .unreadable(error) = resume.disk {
+            BrokenResume(resume: resume, error: error, openFile: openFile)
+        } else {
+            SearchingLabel("Abrindo o currículo")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    private var reloadWarning: String {
-        switch resume.disk {
-        case .asLoaded:
-            "O currículo volta a ser o que está salvo."
-        case .changed:
-            "Nada foi salvo por cima. Se você carregar o arquivo, suas alterações se perdem. Para guardar alguma, "
-                + "mantenha na tela e copie antes."
-        case .unreadable:
-            "Nada foi salvo. Corrija o arquivo para voltar a salvar. Suas alterações continuam na tela."
+    private func tell() {
+        switch resume.notice {
+        case .saved:
+            toaster.show(Toast(text: ResumeModel.savedText(isOn: model.health?.isOn == true)))
+        case let .removed(_, name, _):
+            toaster.show(Toast(text: ResumeModel.removedText(name), undo: Toast.Undo { resume.undoRemoval() }))
+        case nil:
+            toaster.dismiss()
         }
-    }
-
-    private func reload() {
-        Task { await resume.reload() }
     }
 
     private func openFile() {
@@ -71,55 +68,146 @@ struct ResumeView: View {
             NSWorkspace.shared.activateFileViewerSelecting([file])
         }
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
-        if resume.isLoaded {
-            editor
-        } else if case let .unreadable(error) = resume.disk {
-            ContentUnavailableView {
-                Label("O currículo não abriu", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(error.explanation)
-            } actions: {
-                if case .failed = error {
-                    Button("Abrir o arquivo", action: openFile)
-                } else {
-                    Button("Tentar de novo") {
-                        Task { await resume.refresh() }
-                    }
-                }
-            }
-        } else {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
+private struct ResumeState: View {
+    let resume: ResumeModel
 
-    private var editor: some View {
-        VStack(spacing: 0) {
-            ResumeNotices(resume: resume, openFile: openFile)
-            HStack(spacing: 0) {
-                List(ResumeSection.allCases, selection: Binding(
-                    get: { resume.section }, set: { resume.section = $0 ?? resume.section },
-                )) { section in
-                    Text(section.title)
-                }
-                .frame(width: 170)
-                Divider()
-                ResumeForm(resume: resume)
-            }
-            ResumeNoticeBar(resume: resume, isOn: model.health?.isOn == true)
-        }
-        .onDisappear { resume.dismissNotice() }
-    }
-
-    private var subtitle: String {
+    var body: some View {
         if resume.isSaving {
-            "Salvando…"
-        } else {
-            resume.hasChanges ? "Alterações não salvas" : ""
+            Text("Salvando…")
+                .lettering(.name)
+                .foregroundStyle(.textSecondary)
+        } else if resume.hasChanges {
+            Text("Alterações não salvas")
+                .lettering(.name)
+                .foregroundStyle(.accentText)
         }
+    }
+}
+
+private struct ResumeColumns: View {
+    private static let sidebar: CGFloat = 240
+    private static let indexWidth: CGFloat = 196
+    private static let leastWithIndex: CGFloat = 880
+    private static let documentWidth: CGFloat = 560
+    private static let propertiesWidth: CGFloat = 316
+    private static let leastPropertiesWidth: CGFloat = 250
+
+    let resume: ResumeModel
+    let missing: [EngineStatus.MissingSkill]
+    let width: CGFloat
+    let openFile: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if hasIndex {
+                ResumeIndex(resume: resume)
+                    .frame(width: Self.indexWidth)
+            }
+            VStack(spacing: 0) {
+                ResumeNotices(resume: resume, openFile: openFile)
+                    .padding(.horizontal, margin - 16)
+                ResumeDocument(resume: resume, margin: margin)
+            }
+            .focusSection()
+            ResumeProperties(resume: resume, missing: missing)
+                .frame(width: propertiesWidth)
+                .focusSection()
+        }
+    }
+
+    private var hasIndex: Bool {
+        width > Self.leastWithIndex
+    }
+
+    private var margin: CGFloat {
+        min(max(20, (width + Self.sidebar) * 0.04), 60)
+    }
+
+    private var propertiesWidth: CGFloat {
+        let wanted = Self.documentWidth + Self.propertiesWidth
+        let missing = max(wanted + (hasIndex ? Self.indexWidth : 0) - width, 0)
+        return max(Self.leastPropertiesWidth, Self.propertiesWidth * (1 - missing / wanted))
+    }
+}
+
+private struct BrokenResume: View {
+    let resume: ResumeModel
+    let error: EngineError
+    let openFile: () -> Void
+
+    var body: some View {
+        if case .failed = error {
+            EmptyState(
+                mood: .failed, title: "O currículo não abriu",
+                text: "O arquivo tem um erro. Corrija o arquivo para voltar a editar aqui.",
+            ) {
+                EngineMessage(error.explanation)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 340)
+                Button("Abrir o arquivo", action: openFile)
+            }
+        } else {
+            EmptyState(mood: .failed, title: "O currículo não abriu", text: error.explanation) {
+                Button("Tentar de novo") {
+                    Task { await resume.refresh() }
+                }
+            }
+        }
+    }
+}
+
+private struct ReloadDialog: View {
+    let resume: ResumeModel
+    let openFile: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        switch resume.disk {
+        case .asLoaded:
+            Dialog(title: "Descartar suas alterações?", message: "O currículo volta a ser o que está salvo.") {
+                keep("Cancelar")
+                act("Descartar", .destructive, reload)
+            }
+        case .changed:
+            Dialog(
+                title: "O currículo mudou fora do app",
+                message: "Nada foi salvo por cima. Se você carregar o arquivo, suas alterações se perdem. "
+                    + "Para guardar alguma, mantenha na tela e copie antes.",
+            ) {
+                keep("Manter na tela")
+                act("Carregar o arquivo", .destructive, reload)
+            }
+        case .unreadable:
+            Dialog(
+                title: "O arquivo do currículo ficou com um erro",
+                message: "Nada foi salvo. Corrija o arquivo para voltar a salvar. "
+                    + "Suas alterações continuam na tela.",
+            ) {
+                keep("Manter na tela")
+                act("Abrir o arquivo", .primary, openFile)
+            }
+        }
+    }
+
+    private func keep(_ title: String) -> some View {
+        Button(title, role: .cancel) { dismiss() }
+            .buttonStyle(.pill())
+            .keyboardShortcut(.cancelAction)
+    }
+
+    private func act(_ title: String, _ role: PillButtonStyle.Role, _ act: @escaping () -> Void) -> some View {
+        Button(title) {
+            dismiss()
+            act()
+        }
+        .buttonStyle(.pill(role))
+        .keyboardShortcut(.defaultAction)
+    }
+
+    private func reload() {
+        Task { await resume.reload() }
     }
 }
 

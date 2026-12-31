@@ -156,7 +156,7 @@ struct ResumeEditTests {
 private struct ListCount: ItemListVisitor {
     var lists: [[ItemID]] = []
 
-    mutating func visit(_ list: inout [Item<some ItemValue>]) {
+    mutating func visit(_ list: inout [Item<some ItemValue>], in _: ResumeSection, of _: ItemID?) {
         lists.append(list.map(\.id))
     }
 }
@@ -195,7 +195,7 @@ struct BlankItemTests {
 
     @Test func everyListEndsWithOneBlankItem() throws {
         let golden = try goldenResume()
-        let spared = golden.withOneSpareItemInEachList(besides: [], editing: nil)
+        let spared = golden.withOneSpareItemInEachList(besides: [], editing: [])
         var search = ListEnds()
         var copy = spared
         copy.visitLists(&search)
@@ -203,13 +203,13 @@ struct BlankItemTests {
         #expect(search.blanksInEachList.allSatisfy { $0 == 1 })
         #expect(search.endsAreBlank)
         #expect(spared.withoutBlankItems(except: []) == golden)
-        #expect(spared.withOneSpareItemInEachList(besides: [], editing: nil) == spared)
+        #expect(spared.withOneSpareItemInEachList(besides: [], editing: []) == spared)
     }
 
     @Test func aBlankItemOfTheFileIsNotTheSpareOne() throws {
         let resume = try resume(["awards": ["Winner", ""]])
         let kept = resume.blankItems
-        let spared = resume.withOneSpareItemInEachList(besides: kept, editing: nil)
+        let spared = resume.withOneSpareItemInEachList(besides: kept, editing: [])
 
         #expect(spared.awards.map(\.value.text) == ["Winner", "", ""])
         #expect(spared.withoutBlankItems(except: kept) == resume)
@@ -220,8 +220,8 @@ struct BlankItemTests {
         let first = resume.awards[0].id
         resume.awards[id: first].text = ""
 
-        let during = resume.withOneSpareItemInEachList(besides: [], editing: first)
-        let after = resume.withOneSpareItemInEachList(besides: [], editing: nil)
+        let during = resume.withOneSpareItemInEachList(besides: [], editing: [first])
+        let after = resume.withOneSpareItemInEachList(besides: [], editing: [])
         #expect(during.awards.map(\.value.text) == ["", "Two", ""])
         #expect(after.awards.map(\.value.text) == ["Two", ""])
     }
@@ -240,7 +240,7 @@ private struct ListEnds: ItemListVisitor {
     var blanksInEachList: [Int] = []
     var endsAreBlank = true
 
-    mutating func visit(_ list: inout [Item<some ItemValue>]) {
+    mutating func visit(_ list: inout [Item<some ItemValue>], in _: ResumeSection, of _: ItemID?) {
         blanksInEachList.append(list.count(where: \.isBlank))
         endsAreBlank = endsAreBlank && list.last?.isBlank == true
     }
