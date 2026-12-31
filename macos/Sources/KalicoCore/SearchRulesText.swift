@@ -8,8 +8,10 @@ extension SearchRules.Place {
         "Brazil": "no Brasil",
         "EMEA": "na EMEA",
         "Europe": "na Europa",
+        "Ireland": "na Irlanda",
         "LATAM": "na América Latina",
         "North America": "na América do Norte",
+        "United Kingdom": "no Reino Unido",
         "United States": "nos EUA",
         "Worldwide": "no mundo",
     ]
@@ -41,7 +43,14 @@ extension SearchRules {
 }
 
 extension SearchRules.Salary {
-    private static let names = ["BRL": "reais", "EUR": "euros", "GBP": "libras", "USD": "dólares"]
+    private static let names = [
+        "AUD": "dólares australianos",
+        "BRL": "reais",
+        "CAD": "dólares canadenses",
+        "EUR": "euros",
+        "GBP": "libras",
+        "USD": "dólares",
+    ]
 
     public var name: String {
         Self.names[currency] ?? currency

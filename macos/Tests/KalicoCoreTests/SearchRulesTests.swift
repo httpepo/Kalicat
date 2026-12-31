@@ -19,6 +19,8 @@ struct SearchRulesTests {
         (.remote, "Portugal", "Remoto em Portugal"),
         (.onsite, "Curitiba", "Presencial em Curitiba"),
         (.onsite, "Brazil", "Presencial no Brasil"),
+        (.onsite, "Ireland", "Presencial na Irlanda"),
+        (.onsite, "United Kingdom", "Presencial no Reino Unido"),
     ])
     func aPlaceIsNamedInPortuguese(_ kind: SearchRules.Place.Kind, _ name: String, _ title: String) {
         #expect(place(kind, name).title == title)
@@ -26,6 +28,7 @@ struct SearchRulesTests {
 
     @Test(arguments: [
         ("BRL", "R$", "reais"), ("USD", "US$", "dólares"), ("EUR", "€", "euros"), ("CHF", "CHF", "CHF"),
+        ("AUD", "AU$", "dólares australianos"), ("CAD", "CA$", "dólares canadenses"),
     ])
     func aSalaryShowsItsCurrency(_ currency: String, _ symbol: String, _ name: String) {
         let salary = SearchRules.Salary(currency: currency, amount: 5000)
