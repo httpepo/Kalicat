@@ -234,7 +234,7 @@ private struct ReloadDialog: View {
             act()
         }
         .buttonStyle(.pill(role))
-        .keyboardShortcut(.defaultAction)
+        .keyboardShortcut(role == .destructive ? nil : .defaultAction)
     }
 
     private func reload() {

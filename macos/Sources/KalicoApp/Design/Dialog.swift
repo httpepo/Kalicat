@@ -74,7 +74,7 @@ extension View {
                     asked.act()
                 }
                 .buttonStyle(.pill(asked.isDestructive ? .destructive : .primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(asked.isDestructive ? nil : .defaultAction)
             }
         }
     }
