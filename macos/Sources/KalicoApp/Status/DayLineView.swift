@@ -42,10 +42,15 @@ struct DayLineView: View {
             .overlay(alignment: .topLeading) {
                 if let shown {
                     DayTip(mark: shown)
-                        .alignmentGuide(.leading) { tip in
-                            -DayPlacement.start(of: tip.width, around: width * shown.fraction, in: -68...width)
+                        .visualEffect { tip, place in
+                            tip.offset(
+                                x: DayPlacement.start(
+                                    of: place.size.width, around: width * shown.fraction,
+                                    in: (Self.margins.trailing - Self.margins.leading)...width,
+                                ),
+                                y: -place.size.height - 6,
+                            )
                         }
-                        .alignmentGuide(.top) { $0.height + 6 }
                 }
             }
         }
@@ -134,6 +139,7 @@ private struct DayMark: View {
             }
             .accessibilityElement()
             .accessibilityLabel(mark.spoken)
+            .accessibilityAddTraits(.isStaticText)
     }
 
     @ViewBuilder
