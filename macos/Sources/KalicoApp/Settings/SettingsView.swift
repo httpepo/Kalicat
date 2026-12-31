@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var settings: SettingsModel
     @State private var server: ModelConnection
     @State private var mail: MailConnection
+    @Environment(AppDelegate.self) private var appDelegate
 
     init(page: SettingsPage, model: KalicoModel) {
         self.page = page
@@ -31,6 +32,7 @@ struct SettingsView: View {
         .environment(settings)
         .environment(server)
         .environment(mail)
+        .onAppear { appDelegate.settings = settings }
         .task { await settings.followFile() }
         .onDisappear {
             Task { await settings.finish() }
