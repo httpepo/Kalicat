@@ -2,7 +2,6 @@ import KalicoCore
 import SwiftUI
 
 struct BoardView: View {
-    let model: KalicoModel
     let board: BoardModel
     @State private var isAdding = false
 

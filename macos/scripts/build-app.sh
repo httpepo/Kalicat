@@ -7,6 +7,7 @@ APP="$MACOS/build/Kalicat.app"
 CONTENTS="$APP/Contents"
 INFO="$CONTENTS/Info.plist"
 ICON="$MACOS/Bundle/AppIcon.icon"
+ASSETS="$MACOS/Bundle/Assets.xcassets"
 ICON_INFO="$MACOS/build/IconInfo.plist"
 VERSION="$(git -C "$ROOT" describe --tags --always --dirty)"
 
@@ -57,8 +58,9 @@ plutil -replace CFBundleShortVersionString -string "$VERSION" "$INFO"
 plutil -replace CFBundleVersion -string "$VERSION" "$INFO"
 
 if [[ -d "$ICON" ]]; then
-  xcrun actool "$ICON" --compile "$CONTENTS/Resources" --platform macosx --target-device mac \
+  xcrun actool "$ICON" "$ASSETS" --compile "$CONTENTS/Resources" --platform macosx --target-device mac \
     --minimum-deployment-target "$(plutil -extract LSMinimumSystemVersion raw "$INFO")" --app-icon AppIcon \
+    --accent-color AccentColor \
     --output-partial-info-plist "$ICON_INFO" --output-format human-readable-text --errors --warnings
   /usr/libexec/PlistBuddy -c "Merge $ICON_INFO" "$INFO"
 fi

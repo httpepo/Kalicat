@@ -102,7 +102,7 @@ struct MainWindow: View {
         Group {
             switch model.screen {
             case .jobs: JobsView(jobs: jobs)
-            case .board: BoardView(model: model, board: board)
+            case .board: BoardView(board: board)
             case .resume: ResumeView(model: model, resume: resume)
             case .status: StatusView(model: model)
             }

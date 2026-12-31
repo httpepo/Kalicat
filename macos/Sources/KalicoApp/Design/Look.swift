@@ -18,6 +18,7 @@ private struct Look: ViewModifier {
             .environment(\.isStill, isStill)
             .environment(\.textScale, CGFloat(preferences.textSize) / 100)
             .environment(preferences)
+            .environment(\.locale, Locale(identifier: "pt_BR"))
             .tint(Ink.accentText)
             .transaction { change in
                 if isStill {
