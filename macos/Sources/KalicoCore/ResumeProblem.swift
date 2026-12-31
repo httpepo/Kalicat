@@ -25,7 +25,7 @@ extension ResumeProblem {
     private static func about(_ message: String, _ resume: Resume) -> Known? {
         switch message {
         case "personal.name (or first_name/last_name) must be filled in":
-            return ("Preencha seu nome.", ResumeSpot(section: .personal, field: ResumeField(.firstName)))
+            return ("Preencha seu nome.", ResumeSpot(section: .personal, field: ResumeField(.fullName)))
         case "personal.email must be a real address":
             return ("Preencha um e-mail de verdade.", ResumeSpot(section: .personal, field: ResumeField(.email)))
         case "at least one skill is required":
@@ -38,7 +38,7 @@ extension ResumeProblem {
             let skill = resume.skills.last { $0.value.name == name }
             return (
                 "A habilidade \(name) aparece duas vezes.",
-                ResumeSpot(section: .skills, field: skill.map { ResumeField(.text, of: $0.id) }),
+                ResumeSpot(section: .skills, field: skill.map { ResumeField(.text, of: $0.id, in: .properties) }),
             )
         }
     }
@@ -51,14 +51,17 @@ extension ResumeProblem {
         switch (match.1, match.3, match.5) {
         case ("skills", "name", "is empty"):
             let skill = Entry(resume.skills, index)
-            return ("A habilidade \(skill.number) está sem nome.", skill.spot(.skills))
+            return ("A habilidade \(skill.number) está sem nome.", skill.spot(.skills, in: .properties))
         case ("projects", nil, "needs name and summary"):
             let project = Entry(resume.projects, index)
             let missing = missing((project.value.name, "nome", .text), (project.value.summary, "resumo", .summary))
             return ("O projeto \(project.name) precisa de \(missing.names).", project.spot(.projects, missing.first))
         case ("projects", "url", "must start with https://"):
             let project = Entry(resume.projects, index)
-            return ("O link do projeto \(project.name) precisa começar com https://.", project.spot(.projects, .url))
+            return (
+                "O link do projeto \(project.name) precisa começar com https://.",
+                project.spot(.projects, .url, in: .properties),
+            )
         case ("experience", nil, "needs company and title"):
             let position = Entry(resume.experience, index)
             let missing = missing((position.value.company, "empresa", .text), (position.value.title, "cargo", .title))
@@ -130,8 +133,10 @@ extension ResumeProblem {
             value.text.isBlank ? "\(number)" : value.text
         }
 
-        func spot(_ section: ResumeSection, _ key: ResumeField.Key = .text) -> ResumeSpot {
-            ResumeSpot(section: section, entry: id, field: id.map { ResumeField(key, of: $0) })
+        func spot(
+            _ section: ResumeSection, _ key: ResumeField.Key = .text, in place: ResumeField.Place = .document,
+        ) -> ResumeSpot {
+            ResumeSpot(section: section, entry: id, field: id.map { ResumeField(key, of: $0, in: place) })
         }
     }
 }

@@ -214,6 +214,7 @@
       "reason": "on-site in Austin: city not allowed",
       "after_submit": false,
       "actions": [
+        "requeue",
         "mark_applied"
       ]
     },

@@ -44,9 +44,10 @@ tables.
 
 With --json it prints one JSON object (schema 1) for the macOS app: every
 queued, review and FAILED job, the latest --limit applications, and also the
-launchd agents, the last cycle, the time of the next application, the skills
-the jobs asked for and the resume lacks, the recent activity, and the companies
-that answered with an interview or an offer in the last 7 days.
+launchd agents, the last cycle, the time of the next application, the
+applications and searches of the day, the skills the jobs asked for and the
+resume lacks, the recent activity, and the companies that answered with an
+interview or an offer in the last 7 days.
 
 --review lists the jobs the auditor sent to manual review (REVIEW_GEO and
 GAP_PARTIAL) with their links, so you can apply to them by hand.
@@ -113,6 +114,7 @@ type statusReport struct {
 	PausedSince       *time.Time          `json:"paused_since"`
 	NextApplicationAt *time.Time          `json:"next_application_at"`
 	Quota             statusQuota         `json:"quota"`
+	Day               statusDay           `json:"day"`
 	Counts            []statusCount       `json:"counts"`
 	Queue             []statusJob         `json:"queue"`
 	Review            []statusJob         `json:"review"`
@@ -138,6 +140,23 @@ type statusQuota struct {
 	Day       string `json:"day"`
 	Submitted int    `json:"submitted"`
 	MaxPerDay int    `json:"max_per_day"`
+}
+
+type statusDay struct {
+	StartsAt     time.Time        `json:"starts_at"`
+	Applications []dayApplication `json:"applications"`
+	Searches     []daySearch      `json:"searches"`
+}
+
+type dayApplication struct {
+	At      time.Time `json:"at"`
+	Company string    `json:"company"`
+	Title   string    `json:"title"`
+}
+
+type daySearch struct {
+	At      time.Time `json:"at"`
+	NewJobs int       `json:"new_jobs"`
 }
 
 type statusCount struct {
@@ -258,6 +277,22 @@ func buildStatus(ctx context.Context, a *app.App, limit int) (*statusReport, err
 		return nil, err
 	}
 	r.Quota = statusQuota{Day: now.Format(time.DateOnly), Submitted: today, MaxPerDay: eng.Application.MaxPerDay}
+
+	r.Day.StartsAt = midnight
+	sent, err := a.Store.SentSince(ctx, midnight)
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(sent)
+	byEngine := slices.DeleteFunc(sent, func(ap db.Application) bool { return ap.Channel == job.ChannelManual })
+	r.Day.Applications = mapped(byEngine, func(ap db.Application) dayApplication {
+		return dayApplication{At: in(ap.StartedAt), Company: ap.Company, Title: ap.Title}
+	})
+	searches, err := a.Store.CollectionsSince(ctx, midnight)
+	if err != nil {
+		return nil, err
+	}
+	r.Day.Searches = mapped(searches, func(c db.Collection) daySearch { return daySearch{At: in(c.At), NewJobs: c.NewJobs} })
 
 	counts, err := a.Store.CountByStatus(ctx)
 	if err != nil {

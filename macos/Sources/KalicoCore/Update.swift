@@ -1,3 +1,15 @@
+public enum UpdateChannel: String, CaseIterable, Sendable {
+    case app
+    case homebrew
+
+    public var command: String? {
+        switch self {
+        case .app: nil
+        case .homebrew: "brew upgrade --cask kalicat"
+        }
+    }
+}
+
 public struct Update: Equatable, Sendable {
     public enum Step: Equatable, Sendable {
         case available
@@ -8,6 +20,7 @@ public struct Update: Equatable, Sendable {
     }
 
     public let version: AppVersion
+    public internal(set) var channel = UpdateChannel.app
     public internal(set) var step = Step.available
 
     var failure: UpdateError? {
@@ -23,7 +36,7 @@ public struct Update: Equatable, Sendable {
 }
 
 public enum UpdateAnswer: Equatable, Sendable {
-    case found(AppVersion)
+    case found(Update)
     case upToDate(AppVersion)
     case nothingPublished
     case failed(UpdateError)

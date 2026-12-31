@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -106,6 +107,7 @@ type OnsiteCity struct {
 	// BlockTerms reject the job ("US Citizen Only", "Security Clearance")
 	// unless its description offers visa sponsorship.
 	BlockTerms []string `yaml:"block_terms"`
+	Disabled   bool     `yaml:"disabled,omitempty"`
 }
 
 // Names returns the city and its aliases.
@@ -113,6 +115,10 @@ func (c OnsiteCity) Names() []string { return append([]string{c.City}, c.Aliases
 
 // WholeCountry reports an entry without a city: any city of Country.
 func (c OnsiteCity) WholeCountry() bool { return strings.TrimSpace(c.City) == "" }
+
+func (c OnsiteCity) TakesOnlySponsors() bool {
+	return c.RequireVisaSponsorship && c.VisaCheckMode != VisaRefusalOnly
+}
 
 // Label names the entry in the region of an accepted job.
 func (c OnsiteCity) Label() string {
@@ -138,6 +144,7 @@ type RemoteRegion struct {
 	OnlyLargeCompanies    bool     `yaml:"only_large_companies"`
 	LargeCompanyWhitelist []string `yaml:"large_company_whitelist"`
 	VisaCheckMode         string   `yaml:"visa_check_mode"`
+	Disabled              bool     `yaml:"disabled,omitempty"`
 }
 
 // Label is "region:Europe" or "country:Portugal".
@@ -164,8 +171,16 @@ type StackRules struct {
 
 // LoadProfileRules reads and validates profile_rules.yaml.
 func LoadProfileRules(path string) (*ProfileRules, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return parseProfileRules(path, data)
+}
+
+func parseProfileRules(path string, data []byte) (*ProfileRules, error) {
 	var r ProfileRules
-	if err := decodeStrict(path, &r); err != nil {
+	if err := decodeStrictData(path, data, &r); err != nil {
 		return nil, err
 	}
 	return &r, r.validate()

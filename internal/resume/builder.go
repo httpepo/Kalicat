@@ -158,6 +158,11 @@ func (b *Builder) tailored(ctx context.Context, j *job.Job) Selection {
 	return tl.apply(j, proposal)
 }
 
+func (b *Builder) Requested(j *job.Job) []string {
+	tl := tailor{cv: b.CV, ont: b.Ontology}
+	return tl.requested(tl.jobSkills(j), nil)
+}
+
 func (b *Builder) logger() *slog.Logger {
 	if b.Log == nil {
 		return slog.Default()

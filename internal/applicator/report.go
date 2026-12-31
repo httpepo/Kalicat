@@ -152,9 +152,9 @@ func applicationReport(j *job.Job, channel, detail string, sum Summary, notes *N
 	if notes.salary != "" {
 		fmt.Fprintf(&b, "Salary expectation sent: %s\n", notes.salary)
 	}
-	fmt.Fprintf(&b, "\nJOB SUMMARY\n%s\n\nCOMPANY SUMMARY\n%s\n\nKALICO SCORE\n", orDefault(sum.Job, "-"), orDefault(sum.Company, "-"))
+	fmt.Fprintf(&b, "\nJOB SUMMARY\n%s\n\nCOMPANY SUMMARY\n%s\n\nKALICAT SCORE\n", orDefault(sum.Job, "-"), orDefault(sum.Company, "-"))
 	writeScores(&b, j, notes)
-	b.WriteString("\nWARNINGS (possible improvements to the resume, qa_memory.yaml or Kalico)\n")
+	b.WriteString("\nWARNINGS (possible improvements to the resume, qa_memory.yaml or Kalicat)\n")
 	if len(notes.warnings) == 0 {
 		b.WriteString("None.\n")
 	}

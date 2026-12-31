@@ -68,7 +68,7 @@ func rateLimitAlert(s collector.SourceStats, src config.Sources) (subject, body 
 	case s.Paused:
 		subject = fmt.Sprintf("%s paused for %d minutes (too many requests)", s.Source, src.RateLimitCooldownMinutes)
 		fmt.Fprintf(&b, "%s refused requests as too many (HTTP 429%s).\n\n", s.Source, firstRefusal(s))
-		fmt.Fprintf(&b, "Kalico stopped asking %s and leaves it alone for %d minutes, even across restarts and forced runs",
+		fmt.Fprintf(&b, "Kalicat stopped asking %s and leaves it alone for %d minutes, even across restarts and forced runs",
 			s.Source, src.RateLimitCooldownMinutes)
 		if s.Deferred > 0 {
 			fmt.Fprintf(&b, ", then starts with the %d boards it could not read", s.Deferred)
@@ -77,7 +77,7 @@ func rateLimitAlert(s collector.SourceStats, src config.Sources) (subject, body 
 		subject = fmt.Sprintf("%s is refusing requests (%d in the last cycle)", s.Source, s.RateLimited)
 		fmt.Fprintf(&b, "%s refused %d requests in the last search as too many (HTTP 429 or 403%s).\n\n",
 			s.Source, s.RateLimited, firstRefusal(s))
-		b.WriteString("Kalico waited longer after each 429")
+		b.WriteString("Kalicat waited longer after each 429")
 		if s.Deferred > 0 {
 			fmt.Fprintf(&b, "; the %d boards it could not read go first in the next cycle", s.Deferred)
 		}

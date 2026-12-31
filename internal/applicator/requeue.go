@@ -40,12 +40,18 @@ var queueAgain = []job.Status{job.StatusFailed, job.StatusGapPartial, job.Status
 // someone has checked the mailbox or the ATS.
 func Unconfirmed(reason string) bool { return strings.HasPrefix(reason, unconfirmedPrefix) }
 
-func CanRequeue(st job.Status) bool {
-	return st == job.StatusRejected || slices.Contains(queueAgain, st)
+func CanRequeue(j *job.Job) bool {
+	return j.Status == job.StatusRejected || slices.Contains(queueAgain, j.Status) || leftTheQueue(j)
+}
+
+func leftTheQueue(j *job.Job) bool {
+	return j.Status == job.StatusSkippedRules && j.AuditCategory != "" && j.AuditCategory != matcher.Rejeitada &&
+		!strings.HasPrefix(j.Reason, stalePrefix)
 }
 
 // Requeuer puts FAILED jobs back in the queue after a fix, and, by id, the
-// jobs held for a review or for answers (queueAgain). The current profile
+// jobs held for a review or for answers (queueAgain) and the approved ones that
+// the rules took out of the queue. The current profile
 // rules and negative gate are checked again, age apart, and a missing or
 // unusable resume is compiled again; the daemon then applies with every
 // pre-flight check but the age. REJECTED jobs go back to matching instead
@@ -178,8 +184,9 @@ func anyRefused(results []Requeued) bool {
 
 func (q *Requeuer) requeue(ctx context.Context, j *job.Job) Requeued {
 	res := unchanged(j, "")
-	if !CanRequeue(j.Status) {
-		res.Err = fmt.Errorf("job #%d is %s: requeue takes %s and REJECTED jobs", j.ID, j.Status, statusList(queueAgain))
+	if !CanRequeue(j) {
+		res.Err = fmt.Errorf("job #%d is %s: requeue takes %s, REJECTED and approved SKIPPED_RULES jobs", j.ID, j.Status,
+			statusList(queueAgain))
 		return res
 	}
 	if j.Status == job.StatusRejected {

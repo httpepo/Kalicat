@@ -34,8 +34,15 @@ final class KalicoModel {
     let home: KalicoHome
     let examples: URL
     let updates: UpdateModel
-    var screen = Screen.board
+    let version: String
+    var screen = Screen.jobs {
+        didSet { settingsPage = nil }
+    }
+
+    var settingsPage: SettingsPage?
+    var isOpening = true
     private(set) var isReady: Bool
+    private(set) var isOnboarding: Bool
     private(set) var status: EngineStatus?
     private(set) var statusError: EngineError?
     private(set) var setup: Result<[SetupCheck], EngineError>?
@@ -53,17 +60,25 @@ final class KalicoModel {
         home = KalicoHome(environment: environment)
         examples = bundle.resourceURL ?? bundle.bundleURL
         isReady = home.hasResume
+        isOnboarding = !home.hasResume
         let executable = environment["KALICO_ENGINE"].map { URL(filePath: $0) }
             ?? bundle.bundleURL.appending(path: "Contents/Helpers/job-engine")
         engine = EngineClient(executable: executable, home: home.folder)
         updates = .ofThisApp(bundle, environment)
+        version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "de teste"
         #if DEBUG
         screen = environment["KALICO_SCREEN"].flatMap(Screen.init) ?? screen
+        settingsPage = environment["KALICO_SETTINGS"].flatMap(SettingsPage.init)
+        isOpening = environment["KALICO_SCREEN"] == nil && settingsPage == nil
         #endif
     }
 
     var health: Health? {
         status.map { Health($0, home: home.folder) }
+    }
+
+    var hasFirstAnswer: Bool {
+        status != nil || statusError != nil
     }
 
     var isUpToDate: Bool {
@@ -96,6 +111,11 @@ final class KalicoModel {
             failure = CommandFailure(command: command, error: error)
             return .failure(error)
         }
+    }
+
+    func finishOnboarding(showing screen: Screen) {
+        self.screen = screen
+        isOnboarding = false
     }
 
     func reload() async {

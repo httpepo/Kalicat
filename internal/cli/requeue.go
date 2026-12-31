@@ -24,7 +24,8 @@ applies with the usual pace, daily cap, circuit breaker and pre-flight checks.
 
 Requeued by id, the jobs held for you go back the same way: GAP_PARTIAL and
 REVIEW_GEO once you reviewed them, SKIPPED_TEXTAREAS and SKIPPED_LOW_CONFIDENCE
-once the answers they lacked are in qa_memory.yaml.
+once the answers they lacked are in qa_memory.yaml. So do the approved jobs that
+your rules took out of the queue (SKIPPED_RULES), once they accept them again.
 
 A REJECTED job goes back to matching (NEW) instead, whoever rejected it: after
 the profile rules (age apart again), the next match runs the negative gate, the

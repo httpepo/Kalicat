@@ -1,4 +1,4 @@
-# Kalico — master CV (example). Copy to config/master_cv.yaml and fill it in.
+# Kalicat — master CV (example). Copy to config/master_cv.yaml and fill it in.
 #
 # This file is the immutable single source of truth about the candidate: the
 # LLM may only select, reorder and reword content that already exists here — it

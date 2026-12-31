@@ -217,12 +217,9 @@ func buildAgents(g *globals, o *launchdOptions) ([]agent, error) {
 	if o.interval < 300 {
 		return nil, fmt.Errorf("--interval %d is too short (minimum 300 seconds)", o.interval)
 	}
-	bin, err := executable()
+	bin, err := thisProgram()
 	if err != nil {
 		return nil, err
-	}
-	if resolved, err := filepath.EvalSymlinks(bin); err == nil {
-		bin = resolved
 	}
 	wd, err := os.Getwd()
 	if err != nil {
@@ -273,6 +270,18 @@ func launchAgentsDir() (string, error) {
 func guiDomain() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
 
 var executable = os.Executable
+
+func thisProgram() (string, error) {
+	bin, err := executable()
+	return resolved(bin), err
+}
+
+func resolved(path string) string {
+	if target, err := filepath.EvalSymlinks(path); err == nil {
+		return target
+	}
+	return path
+}
 
 var launchctl = func(args ...string) (string, error) {
 	out, err := exec.Command("launchctl", args...).CombinedOutput()

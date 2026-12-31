@@ -46,27 +46,9 @@ func EditMasterCV(data []byte, want *MasterCV) (edited []byte, problems []string
 		return data, nil, nil
 	}
 
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	if edited, err = rewriteYAML(MasterCVFile, data, was, asked); err != nil {
 		return nil, nil, err
 	}
-	src, addedBreak := string(data), ""
-	if src != "" && !strings.HasSuffix(src, "\n") {
-		addedBreak = "\n"
-	}
-	e := newCVEditor(src + addedBreak)
-	if len(doc.Content) == 0 || doc.Content[0].Tag == "!!null" {
-		for _, f := range filled(asked) {
-			e.insert(len(e.src), "\n"+blockField(f.name, asked.Field(f.at), 0)+"\n")
-		}
-	} else {
-		e.value(doc.Content[0], was, asked, false)
-	}
-	if e.err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", MasterCVFile, e.err)
-	}
-
-	edited = []byte(strings.TrimSuffix(e.take(0, len(e.src)), addedBreak))
 	got, problems, err := ReadMasterCV(edited)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the edited resume cannot be read back: %w", err)
@@ -79,23 +61,97 @@ func EditMasterCV(data []byte, want *MasterCV) (edited []byte, problems []string
 	return edited, problems, nil
 }
 
+func editYAML[T any](file string, data []byte, change func(*T) error) ([]byte, error) {
+	var was, want, got T
+	if err := decodeStrictData(file, data, &was); err != nil {
+		return nil, err
+	}
+	decodeStrictData(file, data, &want)
+	if err := change(&want); err != nil {
+		return nil, err
+	}
+	asked := reflect.ValueOf(want)
+	if same(reflect.ValueOf(was), asked) {
+		return data, nil
+	}
+	edited, err := rewriteYAML(file, data, reflect.ValueOf(was), asked)
+	if err != nil {
+		return nil, err
+	}
+	if err := decodeStrictData(file, edited, &got); err != nil || !same(reflect.ValueOf(got), asked) {
+		return nil, fmt.Errorf("the edited %s does not read back as asked: change it in the file", file)
+	}
+	return edited, nil
+}
+
+func rewriteYAML(file string, data []byte, was, want reflect.Value) ([]byte, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	src, addedBreak := string(data), ""
+	if src != "" && !strings.HasSuffix(src, "\n") {
+		addedBreak = "\n"
+	}
+	e := newCVEditor(src + addedBreak)
+	if len(doc.Content) == 0 || doc.Content[0].Tag == "!!null" {
+		for _, f := range filled(want) {
+			e.insert(len(e.src), "\n"+blockField(f.name, want.Field(f.at), 0)+"\n")
+		}
+	} else {
+		e.value(doc.Content[0], was, want, false)
+	}
+	if e.err != nil {
+		return nil, fmt.Errorf("%s: %w", file, e.err)
+	}
+	edited := strings.TrimSuffix(e.take(0, len(e.src)), addedBreak)
+	if src == "" {
+		edited = strings.TrimPrefix(edited, "\n")
+	}
+	return []byte(edited), nil
+}
+
 type cvField struct {
-	at   int
-	name string
+	at        int
+	name      string
+	omitEmpty bool
 }
 
 func cvFields(t reflect.Type) []cvField {
 	var fields []cvField
 	for i := range t.NumField() {
-		if name := t.Field(i).Tag.Get("yaml"); name != "-" {
-			fields = append(fields, cvField{i, name})
+		name, option, _ := strings.Cut(t.Field(i).Tag.Get("yaml"), ",")
+		if name != "-" && t.Field(i).IsExported() {
+			fields = append(fields, cvField{i, name, option == "omitempty"})
 		}
 	}
 	return fields
 }
 
+func fieldsOf(v reflect.Value) []cvField {
+	if v.Kind() != reflect.Map {
+		return cvFields(v.Type())
+	}
+	var fields []cvField
+	for _, key := range v.MapKeys() {
+		fields = append(fields, cvField{name: key.String()})
+	}
+	slices.SortFunc(fields, func(a, b cvField) int { return strings.Compare(a.name, b.name) })
+	return fields
+}
+
+func (f cvField) of(v reflect.Value) reflect.Value {
+	if v.Kind() != reflect.Map {
+		return v.Field(f.at)
+	}
+	if value := v.MapIndex(reflect.ValueOf(f.name)); value.IsValid() {
+		return value
+	}
+	return reflect.Zero(v.Type().Elem())
+}
+
 func filled(v reflect.Value) []cvField {
-	return slices.DeleteFunc(cvFields(v.Type()), func(f cvField) bool { return empty(v.Field(f.at)) })
+	return slices.DeleteFunc(fieldsOf(v), func(f cvField) bool { return empty(f.of(v)) })
 }
 
 func fillLists(v reflect.Value) {
@@ -116,9 +172,18 @@ func fillLists(v reflect.Value) {
 
 func same(a, b reflect.Value) bool {
 	switch a.Kind() {
+	case reflect.Pointer:
+		return a.IsNil() == b.IsNil() && (a.IsNil() || same(a.Elem(), b.Elem()))
 	case reflect.Struct:
 		for _, f := range cvFields(a.Type()) {
 			if !same(a.Field(f.at), b.Field(f.at)) {
+				return false
+			}
+		}
+		return true
+	case reflect.Map:
+		for _, f := range append(fieldsOf(a), fieldsOf(b)...) {
+			if !same(f.of(a), f.of(b)) {
 				return false
 			}
 		}
@@ -144,17 +209,21 @@ func inline(v reflect.Value) string {
 	switch v.Kind() {
 	case reflect.String:
 		return strconv.Quote(v.String())
+	case reflect.Float64:
+		return strconv.FormatFloat(v.Float(), 'f', -1, 64)
+	case reflect.Pointer:
+		return inline(v.Elem())
 	case reflect.Slice:
 		for i := range v.Len() {
 			parts = append(parts, inline(v.Index(i)))
 		}
 		return "[" + strings.Join(parts, ", ") + "]"
-	case reflect.Struct:
+	case reflect.Struct, reflect.Map:
 		if b, ok := v.Interface().(Bullet); ok && len(b.Skills) == 0 {
 			return strconv.Quote(b.Text)
 		}
 		for _, f := range filled(v) {
-			parts = append(parts, f.name+": "+inline(v.Field(f.at)))
+			parts = append(parts, f.name+": "+inline(f.of(v)))
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	}
@@ -167,7 +236,7 @@ func blockField(name string, v reflect.Value, indent int) string {
 
 func blockValue(v reflect.Value, indent int) string {
 	switch {
-	case v.Kind() == reflect.Struct && !empty(v):
+	case hasFields(v) && !empty(v):
 		return "\n" + blockFields(v, indent+2)
 	case v.Kind() == reflect.Slice && v.Len() > 0 && (v.Type().Elem().Kind() == reflect.Struct || indent == 0):
 		return "\n" + blockItems(v, indent+2)
@@ -175,10 +244,12 @@ func blockValue(v reflect.Value, indent int) string {
 	return " " + inline(v)
 }
 
+func hasFields(v reflect.Value) bool { return v.Kind() == reflect.Struct || v.Kind() == reflect.Map }
+
 func blockFields(v reflect.Value, indent int) string {
 	var lines []string
 	for _, f := range filled(v) {
-		lines = append(lines, blockField(f.name, v.Field(f.at), indent))
+		lines = append(lines, blockField(f.name, f.of(v), indent))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -379,7 +450,7 @@ func (e *cvEditor) value(n *yaml.Node, was, want reflect.Value, oneLine bool) {
 		e.plainBullet(n, was.Interface().(Bullet), bullet)
 	case isBullet && e.losesSkills(n, was.Interface().(Bullet), bullet):
 		e.bulletWithoutSkills(n, was.Interface().(Bullet), bullet)
-	case n.Kind == yaml.MappingNode && len(n.Content) > 0 && want.Kind() == reflect.Struct:
+	case n.Kind == yaml.MappingNode && len(n.Content) > 0 && hasFields(want):
 		e.mapping(n, was, want)
 	case n.Kind == yaml.SequenceNode && want.Kind() == reflect.Slice:
 		e.flowList(n, want)
@@ -399,29 +470,46 @@ func (e *cvEditor) fail(n *yaml.Node) {
 func (e *cvEditor) mapping(n *yaml.Node, was, want reflect.Value) {
 	flow := n.Style&yaml.FlowStyle != 0
 	indent := n.Content[0].Column - 1
-	changed := slices.DeleteFunc(cvFields(want.Type()), func(f cvField) bool { return same(was.Field(f.at), want.Field(f.at)) })
+	changed := slices.DeleteFunc(fieldsOf(want), func(f cvField) bool { return same(f.of(was), f.of(want)) })
 	for _, f := range changed {
-		if key, value := lookup(n, f.name); key != nil {
-			e.field(key, value, was.Field(f.at), want.Field(f.at), flow)
+		key, value := lookup(n, f.name)
+		if key == nil || f.omitEmpty && empty(f.of(want)) && e.drop(key, value) {
+			continue
 		}
+		e.field(key, value, f.of(was), f.of(want), flow)
 	}
 	above := n.Content[len(n.Content)-1]
-	for _, f := range cvFields(want.Type()) {
+	for _, f := range fieldsOf(want) {
 		key, value := lookup(n, f.name)
 		switch {
 		case key != nil:
 			above = value
 		case !slices.Contains(changed, f):
 		case flow:
-			e.insert(e.end(above), ", "+f.name+": "+inline(want.Field(f.at)))
+			e.insert(e.end(above), ", "+f.name+": "+inline(f.of(want)))
 		default:
-			added := "\n" + blockField(f.name, want.Field(f.at), indent)
+			added := "\n" + blockField(f.name, f.of(want), indent)
 			if indent == 0 {
 				added = "\n" + added
 			}
 			e.insert(e.lineEnd(e.lastLine(above, indent)), added)
 		}
 	}
+}
+
+func (e *cvEditor) drop(key, value *yaml.Node) bool {
+	from, to := e.start(key), e.end(value)
+	line := e.line(from)
+	if strings.TrimSpace(e.lineText(line)) == e.src[from:to] {
+		e.splice(e.lines[line], e.lines[line+1], "")
+		return true
+	}
+	before := strings.TrimRight(e.src[e.lines[line]:from], " ")
+	if strings.HasSuffix(before, ",") {
+		e.splice(e.lines[line]+len(before)-1, to, "")
+		return true
+	}
+	return false
 }
 
 func lookup(mapping *yaml.Node, name string) (key, value *yaml.Node) {
@@ -600,9 +688,13 @@ func (e *cvEditor) flowList(n *yaml.Node, want reflect.Value) {
 		}
 		texts = append(texts, text)
 	}
-	left := nodes[head : len(nodes)-tail]
+	left, from := nodes[head:len(nodes)-tail], pair(have, want)
 	for len(left) > 0 && len(texts) > 0 {
-		e.replace(left[0], texts[0])
+		if from[head] == head && left[0].Kind == yaml.MappingNode && strings.Contains(e.src[e.start(left[0]):e.end(left[0])], "#") {
+			e.value(left[0], have[head], want.Index(head), true)
+		} else {
+			e.replace(left[0], texts[0])
+		}
 		head, left, texts = head+1, left[1:], texts[1:]
 	}
 	switch {

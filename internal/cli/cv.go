@@ -6,23 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/httpepo/kalico/internal/config"
 )
 
-const (
-	cvSchema = 1
-	cvCopies = 20
-)
-
-var renameCV = os.Rename
+const cvSchema = 1
 
 type cvReport struct {
 	Schema   int              `json:"schema"`
@@ -70,7 +62,8 @@ comments, blank lines, key order and quotes of everything else stay.
 Prints {"saved": true} with the new version. Writes nothing and prints
 {"saved": false} when the file is not the version that was edited any more
 ("changed") or when the engine would refuse the result ("invalid", with the
-problems). The previous file is kept in data/cv_history, the last 20.`,
+problems). The previous file is kept in data/cv_history: the first one and the
+last 19.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			result, err := saveCV(g, cmd.InOrStdin())
@@ -95,101 +88,35 @@ func saveCV(g *globals, in io.Reader) (*cvSaved, error) {
 	if edit.CV == nil {
 		return nil, errors.New(`the edited resume on stdin has no "cv"`)
 	}
-	path, err := filepath.EvalSymlinks(filepath.Join(g.configDir, config.MasterCVFile))
+	file, err := openConfigFile(g.configDir, config.MasterCVFile)
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
+	defer file.close()
 
 	changed := &cvSaved{Schema: cvSchema, Reason: "changed", Problems: []string{}}
-	if config.MasterCVVersion(data) != edit.Version {
+	if config.MasterCVVersion(file.data) != edit.Version {
 		return changed, nil
 	}
-	edited, problems, err := config.EditMasterCV(data, edit.CV)
+	edited, problems, err := config.EditMasterCV(file.data, edit.CV)
 	if err != nil {
 		return nil, err
 	}
 	if len(problems) > 0 {
 		return &cvSaved{Schema: cvSchema, Reason: "invalid", Problems: problems}, nil
 	}
-	if !bytes.Equal(edited, data) {
+	if !bytes.Equal(edited, file.data) {
 		eng, err := config.LoadEngine(filepath.Join(g.configDir, config.EngineFile))
 		if err != nil {
 			return nil, err
 		}
-		written, err := replaceCV(path, filepath.Join(eng.Paths.DataDir, "cv_history"), data, edited)
+		err = file.replace(edited, filepath.Join(eng.Paths.DataDir, "cv_history"))
+		if errors.Is(err, errFileChanged) {
+			return changed, nil
+		}
 		if err != nil {
 			return nil, err
 		}
-		if !written {
-			return changed, nil
-		}
 	}
 	return &cvSaved{Schema: cvSchema, Saved: true, Version: config.MasterCVVersion(edited)}, nil
-}
-
-func replaceCV(path, history string, old, edited []byte) (written bool, err error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return false, err
-	}
-	if err := os.MkdirAll(history, 0o755); err != nil {
-		return false, err
-	}
-	interrupted := cvFiles(filepath.Dir(path), "."+filepath.Base(path)+".", ".tmp")
-	for _, draft := range append(interrupted, cvFiles(history, ".master_cv-", ".tmp")...) {
-		os.Remove(draft)
-	}
-	oldCopy := filepath.Join(history, "master_cv-"+time.Now().UTC().Format("20060102T150405.000000Z")+".yaml")
-	oldDraft, err := writeCVDraft(oldCopy, old, info.Mode().Perm())
-	if err != nil {
-		return false, err
-	}
-	defer os.Remove(oldDraft)
-	if err := renameCV(oldDraft, oldCopy); err != nil {
-		return false, err
-	}
-	editedDraft, err := writeCVDraft(path, edited, info.Mode().Perm())
-	if err != nil {
-		return false, err
-	}
-	defer os.Remove(editedDraft)
-	if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, old) {
-		return false, err
-	}
-	if err := renameCV(editedDraft, path); err != nil {
-		return false, err
-	}
-	copies := cvFiles(history, "master_cv-", ".yaml")
-	for _, oldest := range copies[:max(0, len(copies)-cvCopies)] {
-		os.Remove(oldest)
-	}
-	return true, nil
-}
-
-func writeCVDraft(path string, data []byte, perm fs.FileMode) (string, error) {
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return "", err
-	}
-	_, err = f.Write(data)
-	if err := errors.Join(err, f.Chmod(perm), f.Sync(), f.Close()); err != nil {
-		os.Remove(f.Name())
-		return "", err
-	}
-	return f.Name(), nil
-}
-
-func cvFiles(dir, prefix, suffix string) []string {
-	entries, _ := os.ReadDir(dir)
-	var paths []string
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), suffix) {
-			paths = append(paths, filepath.Join(dir, e.Name()))
-		}
-	}
-	return paths
 }

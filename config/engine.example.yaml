@@ -1,4 +1,4 @@
-# Kalico — runtime settings (example). Copy to config/engine.yaml.
+# Kalicat — runtime settings (example). Copy to config/engine.yaml.
 # Every key is optional: missing values fall back to the defaults shown here,
 # which are the constants from the documentation.
 

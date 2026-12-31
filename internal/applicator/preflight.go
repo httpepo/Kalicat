@@ -48,6 +48,8 @@ type CooldownLookup interface {
 	LastSubmissionTo(ctx context.Context, companyKey string) (time.Time, bool, error)
 }
 
+const stalePrefix = "stale: "
+
 // PreBrowser applies the checks that need no browser: freshness at apply
 // time (not for a job sent again after FAILED or REJECTED: its fix or new
 // skill may take longer than the window), company cooldown and the resume
@@ -57,7 +59,7 @@ func PreBrowser(ctx context.Context, j *job.Job, app config.Application, cd Cool
 		return Check{job.StatusFailed, "no compiled resume"}, nil
 	}
 	if age := j.Age(now); !j.AgeExempt() && age > time.Duration(app.MaxAgeHours*float64(time.Hour)) {
-		return Check{job.StatusSkippedRules, fmt.Sprintf("stale: posted %.0fh ago (> %.0fh)", age.Hours(), app.MaxAgeHours)}, nil
+		return Check{job.StatusSkippedRules, fmt.Sprintf(stalePrefix+"posted %.0fh ago (> %.0fh)", age.Hours(), app.MaxAgeHours)}, nil
 	}
 	key := j.CompanyKey
 	if key == "" {

@@ -18,7 +18,7 @@ struct UpdateTrustTests {
     }
 
     private func app(_ version: String = "v1.3.0", identifier: String = FakeApp.identifier) async throws -> FakeApp {
-        try await .make(version, identifier: identifier, at: folder.url.appending(path: "Kalico.app"))
+        try await .make(version, identifier: identifier, at: folder.url.appending(path: "Kalicat.app"))
     }
 
     private func refusal(_ app: FakeApp, _ trust: UpdateTrust = .anySignedKalico) throws -> UpdateError {

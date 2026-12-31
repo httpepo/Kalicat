@@ -134,3 +134,25 @@ func TestAnnualRange(t *testing.T) {
 		t.Errorf("open range = %v %v", lo, hi)
 	}
 }
+
+func TestPostedSalaryKeepsTheText(t *testing.T) {
+	for name, c := range map[string]struct {
+		posting Posting
+		text    string
+		want    Salary
+		ok      bool
+	}{
+		"the field of the source": {Posting{Salary: " $200K - $268K "}, "$200K - $268K", Salary{"USD", 200000, 268000, PerYear}, true},
+		"a field nobody can read": {Posting{Salary: "Competitive", Description: "Salary: $90,000"}, "Competitive", Salary{}, false},
+		"a line of the text": {Posting{Description: "Pay: to be agreed\nSalary range:\n$90,000 - $110,000 per year\nBenefits"},
+			"$90,000 - $110,000 per year", Salary{"USD", 90000, 110000, PerYear}, true},
+		"a dollar of the country": {Posting{Salary: "$120,000", Countries: []string{"CA"}}, "$120,000", Salary{"CAD", 120000, 120000, PerYear}, true},
+		"a label without amounts": {Posting{Description: "Compensation: competitive"}, "", Salary{}, false},
+		"no salary":               {Posting{Description: "We raised $50M."}, "", Salary{}, false},
+	} {
+		text, got, ok := PostedSalary(&c.posting)
+		if text != c.text || got != c.want || ok != c.ok {
+			t.Errorf("%s: %q, %+v, %v; want %q, %+v, %v", name, text, got, ok, c.text, c.want, c.ok)
+		}
+	}
+}

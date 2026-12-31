@@ -146,6 +146,36 @@ func TestUSRemoteBlockTermsAndBrazil(t *testing.T) {
 	}
 }
 
+func TestADisabledPlaceAcceptsNothingAndStillGuards(t *testing.T) {
+	e, now := engine(t, "en")
+	remote, onsite := e.Rules.WorkplaceRules.Remote.AllowedRegions, e.Rules.WorkplaceRules.OnsiteOrHybrid.Allowed
+	check := func(what, location string, wp job.Workplace, text string, accept bool) {
+		t.Helper()
+		p := posting("Senior iOS Engineer", location, wp, now.Add(-time.Hour))
+		p.Company, p.Description = "Stripe", p.Description+" "+text
+		if d := e.Evaluate(context.Background(), p, now); d.Accept != accept {
+			t.Errorf("%s: %s %q accepted = %v (%s), want %v", what, location, text, d.Accept, d.Reason, accept)
+		}
+	}
+	check("all on", "Remote - United States", job.Remote, "", true)
+	check("all on", "Curitiba, Brazil", job.OnSite, "", true)
+	for i, r := range remote {
+		remote[i].Disabled = r.Country == "United States"
+	}
+	for i, c := range onsite {
+		onsite[i].Disabled = c.City == "Curitiba"
+	}
+	check("one off", "Remote - United States", job.Remote, "", false)
+	check("one off", "Curitiba, Brazil", job.OnSite, "", false)
+	check("one off", "Remote", job.Remote, "", true)
+	check("one off", "Remote", job.Remote, "W-2 only, no contractors.", false)
+	for i := range remote {
+		remote[i].Disabled = true
+	}
+	check("every remote place off", "Remote", job.Remote, "", false)
+	check("every remote place off", "San Francisco, CA", job.OnSite, "", true)
+}
+
 func TestUnknownWorkplaceNamingOnlyACountryIsJudgedAsRemote(t *testing.T) {
 	ctx := context.Background()
 	e, now := engine(t, "pt")

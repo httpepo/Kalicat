@@ -266,7 +266,7 @@ func TestCVSaveFollowsASymlink(t *testing.T) {
 	}
 }
 
-func TestCVSaveKeepsTheLast20Copies(t *testing.T) {
+func TestCVSaveKeepsTheFirstCopyAndTheLast19(t *testing.T) {
 	cvProject(t)
 	var contents []string
 	for i := range 23 {
@@ -282,8 +282,12 @@ func TestCVSaveKeepsTheLast20Copies(t *testing.T) {
 		t.Fatalf("%d copies, want 20", len(copies))
 	}
 	for i, path := range copies {
-		if cvText(t, path) != contents[3+i] {
-			t.Errorf("copy %d is not the resume before save %d", i, 3+i)
+		save := 3 + i
+		if i == 0 {
+			save = 0
+		}
+		if cvText(t, path) != contents[save] {
+			t.Errorf("copy %d is not the resume before save %d", i, save)
 		}
 	}
 }
@@ -292,8 +296,8 @@ func TestCVSaveSeesAnEditMadeMeanwhile(t *testing.T) {
 	resume := cvProject(t)
 	report := shownCV(t)
 	report.CV.Personal.Phone = "+55 11 91111-1111"
-	defer func() { renameCV = os.Rename }()
-	renameCV = func(from, to string) error {
+	defer func() { renameFile = os.Rename }()
+	renameFile = func(from, to string) error {
 		writeCV(t, resume+"# By hand, during the save.\n")
 		return os.Rename(from, to)
 	}
@@ -311,7 +315,7 @@ func TestCVSaveInterruptedBeforeTheRename(t *testing.T) {
 	const crashed = 42
 	if dir := os.Getenv("KALICO_TEST_CV_CRASH"); dir != "" {
 		t.Chdir(dir)
-		renameCV = func(from, to string) error {
+		renameFile = func(from, to string) error {
 			if filepath.Base(to) == config.MasterCVFile {
 				os.Exit(crashed)
 			}

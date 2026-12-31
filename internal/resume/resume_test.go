@@ -68,6 +68,15 @@ func TestApplyKeepsOnlyCVContent(t *testing.T) {
 	}
 }
 
+func TestRequestedListsTheSkillsOfTheResume(t *testing.T) {
+	c := cv()
+	b := &Builder{CV: c, Ontology: matcher.NewOntology(c)}
+	want := applyTo(c, b.Ontology, testJob(), nil).Skills
+	if got := b.Requested(testJob()); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(got, []string{"Swift", "SwiftUI", "GraphQL"}) {
+		t.Errorf("requested = %q, and the resume shows %q", got, want)
+	}
+}
+
 func bulletIDs(bs []config.Bullet) string {
 	var ids []string
 	for _, b := range bs {

@@ -15,7 +15,7 @@ private struct Published {
 
     private init() async throws {
         let folder = try TemporaryFolder()
-        let app = try await FakeApp.make("v1.3.0", at: folder.url.appending(path: "Published/Kalico.app"))
+        let app = try await FakeApp.make("v1.3.0", at: folder.url.appending(path: "Published/Kalicat.app"))
         contents = try app.contents()
         image = try await app.image()
         withExtendedLifetime(folder) {}
@@ -30,18 +30,24 @@ struct UpdateModelTests {
     private let gitHub: FakeGitHub
     private let installed: FakeApp
     private let quits = Quits()
+    private let preferences: TemporaryFolder
 
     init() async throws {
         folder = try TemporaryFolder()
+        preferences = try TemporaryFolder()
         gitHub = try await FakeGitHub()
-        installed = try await .make("v1.2.0", at: folder.url.appending(path: "Applications/Meu Kalico.app"))
+        installed = try await .make("v1.2.0", at: folder.url.appending(path: "Applications/Meu Kalicat.app"))
     }
 
     private func model(
-        trust: UpdateTrust = .anySignedKalico, interval: Duration = .seconds(3600),
+        trust: UpdateTrust = .anySignedKalico, cameFromHomebrew: Bool = false, interval: Duration = .seconds(3600),
     ) throws -> UpdateModel {
         let app = try InstalledApp(version: version("1.2.0"), url: installed.url, trust: trust)
-        return UpdateModel(app: app, releases: gitHub.releases, interval: interval) { [quits] in quits.count += 1 }
+        let defaults = UserDefaults(suiteName: preferences.url.appending(path: "updates").path)
+        return try UpdateModel(
+            app: app, releases: gitHub.releases, cameFromHomebrew: cameFromHomebrew, defaults: #require(defaults),
+            interval: interval,
+        ) { [quits] in quits.count += 1 }
     }
 
     private func wait(until isDone: () -> Bool) async throws {
@@ -64,7 +70,7 @@ struct UpdateModelTests {
         #expect(model.answer == .nothingPublished)
 
         for (published, answer) in try [
-            ("1.3.0", UpdateAnswer.found(version("1.3.0"))),
+            ("1.3.0", UpdateAnswer.found(Update(version: version("1.3.0")))),
             ("1.2.0", .upToDate(version("1.2.0"))),
             ("1.1.9", .upToDate(version("1.2.0"))),
         ] {
@@ -95,6 +101,83 @@ struct UpdateModelTests {
         #expect(model.answer == .builtHere)
         #expect(model.update == nil)
         #expect(gitHub.requests.isEmpty)
+    }
+
+    @Test func lookingFromTheSettingsAnswersThereAndNotInADialog() async throws {
+        let model = try model()
+
+        await model.lookAgain()
+        #expect(model.latest == .nothingPublished)
+
+        try gitHub.publish("1.3.0")
+        await model.lookAgain()
+        #expect(model.update?.version == (try version("1.3.0")))
+        #expect(model.answer == nil)
+    }
+
+    @Test func anAppToldNotToLookAloneOnlyLooksWhenAsked() async throws {
+        let model = try model(interval: .milliseconds(20))
+        model.looksAlone = false
+        let following = Task { await model.follow() }
+        defer { following.cancel() }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(gitHub.requests.isEmpty)
+
+        await model.ask()
+        #expect(gitHub.requests.count == 1)
+
+        model.looksAlone = true
+        try await wait { gitHub.requests.count >= 3 }
+    }
+
+    @Test func anAppFromHomebrewTellsAndNeverInstalls() async throws {
+        try await gitHub.publish("1.3.0", .reply(200, Published.version.value.image))
+        let before = try installed.contents()
+        let model = try model(cameFromHomebrew: true)
+        await model.ask()
+        #expect(model.update?.channel == .homebrew)
+
+        model.start()
+        try await Task.sleep(for: .milliseconds(200))
+
+        #expect(model.update?.step == .available)
+        #expect(gitHub.requests == [FakeGitHub.latest])
+        #expect(try installed.contents() == before)
+        #expect(quits.count == 0)
+    }
+
+    @Test func goingBackToHomebrewStopsTheDownload() async throws {
+        try gitHub.publish("1.3.0", .stalled(Data(count: 20_000_000)))
+        let model = try model(cameFromHomebrew: true)
+        model.channel = .app
+        await model.ask()
+        model.start()
+        try await wait { if case let .downloading(fraction) = model.update?.step { fraction > 0.3 } else { false } }
+
+        model.channel = .homebrew
+
+        #expect(model.update == (try Update(version: version("1.3.0"), channel: .homebrew)))
+        #expect(quits.count == 0)
+    }
+
+    @Test func homebrewIsNotAChoiceForAnAppThatDidNotComeFromIt() throws {
+        let model = try model()
+
+        model.channel = .homebrew
+
+        #expect(model.channel == .app)
+    }
+
+    @Test func theChoicesAreKeptForTheNextTime() throws {
+        let first = try model(cameFromHomebrew: true)
+        #expect(first.channel == .homebrew)
+        #expect(first.looksAlone)
+        first.channel = .app
+        first.looksAlone = false
+
+        let next = try model(cameFromHomebrew: true)
+        #expect(next.channel == .app)
+        #expect(!next.looksAlone)
     }
 
     @Test func theAppLooksAgainWhileItIsOpenAndSaysNothing() async throws {
@@ -231,7 +314,7 @@ struct UpdateModelTests {
 
     @Test func anImageWithAnotherAppIsRefused() async throws {
         let other = try await FakeApp.make(
-            "v1.3.0", identifier: "com.example.kalico", at: folder.url.appending(path: "Other/Kalico.app"),
+            "v1.3.0", identifier: "com.example.kalico", at: folder.url.appending(path: "Other/Kalicat.app"),
         )
         try await gitHub.publish("1.3.0", .reply(200, other.image()))
         let before = try installed.contents()
@@ -251,7 +334,7 @@ struct UpdateModelTests {
         let app = try InstalledApp(version: version("1.2.0"), url: installed.url, trust: .anySignedKalico)
         let work = try app.makeWorkFolder()
         defer { try? FileManager.default.removeItem(at: work) }
-        let image = work.appending(path: "Kalico.dmg")
+        let image = work.appending(path: "Kalicat.dmg")
         try await Published.version.value.image.write(to: image)
 
         try? await app.install(image, version: version(expected))

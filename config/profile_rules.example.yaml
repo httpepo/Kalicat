@@ -1,4 +1,4 @@
-# Kalico — dynamic filtering rules (example, documentation §2.2).
+# Kalicat — dynamic filtering rules (example, documentation §2.2).
 # Copy to config/profile_rules.yaml and adjust. These rules run before any
 # expensive work (matching, LLM calls, browser), so a posting that fails them
 # is discarded early with status SKIPPED_RULES and a reason.

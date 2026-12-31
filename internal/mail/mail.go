@@ -299,10 +299,15 @@ var confirmationPhrases = []string{"thank you for applying", "thanks for applyin
 
 // AlertPrefix starts the subject of the engine's own alerts (package notify),
 // which the mailbox also receives: they are never confirmations or codes.
-const AlertPrefix = "[Kalico]"
+const AlertPrefix = "[Kalicat]"
+
+const formerAlertPrefix = "[Kalico]"
 
 // OwnAlert reports one of the engine's own alert e-mails.
-func OwnAlert(m Message) bool { return strings.HasPrefix(strings.TrimSpace(m.Subject), AlertPrefix) }
+func OwnAlert(m Message) bool {
+	subject := strings.TrimSpace(m.Subject)
+	return strings.HasPrefix(subject, AlertPrefix) || strings.HasPrefix(subject, formerAlertPrefix)
+}
 
 // IsConfirmation reports a "thank you for applying" e-mail about company.
 func IsConfirmation(m Message, company string) bool {

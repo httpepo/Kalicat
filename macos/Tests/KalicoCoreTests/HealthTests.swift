@@ -20,9 +20,7 @@ struct HealthTests {
     }
 
     @Test func aPauseShowsOnlyWhileKalicoIsOn() throws {
-        let since = try date("2026-12-13T17:00:00Z")
-
-        #expect(try health(bothRunning, paused: true) == .paused(since: since))
+        #expect(try health(bothRunning, paused: true) == .paused)
         #expect(try health(bothOff, paused: true) == .off)
     }
 
@@ -34,7 +32,7 @@ struct HealthTests {
         let health = try health([agent("collect", "restarting"), agent("apply", "failed", error: "Error: no template")])
 
         #expect(health == .failed(stopped: [
-            .init(name: .apply, state: .failed, home: anaHome, error: "Error: no template"),
+            .init(name: .apply, state: .failed, home: anaHome, otherProgram: nil, error: "Error: no template"),
         ]))
         #expect(health.title == "Os envios pararam")
         #expect(health.engineMessage == "Error: no template")
@@ -43,7 +41,9 @@ struct HealthTests {
     @Test func oneOffWhileTheOtherIsOnIsAFailure() throws {
         let health = try health([agent("collect", "off", home: nil), agent("apply", "running")], paused: true)
 
-        #expect(health == .failed(stopped: [.init(name: .collect, state: .off, home: nil, error: nil)]))
+        #expect(health == .failed(stopped: [
+            .init(name: .collect, state: .off, home: nil, otherProgram: nil, error: nil),
+        ]))
         #expect(health.title == "A busca de vagas parou")
         #expect(health.engineMessage == nil)
     }
@@ -53,7 +53,7 @@ struct HealthTests {
             agent("collect", "failed", error: "Error: engine.yaml: bad port"), agent("apply", "failed", error: ""),
         ])
 
-        #expect(health.title == "O Kalico parou")
+        #expect(health.title == "O Kalicat parou")
         #expect(health.engineMessage == "Error: engine.yaml: bad port")
     }
 
@@ -64,6 +64,42 @@ struct HealthTests {
             == .elsewhere(home: URL(filePath: other, directoryHint: .isDirectory)))
         #expect(try health([agent("collect", "running"), agent("apply", "running", home: other)], paused: true)
             == .elsewhere(home: URL(filePath: other, directoryHint: .isDirectory)))
+    }
+
+    @Test(arguments: ["running", "restarting"])
+    func theAppFromBeforeTheNewNameIsToldApart(_ state: String) throws {
+        let agents = [
+            agent("collect", state, otherProgram: formerEngine), agent("apply", state, otherProgram: formerEngine),
+        ]
+        let status = try quietStatus(["agents": agents])
+        let health = Health(status, home: home)
+
+        #expect(health == .inAnotherApp(URL(filePath: "/Applications/Kalico.app", directoryHint: .isDirectory)))
+        #expect(health.isOn)
+        #expect(health.canPause)
+        #expect(health.engineMessage == nil)
+        #expect(try health.summary(status, phrasing())
+            == "Quem busca e envia é /Applications/Kalico.app. Desligue e ligue de novo para este app assumir.")
+    }
+
+    @Test func aFailureOfTheAppFromBeforeAsksToTurnOffAndOn() throws {
+        let error = "Error: profile_rules.yaml: field disabled not found"
+        let status = try quietStatus(["agents": [
+            agent("collect", "failed", otherProgram: formerEngine, error: error),
+            agent("apply", "running", otherProgram: formerEngine),
+        ]])
+        let health = Health(status, home: home)
+
+        #expect(health.title == "A busca de vagas parou")
+        #expect(health.engineMessage == error)
+        #expect(try health.summary(status, phrasing()) == "Desligue e ligue o Kalicat de novo.")
+    }
+
+    @Test func anEngineOutsideAnAppIsNamedByItsPath() throws {
+        let program = "/Users/ana/kalico/bin/job-engine"
+
+        #expect(try health([agent("collect", "running", otherProgram: program), agent("apply", "off", home: nil)])
+            == .inAnotherApp(URL(filePath: program, directoryHint: .notDirectory)))
     }
 
     @Test func aLinkToTheSameFolderIsTheSameFolder() throws {
@@ -93,6 +129,34 @@ struct HealthTests {
         let health = try health([agent("collect", state), agent("apply", state)])
 
         #expect(health.isOn == (state != "off"))
+    }
+
+    @Test(arguments: [
+        ("off", "off", "Nada é enviado"), ("failed", "running", "A busca parou"),
+        ("running", "failed", "Os envios pararam"), ("failed", "failed", "Tudo parou"),
+        ("restarting", "running", "Volta em minutos"), ("running", "running", "7 de 20 envios hoje"),
+    ])
+    func theSidebarSaysInFewWordsWhatIsGoingOn(_ collect: String, _ apply: String, _ caption: String) throws {
+        let quota: [String: Any] = ["day": "2026-12-13", "submitted": 7, "max_per_day": 20]
+        let status = try quietStatus(["agents": [agent("collect", collect), agent("apply", apply)], "quota": quota])
+
+        #expect(Health(status, home: home).caption(status) == caption)
+    }
+
+    @Test func anotherFolderUsesOtherData() throws {
+        let status = try quietStatus(["agents": [agent("collect", "running", home: "/Users/ana/Developer/kalico")]])
+
+        #expect(Health(status, home: home).caption(status) == "Usa outros dados")
+    }
+
+    @Test func aSearchIsInProgressUntilItsCycleFinishes() throws {
+        let start = "2026-12-13T14:50:00-03:00"
+        let running: [String: Any] = ["started_at": start, "error": ""]
+        let finished = running.merging(["finished_at": "2026-12-13T14:52:00-03:00"]) { _, new in new }
+
+        #expect(try quietStatus(["cycle": running]).isSearching)
+        #expect(try !quietStatus(["cycle": finished]).isSearching)
+        #expect(try !quietStatus().isSearching)
     }
 }
 
@@ -135,9 +199,13 @@ struct HealthSummaryTests {
             == "A primeira busca ainda não começou. O limite de envios de hoje foi atingido.")
     }
 
-    @Test func pausedTellsSinceWhen() throws {
-        #expect(try summary(["paused_since": "2026-12-13T13:00:00-03:00"])
-            == "Pausados há 2 h. A busca de vagas continua.")
+    @Test func pausedTellsWhatStopsAndSinceWhen() throws {
+        let status = try quietStatus(["paused_since": "2026-12-13T13:00:00-03:00"])
+
+        #expect(try Health(status, home: home).summary(status, phrasing())
+            == "A busca de vagas continua. Nada é enviado até você retomar.")
+        #expect(try status.pauseText(phrasing()) == "Pausados há 2 h")
+        #expect(try quietStatus().pauseText(phrasing()).isEmpty)
     }
 
     @Test func offTellsWhatTurningOnDoes() throws {
@@ -148,8 +216,8 @@ struct HealthSummaryTests {
         let crashed = [agent("collect", "running"), agent("apply", "failed", error: "Error: x")]
         let halfInstalled = [agent("collect", "failed", error: "Error: x"), agent("apply", "off", home: nil)]
 
-        #expect(try summary(["agents": crashed]) == "O Kalico tenta de novo sozinho em alguns minutos.")
-        #expect(try summary(["agents": halfInstalled]) == "Desligue e ligue o Kalico de novo.")
+        #expect(try summary(["agents": crashed]) == "O Kalicat tenta de novo sozinho em alguns minutos.")
+        #expect(try summary(["agents": halfInstalled]) == "Desligue e ligue o Kalicat de novo.")
     }
 
     @Test func anotherFolderIsNamed() throws {
@@ -164,6 +232,7 @@ struct HealthSummaryTests {
         let one = ["day": "2026-12-13", "submitted": 0, "max_per_day": 1] as [String: Any]
 
         #expect(try Golden.status().quotaText == "1 de 20 envios hoje")
+        #expect(try Golden.status().quotaLimitText == "de 20 envios hoje")
         #expect(try quietStatus(["quota": one]).quotaText == "0 de 1 envio hoje")
     }
 }

@@ -9,19 +9,21 @@
 		<string>pt-BR</string>
 	</array>
 	<key>CFBundleExecutable</key>
-	<string>Kalico</string>
+	<string>Kalicat</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.jobengine.kalico</string>
 	<key>CFBundleName</key>
-	<string>Kalico</string>
+	<string>Kalicat</string>
 	<key>CFBundleDisplayName</key>
-	<string>Kalico</string>
+	<string>Kalicat</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0</string>
 	<key>CFBundleVersion</key>
 	<string>0</string>
+	<key>ATSApplicationFontsPath</key>
+	<string>Fonts</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
@@ -36,7 +38,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.jobengine.kalico.card</string>
 			<key>UTTypeDescription</key>
-			<string>Candidatura do Kalico</string>
+			<string>Candidatura do Kalicat</string>
 		</dict>
 	</array>
 </dict>

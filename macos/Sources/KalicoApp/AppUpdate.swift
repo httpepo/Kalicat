@@ -7,7 +7,10 @@ extension UpdateModel {
     """
 
     static func ofThisApp(_ bundle: Bundle, _ environment: [String: String]) -> UpdateModel {
-        let updates = UpdateModel(app: InstalledApp(bundle), releases: releases(environment)) {
+        let updates = UpdateModel(
+            app: InstalledApp(bundle), releases: releases(environment),
+            cameFromHomebrew: Homebrew.hasKalicat(in: homebrewPrefixes(environment)),
+        ) {
             NSApplication.shared.terminateOutsideTheCurrentTask()
         }
         NotificationCenter.default.addObserver(
@@ -29,6 +32,15 @@ extension UpdateModel {
         }
         #endif
         return .gitHub
+    }
+
+    private static func homebrewPrefixes(_ environment: [String: String]) -> [URL] {
+        #if DEBUG
+        if let prefix = environment["KALICO_HOMEBREW"] {
+            return [URL(filePath: prefix)]
+        }
+        #endif
+        return Homebrew.prefixes
     }
 
     private static func open(_ app: URL) {

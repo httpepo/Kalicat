@@ -18,12 +18,13 @@ public struct Attention: Equatable, Identifiable, Sendable {
     public enum Severity: Sendable {
         case news
         case problem
-        case warning
-        case notice
+        case decision
+        case note
     }
 
     public enum Fix: Equatable, Sendable {
         case edit(ConfigFile)
+        case openAccess
         case openModelApp
         case openJobs(JobGroup)
         case openBoard(Board.Card.ID)
@@ -48,7 +49,7 @@ extension Attention {
         var items = (status.map { replies($0, phrasing) } ?? []) + setupItems(setup)
             + (status.map { statusItems($0, phrasing) } ?? [])
         if let update {
-            items.insert(Attention(update), at: items.firstIndex { $0.severity == .notice } ?? items.endIndex)
+            items.insert(Attention(update), at: items.firstIndex { $0.severity == .note } ?? items.endIndex)
         }
         return items
     }
@@ -85,7 +86,7 @@ extension Attention {
     private static func setupItem(_ subject: SetupCheck.Subject, message: String) -> Attention {
         let (title, detail, fix): (String, String, Fix?) = switch subject {
         case .engine:
-            ("Corrija os ajustes do Kalico", "Sem ajustes válidos, o Kalico não funciona.", .edit(.engine))
+            ("Corrija os ajustes do Kalicat", "Sem ajustes válidos, o Kalicat não funciona.", .edit(.engine))
         case .profileRules:
             ("Corrija as regras de busca", "Sem regras válidas, a busca de vagas não funciona.",
              .edit(.profileRules))
@@ -96,22 +97,22 @@ extension Attention {
             ("Complete ou corrija as respostas prontas", "Elas preenchem os formulários. Sem elas, nada é enviado.",
              .edit(.qaMemory))
         case .model:
-            ("A inteligência artificial não está pronta", "O Kalico usa o oMLX para avaliar as vagas.", .openModelApp)
+            ("A inteligência artificial não está pronta", "O Kalicat usa o oMLX para avaliar as vagas.", .openModelApp)
         case .mailbox:
-            ("O e-mail do Kalico não está pronto",
+            ("O e-mail do Kalicat não está pronto",
              "Ele envia candidaturas por e-mail e recebe os códigos dos formulários e as respostas das empresas.",
-             .edit(.engine))
+             .openAccess)
         case .typst:
             ("Falta o typst", "Ele monta o PDF do currículo. No Terminal, use brew install typst.", nil)
         case .pdftotext:
             ("Falta o pdftotext", "Ele confere o PDF do currículo. No Terminal, use brew install poppler.", nil)
         case .visa:
-            ("Falta a lista de empresas que patrocinam visto", "Sem ela, o Kalico pode perder vagas com visto.",
+            ("Falta a lista de empresas que patrocinam visto", "Sem ela, o Kalicat pode perder vagas com visto.",
              nil)
         case .database:
-            ("O histórico não abriu", "O Kalico não consegue ler as vagas e os envios.", nil)
+            ("O histórico não abriu", "O Kalicat não consegue ler as vagas e os envios.", nil)
         case .data, .boards, .esco, .pandoc, .browser, .reranker:
-            ("Uma verificação encontrou um problema", "O Kalico pode não funcionar direito.", nil)
+            ("Uma verificação encontrou um problema", "O Kalicat pode não funcionar direito.", nil)
         }
         return Attention(
             id: .check(subject), severity: .problem, title: title, detail: detail, engineMessage: message, fix: fix,
@@ -119,10 +120,9 @@ extension Attention {
     }
 
     private static func statusItems(_ status: EngineStatus, _ phrasing: Phrasing) -> [Attention] {
-        let urgent = [lastSearch(status), failedApplications(status, phrasing)].compactMap(\.self)
-        let later = [review(status, phrasing), refusedSources(status, phrasing), failedSources(status, phrasing),
-                     missingSkills(status, phrasing)].compactMap(\.self)
-        return urgent + pausedSites(status, phrasing) + later
+        let urgent = [lastSearch(status), failedApplications(status, phrasing), review(status, phrasing)]
+        let later = [refusedSources(status, phrasing), failedSources(status, phrasing), missingSkills(status, phrasing)]
+        return urgent.compactMap(\.self) + pausedSites(status, phrasing) + later.compactMap(\.self)
     }
 
     private static func lastSearch(_ status: EngineStatus) -> Attention? {
@@ -131,7 +131,7 @@ extension Attention {
         return Attention(
             id: .lastSearch, severity: .problem,
             title: onlyRepliesFailed ? "Não foi possível ler as respostas das empresas" : "A última busca teve um erro",
-            detail: "O Kalico tenta de novo na próxima busca.", engineMessage: error,
+            detail: "O Kalicat tenta de novo na próxima busca.", engineMessage: error,
         )
     }
 
@@ -160,9 +160,9 @@ extension Attention {
             )
             let retry = breaker.retryAt.flatMap { $0 > phrasing.now ? phrasing.around($0) : nil } ?? "no próximo envio"
             return Attention(
-                id: .pausedSite(breaker.adapter), severity: .warning,
+                id: .pausedSite(breaker.adapter), severity: .note,
                 title: "Envios pelo \(Phrasing.site(breaker.adapter)) em pausa",
-                detail: "\(failures). O Kalico tenta de novo \(retry).", engineMessage: breaker.lastError,
+                detail: "\(failures). O Kalicat tenta de novo \(retry).", engineMessage: breaker.lastError,
             )
         }
     }
@@ -170,7 +170,7 @@ extension Attention {
     private static func review(_ status: EngineStatus, _ phrasing: Phrasing) -> Attention? {
         guard !status.review.isEmpty else { return nil }
         return Attention(
-            id: .review, severity: .warning,
+            id: .review, severity: .decision,
             title: Phrasing.count(status.review.count, "vaga espera sua decisão", "vagas esperam sua decisão"),
             detail: "\(phrasing.list(status.review.map(\.company))). A dúvida é sobre local, visto ou requisitos.",
             fix: .openJobs(.needsYou),
@@ -182,9 +182,9 @@ extension Attention {
         guard !refused.isEmpty else { return nil }
         let names = phrasing.sites(refused.map(\.source))
         return Attention(
-            id: .refusedSources, severity: .notice,
+            id: .refusedSources, severity: .note,
             title: refused.count == 1 ? "\(names) recusou pedidos" : "\(names) recusaram pedidos",
-            detail: "Muitas buscas seguidas. O Kalico espera e volta sozinho.",
+            detail: "Muitas buscas seguidas. O Kalicat espera e volta sozinho.",
         )
     }
 
@@ -192,8 +192,8 @@ extension Attention {
         let failed = status.sources.filter { $0.foundNothing && !$0.wasRefused }
         guard !failed.isEmpty else { return nil }
         return Attention(
-            id: .failedSources, severity: .notice, title: "A busca falhou em \(phrasing.sites(failed.map(\.source)))",
-            detail: "O Kalico tenta de novo na próxima busca.",
+            id: .failedSources, severity: .note, title: "A busca falhou em \(phrasing.sites(failed.map(\.source)))",
+            detail: "O Kalicat tenta de novo na próxima busca.",
             engineMessage: failed.count == 1 ? failed.first?.error : nil,
         )
     }
@@ -203,7 +203,7 @@ extension Attention {
         let names = phrasing.list(status.missingSkills.map(\.name))
         let isOnly = status.missingSkills.count == 1
         return Attention(
-            id: .missingSkills, severity: .notice,
+            id: .missingSkills, severity: .note,
             title: isOnly ? "Currículo: \(first.jobs) vagas pediram \(names)" : "Currículo: vagas pediram \(names)",
             detail: "Se você sabe, adicione nas habilidades e essas vagas voltam para avaliação.",
             fix: .openResume(.skills),

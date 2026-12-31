@@ -472,6 +472,10 @@ func (col *Collector) store(ctx context.Context, p *job.Posting) (*job.Job, bool
 			col.Rules.StackRelevant(p) {
 			if d := col.Rules.Evaluate(ctx, p, existing.FirstSeenAt); d.Accept {
 				existing.Language, existing.Region = d.Language, d.Region
+				existing.Title, existing.Location, existing.Locations = p.Title, p.Location, p.Locations
+				existing.Countries, existing.Workplace, existing.Tags = p.Countries, p.Workplace, p.Tags
+				existing.Description, existing.DescriptionHTML = p.Description, p.DescriptionHTML
+				existing.Requirements, existing.CompanyInfo, existing.Salary = p.Requirements, p.CompanyInfo, p.Salary
 				if existing.ApplyEmail == "" {
 					existing.ApplyEmail = col.emailFor(p)
 				}

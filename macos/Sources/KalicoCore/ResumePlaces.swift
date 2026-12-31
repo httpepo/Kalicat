@@ -35,7 +35,15 @@ public enum ResumeSection: String, CaseIterable, Identifiable, Sendable {
         case .projects: .role
         case .education: .degree
         case .volunteering: .organization
-        case .personal, .summary, .skills, .awards, .languages, .certifications: nil
+        case .languages: .level
+        case .personal, .summary, .skills, .awards, .certifications: nil
+        }
+    }
+
+    var hasProperties: Bool {
+        switch self {
+        case .skills, .experience, .projects, .education, .volunteering, .languages: true
+        case .personal, .summary, .awards, .certifications: false
         }
     }
 }
@@ -69,15 +77,31 @@ public struct ResumeField: Hashable, Sendable {
         case url
         case start
         case end
+        case aliases
+        case platforms
+        case skills
+    }
+
+    public enum Place: Sendable {
+        case document
+        case properties
     }
 
     public let key: Key
     public let item: ItemID?
+    public let place: Place
 
-    public init(_ key: Key, of item: ItemID? = nil) {
+    public init(_ key: Key, of item: ItemID? = nil, in place: Place = .document) {
         self.key = key
         self.item = item
+        self.place = place
     }
+}
+
+public enum ResumeTarget: Hashable, Sendable {
+    case section(ResumeSection)
+    case item(ItemID)
+    case field(ResumeField)
 }
 
 public struct ResumeSpot: Equatable, Sendable {

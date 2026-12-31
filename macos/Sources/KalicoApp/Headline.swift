@@ -1,11 +1,10 @@
 import KalicoCore
-import SwiftUI
 
 struct Headline {
-    let symbol: String
-    let color: Color
+    let mood: EyeMood
     let title: String
     let label: String
+    let caption: String
     let summary: String
     var engineMessage: String?
 }
@@ -15,17 +14,20 @@ extension Headline {
     init(_ model: KalicoModel, _ phrasing: Phrasing = Phrasing()) {
         if let error = model.statusError {
             self.init(
-                symbol: "xmark.octagon.fill", color: .red, title: "Não foi possível ver o estado do Kalico",
-                label: "Com erro", summary: "O app tenta de novo sozinho.", engineMessage: error.explanation,
+                mood: .failed, title: "Não foi possível ver o estado do Kalicat", label: "Com erro",
+                caption: "O app tenta de novo", summary: "O app tenta de novo sozinho.",
+                engineMessage: error.explanation,
             )
         } else if let status = model.status, let health = model.health {
+            let isSearching = health == .running && status.isSearching
             self.init(
-                symbol: health.symbol, color: health.color, title: health.title, label: health.label,
+                mood: isSearching ? .searching : health.mood, title: health.title,
+                label: isSearching ? "Buscando vagas" : health.label, caption: health.caption(status),
                 summary: health.summary(status, phrasing), engineMessage: health.engineMessage,
             )
         } else {
             self.init(
-                symbol: "ellipsis.circle.fill", color: .secondary, title: "Abrindo o Kalico", label: "Abrindo",
+                mood: .searching, title: "Abrindo o Kalicat", label: "Abrindo", caption: "Só um instante",
                 summary: "Isso leva alguns segundos.",
             )
         }
@@ -33,23 +35,14 @@ extension Headline {
 }
 
 extension Health {
-    fileprivate var symbol: String {
+    fileprivate var mood: EyeMood {
         switch self {
-        case .off: "power.circle.fill"
-        case .elsewhere: "folder.circle.fill"
-        case .failed: "exclamationmark.circle.fill"
-        case .restarting: "arrow.clockwise.circle.fill"
-        case .paused: "pause.circle.fill"
-        case .running: "checkmark.circle.fill"
-        }
-    }
-
-    fileprivate var color: Color {
-        switch self {
-        case .off: .secondary
-        case .failed: .red
-        case .elsewhere, .restarting, .paused: .orange
-        case .running: .green
+        case .off: .asleep
+        case .elsewhere, .inAnotherApp: .elsewhere
+        case .failed: .failed
+        case .restarting: .restarting
+        case .paused: .paused
+        case .running: .working
         }
     }
 }

@@ -4,7 +4,7 @@ import os
 public struct InstalledApp: Sendable {
     private static let log = Logger(subsystem: "com.jobengine.kalico", category: "update")
     private static let diskutil = URL(filePath: "/usr/sbin/diskutil")
-    private static let name = "Kalico.app"
+    private static let name = "Kalicat.app"
 
     let version: AppVersion
     let url: URL

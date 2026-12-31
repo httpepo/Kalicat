@@ -37,11 +37,11 @@ struct AttentionTests {
         let items = try items(status, setup: .success(checks))
 
         #expect(items.map(\.id) == [.reply(7), .reply(3)] + problems.map(Attention.Subject.check) + [
-            .lastSearch, .failedApplications, .pausedSite("lever"), .review, .refusedSources, .failedSources,
+            .lastSearch, .failedApplications, .review, .pausedSite("lever"), .refusedSources, .failedSources,
             .missingSkills,
         ])
         #expect(items.map(\.severity) == [.news, .news] + Array(repeating: .problem, count: problems.count + 2)
-            + [.warning, .warning, .notice, .notice, .notice])
+            + [.decision, .note, .note, .note, .note])
     }
 
     @Test func nothingWrongIsAnEmptyList() throws {
@@ -83,6 +83,12 @@ struct AttentionTests {
         let checks = [SetupCheck(subject: .model, state: .problem, detail: "oMLX: connection refused")]
 
         #expect(try items(nil, setup: .success(checks)).map(\.fix) == [.openModelApp])
+    }
+
+    @Test func aMailboxThatIsNotReadyOpensItsSettings() throws {
+        let checks = [SetupCheck(subject: .mailbox, state: .problem, detail: "mail.address is not set")]
+
+        #expect(try items(nil, setup: .success(checks)).map(\.fix) == [.openAccess])
     }
 
     @Test func twoProblemsInTheSameFileAreOneItem() throws {
@@ -129,9 +135,9 @@ struct AttentionTests {
 
         #expect(tomorrow.title == "Envios pelo Ashby em pausa")
         #expect(tomorrow.detail
-            == "3 tentativas seguidas falharam. O Kalico tenta de novo amanhã, por volta de 12:00.")
+            == "3 tentativas seguidas falharam. O Kalicat tenta de novo amanhã, por volta de 12:00.")
         #expect(tomorrow.engineMessage == "no application form found on the page")
-        #expect(late.detail == "3 tentativas seguidas falharam. O Kalico tenta de novo no próximo envio.")
+        #expect(late.detail == "3 tentativas seguidas falharam. O Kalicat tenta de novo no próximo envio.")
     }
 
     @Test func aSiteThatStillWorksIsNotReported() throws {

@@ -50,9 +50,9 @@ struct ReleasesTests {
 
     @Test(arguments: [
         #"{"tag_name": "v1.3.0", "assets": []}"#,
-        #"{"tag_name": "v1.3.0", "assets": [{"name": "Kalico-1.2.0.dmg"}]}"#,
-        #"{"tag_name": "nightly", "assets": [{"name": "Kalico-nightly.dmg"}]}"#,
-        #"{"tag_name": "1.3.0", "assets": [{"name": "Kalico-1.3.0.dmg"}]}"#,
+        #"{"tag_name": "v1.3.0", "assets": [{"name": "Kalicat-1.2.0.dmg"}]}"#,
+        #"{"tag_name": "nightly", "assets": [{"name": "Kalicat-nightly.dmg"}]}"#,
+        #"{"tag_name": "1.3.0", "assets": [{"name": "Kalicat-1.3.0.dmg"}]}"#,
     ])
     func aReleaseThatCannotBeDownloadedDoesNotCount(_ release: String) async throws {
         reply(release)
@@ -89,7 +89,7 @@ struct UpdateItemTests {
         try Update(version: version("1.3.0"), step: step)
     }
 
-    @Test func anUpdateIsBelowEveryProblemAndWarning() throws {
+    @Test func anUpdateIsBelowEveryProblemAndDecision() throws {
         let status = try quietStatus([
             "failed": [failedJob("Kite Freight", afterSubmit: false)],
             "review": [job("Vela Robotics")],
@@ -111,25 +111,80 @@ struct UpdateItemTests {
         let items = try Attention.items(setup: nil, status: status, update: failed, phrasing: phrasing())
 
         #expect(items.map(\.id) == [.review, .update, .missingSkills])
-        #expect(items.map(\.severity) == [.warning, .warning, .notice])
+        #expect(items.map(\.severity) == [.decision, .problem, .note])
     }
 
     @Test func anUpdateIsShownWhenNothingElseIs() throws {
         let items = try Attention.items(setup: nil, status: nil, update: update(), phrasing: phrasing())
 
-        #expect(items.map(\.title) == ["Kalico 1.3.0 está disponível"])
+        #expect(items.map(\.title) == ["Kalicat 1.3.0 está disponível"])
     }
 
     @Test func theItemSaysWhatHappens() throws {
         let failure = UpdateError(.download, "The network connection was lost.")
         let failed = try Attention(update(.failed(failure)))
 
-        #expect(try Attention(update(.downloading(fraction: 0.421))).title == "Baixando o Kalico 1.3.0")
+        #expect(try Attention(update(.downloading(fraction: 0.421))).title == "Baixando o Kalicat 1.3.0")
         #expect(try Attention(update(.downloading(fraction: 0.421))).detail.hasPrefix("42"))
-        #expect(try Attention(update(.installing)).title == "Instalando o Kalico 1.3.0")
-        #expect(try Attention(update(.installed)).title == "Kalico 1.3.0 está instalado")
-        #expect(failed.title == "Não foi possível instalar o Kalico 1.3.0")
+        #expect(try Attention(update(.installing)).title == "Instalando o Kalicat 1.3.0")
+        #expect(try Attention(update(.installed)).title == "Kalicat 1.3.0 está instalado")
+        #expect(failed.title == "Não foi possível instalar o Kalicat 1.3.0")
         #expect(failed.detail == "O download não terminou. Confira sua conexão e tente de novo.")
         #expect(failed.engineMessage == "The network connection was lost.")
+    }
+
+    @Test func withHomebrewTheItemGivesTheCommand() throws {
+        let item = try Attention(Update(version: version("1.3.0"), channel: .homebrew))
+
+        #expect(item.detail == "Rode brew upgrade --cask kalicat no Terminal. Depois, abra o Kalicat de novo.")
+    }
+}
+
+struct UpdateSummaryTests {
+    private func summary(_ update: Update?, _ latest: UpdateAnswer? = nil) -> UpdateSummary {
+        UpdateSummary(update: update, latest: latest, version: "1.2.0")
+    }
+
+    @Test func theNewVersionComesWithTheOneYouHave() throws {
+        #expect(try summary(Update(version: version("1.3.0"))) == UpdateSummary(
+            title: "Kalicat 1.3.0 está disponível", detail: "Você tem a versão 1.2.0.",
+        ))
+
+        let downloading = try Update(version: version("1.3.0"), step: .downloading(fraction: 0.421))
+        #expect(summary(downloading).detail.hasPrefix("42"))
+    }
+
+    @Test func aFailureSaysWhyInTheWordsOfTheAppAndOfTheSystem() throws {
+        let check = UpdateError(.check, "HTTP 403")
+        let trust = UpdateError(.trust, "invalid signature")
+
+        #expect(summary(nil, .failed(check)) == UpdateSummary(
+            title: "Não foi possível procurar atualizações",
+            detail: "O GitHub não informou a versão mais nova. Confira sua conexão e tente de novo.",
+            reason: "HTTP 403",
+        ))
+        #expect(try summary(Update(version: version("1.3.0"), step: .failed(trust))) == UpdateSummary(
+            title: "Não foi possível instalar o Kalicat 1.3.0",
+            detail: "O arquivo baixado não é a versão assinada por quem fez este app. Nada foi instalado.",
+            reason: "invalid signature",
+        ))
+    }
+
+    @Test func withoutANewVersionTheLastLookIsTheAnswer() throws {
+        #expect(try summary(nil, .upToDate(version("1.2.0"))).detail == "Você tem a versão 1.2.0, a mais nova.")
+        #expect(summary(nil) == UpdateSummary(
+            title: "Kalicat 1.2.0", detail: "Procure para saber se há uma versão mais nova.",
+        ))
+    }
+}
+
+struct HomebrewTests {
+    @Test func onlyTheFolderOfTheCaskSaysThatTheAppCameFromHomebrew() throws {
+        let (one, other) = try (TemporaryFolder(), TemporaryFolder())
+        try write("", to: one.url.appending(path: "Caskroom/another/1.0/app"))
+        #expect(!Homebrew.hasKalicat(in: [one.url, other.url]))
+
+        try write("", to: other.url.appending(path: "Caskroom/kalicat/1.3.0/app"))
+        #expect(Homebrew.hasKalicat(in: [one.url, other.url]))
     }
 }

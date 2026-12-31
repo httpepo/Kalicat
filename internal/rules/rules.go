@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -260,7 +261,7 @@ func namesOnlyCountries(locs []string) bool {
 func (e *Engine) onsite(ctx context.Context, p *job.Posting, info geo.Info, text string) (string, string) {
 	padded := textutil.Padded(strings.Join(p.AllLocations(), " ; "))
 	for _, city := range e.Rules.WorkplaceRules.OnsiteOrHybrid.Allowed {
-		if !inOnsiteEntry(city, padded, info) {
+		if city.Disabled || !inOnsiteEntry(city, padded, info) {
 			continue
 		}
 		label := "onsite:" + city.Label()
@@ -344,7 +345,7 @@ func (e *Engine) remote(p *job.Posting, info geo.Info, lang, text string) (strin
 		} else {
 			in = info.InCountry(r.Country)
 		}
-		if !in {
+		if r.Disabled || !in {
 			continue
 		}
 		if why := checkRegion(r, p, lang, padded); why != "" {
@@ -357,6 +358,9 @@ func (e *Engine) remote(p *job.Posting, info geo.Info, lang, text string) (strin
 		return "", strings.Join(reasons, "; ")
 	}
 	if info.Unspecified() {
+		if !slices.ContainsFunc(rules, func(r config.RemoteRegion) bool { return !r.Disabled }) {
+			return "", "remote: no region or country is allowed"
+		}
 		// Plain "Remote": accepted for the auditor to judge eligibility
 		// (it may answer REVISAO_MANUAL_GEO), if the language and the block
 		// terms of every remote rule allow it.

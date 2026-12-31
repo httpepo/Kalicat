@@ -1,4 +1,4 @@
-# Kalico — job-engine
+# Kalicat — job-engine
 
 BINARY    := job-engine
 MODULE    := github.com/httpepo/kalico
@@ -34,7 +34,7 @@ build-all: ## Cross-compile for macOS (arm64, amd64) and Linux (amd64, arm64)
 			-o bin/$(BINARY)-$$os-$$arch ./cmd/job-engine || exit 1; \
 	done
 
-app: ## Build macos/build/Kalico.app with the engine inside (needs Xcode)
+app: ## Build macos/build/Kalicat.app with the engine inside (needs Xcode)
 	./macos/scripts/build-app.sh
 
 dmg: ## Package the version tag of this commit as a notarized disk image (needs KALICO_NOTARY_PROFILE)

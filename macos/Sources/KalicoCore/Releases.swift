@@ -13,12 +13,14 @@ public struct Releases: Sendable {
     public static let gitHub = Releases(api: "https://api.github.com", site: "https://github.com")
     private static let checkTimeout: TimeInterval = 15
 
+    let page: String
     private let latestRelease: String
     private let downloads: String
 
     public init(api: String, site: String) {
+        page = "\(site)/httpepo/kalico/releases"
         latestRelease = "\(api)/repos/httpepo/kalico/releases/latest"
-        downloads = "\(site)/httpepo/kalico/releases/download"
+        downloads = "\(page)/download"
     }
 
     func latest() async throws(UpdateError) -> AppVersion? {
@@ -68,7 +70,7 @@ public struct Releases: Sendable {
     }
 
     private static func imageName(_ version: AppVersion) -> String {
-        "Kalico-\(version).dmg"
+        "Kalicat-\(version).dmg"
     }
 
     private static func url(_ address: String) throws(URLError) -> URL {

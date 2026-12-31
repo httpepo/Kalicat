@@ -27,6 +27,52 @@ public enum JobStatus: String, CaseIterable, Decodable, Sendable {
     case skippedClosed = "SKIPPED_CLOSED"
 }
 
+public enum JobSection: CaseIterable, Sendable {
+    case needsDecision
+    case needsYourHands
+    case willBeSent
+    case willBeCompared
+    case didNotArrive
+    case mayHaveArrived
+    case unfit
+    case outsideRules
+    case hasYourResume
+    case closed
+
+    public var mainStep: JobStep? {
+        switch self {
+        case .needsDecision, .didNotArrive, .mayHaveArrived, .unfit: .act(.requeue)
+        case .needsYourHands: .open
+        case .willBeSent, .willBeCompared, .outsideRules, .hasYourResume, .closed: nil
+        }
+    }
+}
+
+public enum JobStep: Hashable, Sendable {
+    case act(JobAction)
+    case open
+}
+
+extension [FoundJob] {
+    public static let mostOpened = 10
+
+    public var links: [URL] {
+        count > Self.mostOpened ? [] : compactMap { EngineLinks.web($0.link) }
+    }
+
+    public var mainStep: JobStep? {
+        let steps = Set(map(\.section)).map(\.mainStep)
+        return steps.allSatisfy { $0 == steps.first } ? steps.first ?? nil : nil
+    }
+
+    public var steps: [JobStep] {
+        let main = mainStep
+        let canRequeue = contains { $0.actions.contains(.requeue) }
+        let all: [JobStep] = (canRequeue ? [.act(.requeue)] : []) + [.act(.markApplied), .open]
+        return (main.map { [$0] } ?? []) + all.filter { $0 != main }
+    }
+}
+
 public enum JobAction: String, Decodable, Sendable {
     case requeue
     case markApplied = "mark_applied"
@@ -34,7 +80,7 @@ public enum JobAction: String, Decodable, Sendable {
 
 public struct FoundJob: Decodable, Equatable, Identifiable, Sendable {
     public let id: Int64
-    public let status: JobStatus
+    public internal(set) var status: JobStatus
     public let group: JobGroup
     public let company: String
     public let title: String
@@ -42,12 +88,33 @@ public struct FoundJob: Decodable, Equatable, Identifiable, Sendable {
     public let source: String
     public let link: String
     public let postedAt: Date
-    public let reason: String
+    public internal(set) var reason: String
     public let afterSubmit: Bool
     public let actions: [JobAction]
+
+    public var section: JobSection {
+        switch status {
+        case .reviewGeo, .gapPartial: .needsDecision
+        case .skippedTextareas, .skippedLowConfidence, .skippedDomain, .skippedCaptcha, .skippedLogin, .skippedMedia,
+             .skippedFormat:
+            .needsYourHands
+        case .queued: .willBeSent
+        case .new: .willBeCompared
+        case .failed: afterSubmit ? .mayHaveArrived : .didNotArrive
+        case .rejected: .unfit
+        case .skippedRules: .outsideRules
+        case .skippedCooldown: .hasYourResume
+        case .skippedClosed: .closed
+        }
+    }
 }
 
 public struct JobsReport: Decodable, Equatable, Sendable {
+    public struct Section: Equatable, Identifiable, Sendable {
+        public let id: JobSection
+        public let jobs: [FoundJob]
+    }
+
     private enum CodingKeys: CodingKey {
         case cooldownDays
         case jobs
@@ -57,17 +124,26 @@ public struct JobsReport: Decodable, Equatable, Sendable {
 
     public let cooldownDays: Int
     public let jobs: [FoundJob]
-    private let groups: [JobGroup: [FoundJob]]
+    private let sections: [JobGroup: [Section]]
+    private let rows: [JobGroup: [FoundJob]]
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         cooldownDays = try values.decode(Int.self, forKey: .cooldownDays)
         jobs = try values.decode([FoundJob].self, forKey: .jobs)
-        groups = Dictionary(grouping: jobs, by: \.group)
+        sections = Dictionary(grouping: jobs, by: \.group).mapValues { jobs in
+            let sections = Dictionary(grouping: jobs, by: \.section)
+            return JobSection.allCases.compactMap { id in sections[id].map { Section(id: id, jobs: $0) } }
+        }
+        rows = sections.mapValues { $0.flatMap(\.jobs) }
+    }
+
+    public func sections(of group: JobGroup) -> [Section] {
+        sections[group] ?? []
     }
 
     public subscript(group: JobGroup) -> [FoundJob] {
-        groups[group] ?? []
+        rows[group] ?? []
     }
 
     public static func decode(_ data: Data) throws(EngineError) -> JobsReport {

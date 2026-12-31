@@ -44,3 +44,10 @@ public struct Board: Decodable, Equatable, Sendable {
         try EngineJSON.decode(Board.self, from: data)
     }
 }
+
+extension [Board.Card] {
+    public func firstMoved(since before: Self) -> Board.Card? {
+        let columns = Dictionary(before.map { ($0.id, $0.column) }) { column, _ in column }
+        return first { columns[$0.id, default: $0.column] != $0.column }
+    }
+}

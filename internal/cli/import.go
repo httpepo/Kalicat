@@ -19,8 +19,8 @@ import (
 func newImportCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "import <folder>",
-		Short: "Copy config/ and data/ of another Kalico folder into this one",
-		Long: `Copies config/ and data/ of another Kalico folder into the current one. The
+		Short: "Copy config/ and data/ of another Kalicat folder into this one",
+		Long: `Copies config/ and data/ of another Kalicat folder into the current one. The
 other folder is only read, even while its agents use the database.
 
 Refuses when config/master_cv.yaml or data/jobs.db already exist here. Browser
@@ -81,10 +81,10 @@ func refuseImport(from string) error {
 		return err
 	}
 	if os.SameFile(source, here) {
-		return fmt.Errorf("%s is the current folder: give another Kalico folder", from)
+		return fmt.Errorf("%s is the current folder: give another Kalicat folder", from)
 	}
 	if info, err := os.Stat(filepath.Join(from, "config")); err != nil || !info.IsDir() {
-		return fmt.Errorf("%s has no config folder: it is not a Kalico folder", from)
+		return fmt.Errorf("%s has no config folder: it is not a Kalicat folder", from)
 	}
 	for _, used := range []string{filepath.Join("config", config.MasterCVFile), filepath.Join("data", "jobs.db")} {
 		if _, err := os.Lstat(used); !errors.Is(err, fs.ErrNotExist) {

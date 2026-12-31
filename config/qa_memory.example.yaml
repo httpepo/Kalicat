@@ -1,4 +1,4 @@
-# Kalico — deterministic answers to standard ATS knockout questions (example).
+# Kalicat — deterministic answers to standard ATS knockout questions (example).
 # Copy to config/qa_memory.yaml and replace every <placeholder>; the engine
 # refuses to apply while placeholders remain.
 #

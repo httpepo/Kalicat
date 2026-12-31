@@ -13,11 +13,11 @@ public enum EngineError: Error, Equatable, Sendable {
 extension EngineError {
     public var explanation: String {
         switch self {
-        case .binaryMissing, .badJSON, .unknownSchema: "O app está incompleto. Instale o Kalico de novo."
-        case let .failed(_, output): output.isEmpty ? "O Kalico parou sem dizer o motivo." : output
-        case .timedOut: "O Kalico demorou demais para responder. Tente de novo."
+        case .binaryMissing, .badJSON, .unknownSchema: "O app está incompleto. Instale o Kalicat de novo."
+        case let .failed(_, output): output.isEmpty ? "O Kalicat parou sem dizer o motivo." : output
+        case .timedOut: "O Kalicat demorou demais para responder. Tente de novo."
         case let .launchFailed(reason): reason
-        case .noResume: "Essa pasta não tem um currículo do Kalico, o arquivo config/master_cv.yaml."
+        case .noResume: "Essa pasta não tem um currículo do Kalicat, o arquivo config/master_cv.yaml."
         }
     }
 

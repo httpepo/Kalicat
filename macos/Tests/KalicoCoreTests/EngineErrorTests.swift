@@ -4,7 +4,7 @@ import Testing
 struct EngineErrorTests {
     @Test func aFailureIsExplainedInTheWordsOfTheEngine() {
         #expect(EngineError.failed(exitCode: 1, output: "Error: disk full").explanation == "Error: disk full")
-        #expect(EngineError.failed(exitCode: 1, output: "").explanation == "O Kalico parou sem dizer o motivo.")
+        #expect(EngineError.failed(exitCode: 1, output: "").explanation == "O Kalicat parou sem dizer o motivo.")
     }
 
     @Test func theKindForTheLogLeavesPrivateTextOut() {

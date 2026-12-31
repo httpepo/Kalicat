@@ -9,7 +9,7 @@ struct FakeApp {
     static func make(_ version: String, identifier: String = identifier, at url: URL) async throws -> FakeApp {
         let app = FakeApp(url: url)
         let contents = url.appending(path: "Contents")
-        let executable = contents.appending(path: "MacOS/Kalico")
+        let executable = contents.appending(path: "MacOS/Kalicat")
         for file in [executable, app.engine] {
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
@@ -18,7 +18,7 @@ struct FakeApp {
         }
         try write(version, to: app.example)
         let information = [
-            "CFBundleIdentifier": identifier, "CFBundleExecutable": "Kalico", "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": identifier, "CFBundleExecutable": "Kalicat", "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": version,
         ]
         try PropertyListSerialization.data(fromPropertyList: information, format: .xml, options: 0)

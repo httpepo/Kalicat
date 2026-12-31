@@ -9,7 +9,7 @@ public struct YearsText {
         years = number > 0 ? number : nil
     }
 
-    public static func text(_ years: Double?, locale: Locale = .current) -> String {
+    public static func text(_ years: Double?, locale: Locale = Locale(identifier: "pt_BR")) -> String {
         years?.formatted(.number.grouping(.never).precision(.fractionLength(0 ... 15)).locale(locale)) ?? ""
     }
 }

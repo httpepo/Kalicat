@@ -61,6 +61,18 @@ struct NewApplicationTests {
         #expect(application.isComplete == isUsable)
     }
 
+    @Test(arguments: [
+        ("", false, false), ("https://jobs.example.com/acme", false, false),
+        ("h", false, true), ("HTTPS:/", false, true), (" http://", false, true),
+        ("jobs.example.com/acme", true, true), ("httpx", true, true),
+    ])
+    func aLinkIsNotAProblemWhileItsStartIsTyped(_ link: String, _ whileTyping: Bool, _ afterwards: Bool) {
+        let application = application { $0.link = link }
+
+        #expect((application.linkProblem(isTyping: true) != nil) == whileTyping)
+        #expect((application.linkProblem(isTyping: false) != nil) == afterwards)
+    }
+
     @Test func aNoteOverTheLimitCannotBeSent() {
         #expect(application { $0.note = String(repeating: "a", count: 4000) }.isComplete)
         #expect(!application { $0.note = String(repeating: "a", count: 4001) }.isComplete)

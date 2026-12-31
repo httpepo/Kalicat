@@ -182,8 +182,14 @@ func ParseSalary(text string, countries []string) (Salary, bool) {
 // SalaryOf returns the posting's structured salary, else the first labeled
 // salary line of its description ("Salary: ...", "Remuneração: ...").
 func SalaryOf(p *Posting) (Salary, bool) {
-	if strings.TrimSpace(p.Salary) != "" {
-		return ParseSalary(p.Salary, p.Countries)
+	_, s, ok := PostedSalary(p)
+	return s, ok
+}
+
+func PostedSalary(p *Posting) (string, Salary, bool) {
+	if text := strings.TrimSpace(p.Salary); text != "" {
+		s, ok := ParseSalary(text, p.Countries)
+		return text, s, ok
 	}
 	lines := strings.Split(p.Description, "\n")
 	for i, line := range lines {
@@ -195,10 +201,10 @@ func SalaryOf(p *Posting) (Salary, bool) {
 			value = nextNonEmpty(lines[i+1:])
 		}
 		if s, ok := ParseSalary(value, p.Countries); ok {
-			return s, true
+			return value, s, true
 		}
 	}
-	return Salary{}, false
+	return "", Salary{}, false
 }
 
 func moneyAmounts(text string) ([]float64, string, bool) {

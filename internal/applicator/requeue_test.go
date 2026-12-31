@@ -441,6 +441,37 @@ func TestRequeueSendsRejectedJobsBackToMatching(t *testing.T) {
 	}
 }
 
+func TestRequeueTakesBackWhatTheRulesTookOutOfTheQueue(t *testing.T) {
+	const outside = "remote: US is outside the allowed regions"
+	ctx := context.Background()
+	q, store, _ := newRequeuer(t)
+	j := heldJob(t, q, "Senior iOS Engineer", job.StatusSkippedRules)
+	regions := q.Rules.Rules.WorkplaceRules.Remote.AllowedRegions
+	for _, c := range []struct {
+		what, category, reason string
+		off, refused           bool
+		want                   job.Status
+	}{
+		{what: "never approved", reason: outside, refused: true, want: job.StatusSkippedRules},
+		{what: "rejected by the auditor", category: matcher.Rejeitada, reason: outside, refused: true, want: job.StatusSkippedRules},
+		{what: "too old", category: matcher.AltaAderencia, reason: "stale: posted 60h ago (> 48h)", refused: true, want: job.StatusSkippedRules},
+		{what: "place still off", category: matcher.AltaAderencia, reason: outside, off: true, want: job.StatusSkippedRules},
+		{what: "place on again", category: matcher.AltaAderencia, reason: outside, want: job.StatusQueued},
+	} {
+		if _, err := store.SQL().Exec(`UPDATE jobs SET audit_category = ?, reason = ? WHERE id = ?`, c.category, c.reason, j.ID); err != nil {
+			t.Fatal(err)
+		}
+		for i := range regions {
+			regions[i].Disabled = c.off
+		}
+		got := q.RequeueIDs(ctx, []int64{j.ID})[0]
+		if after := stored(t, store, j.ID); (got.Err != nil) != c.refused || after.Status != c.want || CanRequeue(&job.Job{
+			Status: job.StatusSkippedRules, AuditCategory: c.category, Reason: c.reason}) == c.refused {
+			t.Errorf("%s: requeue = %+v; job is %s %q", c.what, got, after.Status, after.Reason)
+		}
+	}
+}
+
 // A new master_cv.yaml sends back to matching the jobs the negative gate or
 // the coverage rejected; the auditor's rejections wait for requeue <id>, and a
 // job the rules now refuse becomes SKIPPED_RULES.

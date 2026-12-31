@@ -84,7 +84,7 @@ type Runner struct {
 	// SalaryFloor answers salary expectation questions (profile_rules.yaml).
 	SalaryFloor config.SalaryFloor
 
-	ExcludedCompanies []string
+	Rules *rules.Engine
 }
 
 // Outcome reports one attempt.
@@ -119,8 +119,10 @@ func (r *Runner) Apply(ctx context.Context, j *job.Job) Outcome {
 		}
 		return out
 	}
-	if name, excluded := rules.ExcludedCompany(r.ExcludedCompanies, &j.Posting); excluded {
-		return finish(job.StatusSkippedRules, rules.ExcludedReason(name))
+	if r.Rules != nil {
+		if d := r.Rules.EvaluateIgnoringAge(ctx, &j.Posting); !d.Accept {
+			return finish(job.StatusSkippedRules, d.Reason)
+		}
 	}
 	ch, chk := SelectChannel(j)
 	out.Channel = ch.Name
@@ -923,7 +925,12 @@ func (r *Runner) Daemon(ctx context.Context) (err error) {
 	}()
 	excluded := map[int64]bool{}
 	day := r.now().In(r.loc()).YearDay()
-	r.saveNextApplication(ctx, r.now())
+	next := r.plannedApplication(ctx)
+	r.saveNextApplication(ctx, next)
+	if d := next.Sub(r.now()); d > 0 {
+		r.log().Info("next application", "at", next.Format(time.Kitchen))
+		r.wait(ctx, d)
+	}
 	for ctx.Err() == nil {
 		if r.changed() {
 			r.log().Info("binary or configuration changed: restarting the daemon")
@@ -994,6 +1001,21 @@ func (r *Runner) Daemon(ctx context.Context) (err error) {
 var ErrRestart = errors.New("binary or configuration changed: exiting so launchd restarts the daemon")
 
 func (r *Runner) changed() bool { return r.Changed != nil && r.Changed() }
+
+func (r *Runner) plannedApplication(ctx context.Context) time.Time {
+	now := r.now()
+	latest := now.Add(time.Duration(r.App.MaxIntervalMinutes) * time.Minute)
+	at, _, err := r.Store.NextApplication(ctx)
+	used, usedErr := r.SubmittedToday(ctx)
+	if at.After(latest) && used < r.App.MaxPerDay {
+		at, err = r.Store.LastAttempt(ctx)
+		at = at.Add(time.Duration(r.App.MinIntervalMinutes) * time.Minute)
+	}
+	if errors.Join(err, usedErr) != nil || at.Before(now) || at.After(latest) {
+		return now
+	}
+	return at
+}
 
 func (r *Runner) saveNextApplication(ctx context.Context, at time.Time) {
 	if err := r.Store.SetNextApplication(ctx, at); err != nil {

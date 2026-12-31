@@ -7,6 +7,8 @@ import Observation
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var board: BoardModel?
     var resume: ResumeModel?
+    var settings: SettingsModel?
+    var search: SearchRulesModel?
 
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         if let resume, resume.hasChanges, let window = application.mainAppWindow {
@@ -15,10 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.performClose(nil)
             return .terminateCancel
         }
-        guard let board, board.hasUnsavedWork else { return .terminateNow }
+        guard board?.hasUnsavedWork == true || settings?.hasUnsavedWork == true || search?.hasUnsavedWork == true
+        else { return .terminateNow }
         Task {
-            let isSaved = await board.finish()
-            application.reply(toApplicationShouldTerminate: isSaved || quitsWithoutSaving(board))
+            await settings?.leave()
+            await search?.leave()
+            let isSaved = await board?.finish() ?? true
+            application.reply(toApplicationShouldTerminate: isSaved || board.map(quitsWithoutSaving) ?? true)
         }
         return .terminateLater
     }

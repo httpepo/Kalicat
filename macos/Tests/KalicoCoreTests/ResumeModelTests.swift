@@ -229,7 +229,7 @@ struct ResumeModelTests {
         try model.show(#require(model.problems[0].spot))
         #expect(model.section == .experience)
         #expect(model.focus == ResumeField(.text, of: bullet))
-        #expect(model.entry(in: model.draft.experience) == position.id)
+        #expect(model.chosen == position.id)
 
         try onSave("v2", cv)
         await model.save()
@@ -421,7 +421,7 @@ struct ResumeModelTests {
         let before = model.draft
         let position = before.experience[1]
         model.remove(position.id)
-        #expect(model.notice == .removed("Lumen Bank", before: before))
+        #expect(model.notice == .removed(position.id, name: "Lumen Bank", before: before))
         #expect(model.hasChanges)
 
         model.undoRemoval()
@@ -467,55 +467,161 @@ struct ResumeModelTests {
         #expect(model.draft.awards.map(\.id) == awards.dropFirst().map(\.id))
     }
 
+    @Test func aClearedEntryStaysWhileOneOfItsTextsIsInUse() async throws {
+        await model.refresh()
+        let spare = try #require(model.draft.experience.last)
+        model.focus = ResumeField(.text, of: spare.id)
+        model.draft.experience[id: spare.id].company = "K"
+        model.draft.experience[id: spare.id].company = ""
+        model.focus = ResumeField(.text, of: model.draft.experience[id: spare.id].bullets.last?.id)
+        #expect(model.draft.experience.contains { $0.id == spare.id })
+
+        model.focus = nil
+        #expect(!model.draft.experience.contains { $0.id == spare.id })
+    }
+
     @Test func returnGoesOnToTheNextItemAndToANewOne() async throws {
         await model.refresh()
         let awards = model.draft.awards
-        model.continueAfter(awards[0].id)
+        model.continueAfter(ResumeField(.text, of: awards[0].id))
         #expect(model.focus == ResumeField(.text, of: awards[1].id))
 
-        model.continueAfter(awards[1].id)
+        model.continueAfter(ResumeField(.text, of: awards[1].id))
         #expect(model.focus == ResumeField(.text, of: awards[2].id))
         #expect(model.isSpare(awards[2]))
-        model.continueAfter(awards[2].id)
+        model.continueAfter(ResumeField(.text, of: awards[2].id))
         #expect(model.focus == ResumeField(.text, of: awards[2].id))
     }
 
-    @Test func returnInAnEntryGoesOnToItsDetails() async {
+    @Test(arguments: [ResumeField.Place.document, .properties])
+    func returnInAnEntryGoesOnToItsDetailsInTheSamePlace(_ place: ResumeField.Place) async {
         await model.refresh()
         let (positions, projects) = (model.draft.experience, model.draft.projects)
-        model.section = .experience
-        model.continueAfter(positions[1].id)
-        #expect(model.focus == ResumeField(.title, of: positions[1].id))
-        #expect(model.entry(in: positions) == positions[1].id)
+        model.continueAfter(ResumeField(.text, of: positions[1].id, in: place))
+        #expect(model.focus == ResumeField(.title, of: positions[1].id, in: place))
+        #expect(model.chosen == positions[1].id)
 
         let bullets = positions[1].value.bullets
-        model.continueAfter(bullets[0].id)
+        model.continueAfter(ResumeField(.text, of: bullets[0].id))
         #expect(model.focus == ResumeField(.text, of: bullets[1].id))
 
-        model.section = .projects
-        model.continueAfter(projects[0].id)
-        #expect(model.focus == ResumeField(.role, of: projects[0].id))
+        model.continueAfter(ResumeField(.text, of: projects[0].id, in: place))
+        #expect(model.focus == ResumeField(.role, of: projects[0].id, in: place))
     }
 
-    @Test func theEntryBeingEditedIsTheOneShown() async throws {
+    @Test func returnGoesDownTheTextsOfTheDocument() async throws {
+        await model.refresh()
+        let (position, project, language) = (
+            model.draft.experience[0], model.draft.projects[0], model.draft.languages[0],
+        )
+        model.continueAfter(ResumeField(.title, of: position.id))
+        #expect(model.focus == ResumeField(.text, of: position.value.bullets[0].id))
+
+        model.continueAfter(ResumeField(.role, of: project.id))
+        #expect(model.focus == ResumeField(.summary, of: project.id))
+        model.continueAfter(ResumeField(.summary, of: project.id))
+        #expect(model.focus == ResumeField(.text, of: model.draft.projects[1].id))
+
+        model.continueAfter(ResumeField(.level, of: language.id))
+        #expect(model.focus == ResumeField(.text, of: model.draft.languages[1].id))
+    }
+
+    @Test func returnInTheLastDateGoesOnToWhatWasDone() async throws {
+        await model.refresh()
+        let position = model.draft.experience[2]
+        #expect(!model.continueAfter(ResumeField(.location, of: position.id, in: .properties)))
+        #expect(model.focus == nil)
+
+        #expect(model.continueAfter(ResumeField(.end, of: position.id, in: .properties)))
+        #expect(model.focus == ResumeField(.text, of: position.value.bullets.first?.id))
+    }
+
+    @Test func returnInASkillGoesOnToANewOne() async throws {
+        await model.refresh()
+        let skills = model.draft.skills
+        model.focus = ResumeField(.text, of: skills[7].id, in: .properties)
+        model.continueAfter(ResumeField(.text, of: skills[7].id, in: .properties))
+
+        #expect(model.focus == ResumeField(.text, of: skills[8].id, in: .properties))
+        #expect(model.chosen == skills[8].id)
+        #expect(model.isSpare(skills[8]))
+    }
+
+    @Test func theFirstExperienceIsTheOneChosenAtFirst() async throws {
+        await model.refresh()
+        #expect(model.chosen == model.draft.experience[0].id)
+        #expect(model.section == .experience)
+        #expect(model.sought == nil)
+
+        try onDisk("v2", with("experience", []))
+        await model.refresh()
+        #expect(model.chosen == nil)
+    }
+
+    @Test func theItemInUseIsTheOneChosen() async throws {
+        await model.refresh()
+        let (positions, skills) = (model.draft.experience, model.draft.skills)
+        model.focus = ResumeField(.text, of: positions[2].id)
+        #expect(model.chosen == positions[2].id)
+
+        model.focus = ResumeField(.text, of: positions[0].value.bullets[0].value.skills[0].id)
+        #expect(model.chosen == positions[0].id)
+
+        model.focus = ResumeField(.text, of: model.draft.awards[0].id)
+        #expect(model.chosen == positions[0].id)
+        #expect(model.section == .awards)
+
+        model.choose(skills[2].id)
+        #expect(model.chosen == skills[2].id)
+        #expect(model.section == .skills)
+        #expect(model.focus == nil)
+
+        model.focus = ResumeField(.email)
+        #expect(model.chosen == nil)
+        #expect(model.section == .personal)
+    }
+
+    @Test func aNeighborIsChosenWhenTheChosenItemIsRemoved() async throws {
         await model.refresh()
         let positions = model.draft.experience
-        model.section = .experience
-        #expect(model.entry(in: positions) == positions[0].id)
+        model.focus = ResumeField(.title, of: positions[1].id, in: .properties)
+        model.removeCurrentItem()
+        #expect(model.chosen == positions[2].id)
+        #expect(model.focus == nil)
 
-        model.focus = ResumeField(.text, of: positions[2].id)
-        model.focus = ResumeField(.text, of: positions[2].value.bullets[0].id)
-        #expect(model.entry(in: model.draft.experience) == positions[2].id)
+        model.removeCurrentItem()
+        #expect(model.chosen == positions[0].id)
 
-        model.focus = ResumeField(.text, of: model.draft.experience.last?.id)
-        #expect(model.entry(in: model.draft.experience) == positions[2].id)
+        model.choose(model.draft.languages[0].id)
+        model.remove(positions[0].id)
+        #expect(model.chosen == model.draft.languages[0].id)
+    }
 
-        let spare = try #require(model.draft.experience.last).id
-        model.draft.experience[id: spare].company = "K"
-        #expect(model.entry(in: model.draft.experience) == spare)
+    @Test func anUndoneRemovalIsChosenAndComesIntoView() async throws {
+        await model.refresh()
+        let positions = model.draft.experience
+        model.choose(positions[2].id)
+        model.removeCurrentItem()
+        model.undoRemoval()
 
-        model.remove(spare)
-        #expect(model.entry(in: model.draft.experience) == positions[0].id)
+        #expect(model.chosen == positions[2].id)
+        #expect(model.sought == .item(positions[2].id))
+    }
+
+    @Test func theKeyboardMovesTheItemInUseOrTheChosenOne() async throws {
+        await model.refresh()
+        let (positions, titles) = (model.draft.experience, model.draft.titles)
+        model.moveCurrentItem(by: 1)
+        #expect(model.draft.experience.prefix(2).map(\.id) == [positions[1].id, positions[0].id])
+        #expect(model.sought == .item(positions[0].id))
+
+        model.focus = ResumeField(.text, of: titles[0].id)
+        model.moveCurrentItem(by: 1)
+        #expect(model.draft.titles.prefix(2).map(\.id) == [titles[1].id, titles[0].id])
+
+        model.focus = ResumeField(.summary)
+        model.removeCurrentItem()
+        #expect(model.notice == nil)
     }
 
     @Test func openingTheSkillsStartsANewOne() async {
@@ -523,6 +629,56 @@ struct ResumeModelTests {
         model.show(.skills)
 
         #expect(model.section == .skills)
-        #expect(model.focus == ResumeField(.text, of: model.draft.skills.last?.id))
+        #expect(model.focus == ResumeField(.text, of: model.draft.skills.last?.id, in: .properties))
+        #expect(model.sought == model.draft.skills.last.map { .item($0.id) })
+    }
+
+    @Test func whatIsAskedForComesIntoView() async throws {
+        await model.refresh()
+        let position = model.draft.experience[1]
+        model.show(.education)
+        #expect(model.section == .education)
+        #expect(model.sought == .section(.education))
+        #expect(model.chosen == model.draft.experience[0].id)
+
+        model.show(ResumeSpot(section: .experience, entry: position.id))
+        #expect(model.sought == .item(position.id))
+        #expect(model.chosen == position.id)
+
+        let email = ResumeSpot(section: .personal, field: ResumeField(.email))
+        model.show(email)
+        model.sought = nil
+        model.show(email)
+        #expect(model.sought == .field(ResumeField(.email)))
+
+        model.focus = ResumeField(.city, in: .properties)
+        #expect(model.sought == .section(.personal))
+    }
+
+    @Test func aSkillThatJobsAskForIsAddedOnce() async throws {
+        await model.refresh()
+        let status = try quietStatus(["missing_skills": [
+            ["name": "Kotlin", "jobs": 12], ["name": "swift", "jobs": 3], ["name": "SPM", "jobs": 1],
+        ]])
+        #expect(model.missing(status.missingSkills).map(\.jobsText) == ["12 vagas", "1 vaga"])
+
+        model.addSkill("Kotlin")
+        let kotlin = model.draft.skills[8]
+        #expect(kotlin.value.name == "Kotlin")
+        #expect(model.chosen == kotlin.id)
+        #expect(model.sought == .item(kotlin.id))
+        #expect(model.missing(status.missingSkills).map(\.name) == ["SPM"])
+        #expect(model.hasChanges)
+    }
+
+    @Test func aFullNameLeftEmptyIsNoFullName() async throws {
+        await model.refresh()
+        model.focus = ResumeField(.fullName)
+        model.draft.personal.fullName = ""
+        #expect(model.draft.personal.fullName.isEmpty)
+
+        model.focus = nil
+        #expect(model.draft.personal.fullName == "Ana Souza")
+        #expect(model.draft.personal.name == nil)
     }
 }

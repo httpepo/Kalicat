@@ -158,7 +158,7 @@ func (info Info) InCountry(name string) bool {
 // InRegion matches a config region name. Countries count toward the regions
 // they belong to (Portugal is in Europe, Brazil is in LATAM and the Americas).
 func (info Info) InRegion(region string) bool {
-	tag := regionTag(region)
+	tag := RegionTag(region)
 	switch tag {
 	case "":
 		return false
@@ -189,7 +189,7 @@ func (info Info) InRegion(region string) bool {
 	return false
 }
 
-func regionTag(region string) string {
+func RegionTag(region string) string {
 	switch textutil.Normalize(region) {
 	case "europe", "eu", "european union":
 		return "europe"
@@ -219,7 +219,7 @@ func inRegion(code, tag string) bool {
 }
 
 // IsKnownRegion reports whether a config region name is understood.
-func IsKnownRegion(region string) bool { return regionTag(region) != "" }
+func IsKnownRegion(region string) bool { return RegionTag(region) != "" }
 
 // HasRemoteWord reports whether free text mentions remote work.
 func HasRemoteWord(s string) bool {

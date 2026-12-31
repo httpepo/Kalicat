@@ -145,13 +145,19 @@ func (s *Store) TouchJob(ctx context.Context, id int64) error {
 }
 
 // Reopen puts a job the rules had skipped back in the pipeline (status NEW)
-// with the language, region and application e-mail of the new evaluation.
+// with the text, language, region and application e-mail of the new evaluation,
+// without the audit of its old text.
 func (s *Store) Reopen(ctx context.Context, j *job.Job) error {
 	now := s.Now().Unix()
-	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET status = ?, reason = '', language = ?, region = ?, apply_email = ?,
-		last_seen_at = ?, updated_at = ? WHERE id = ?`, string(job.StatusNew), j.Language, j.Region, j.ApplyEmail, now, now, j.ID)
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET status = ?, reason = '', title = ?, location = ?, locations_json = ?,
+		countries_json = ?, workplace = ?, description_html = ?, description = ?, requirements = ?, company_info = ?,
+		salary = ?, tags_json = ?, language = ?, region = ?, apply_email = ?, audit_category = '', audit_json = '',
+		last_seen_at = ?, updated_at = ? WHERE id = ?`,
+		string(job.StatusNew), j.Title, j.Location, encodeList(j.Locations), encodeList(j.Countries), string(j.Workplace),
+		j.DescriptionHTML, j.Description, j.Requirements, j.CompanyInfo, j.Salary, encodeList(j.Tags), j.Language, j.Region,
+		j.ApplyEmail, now, now, j.ID)
 	if err == nil {
-		j.Status, j.Reason = job.StatusNew, ""
+		j.Status, j.Reason, j.AuditCategory, j.AuditJSON = job.StatusNew, "", "", ""
 	}
 	return err
 }
@@ -324,6 +330,7 @@ type UnsentJob struct {
 	Reason                           string
 	Company, Title, Location, Source string
 	ApplyURL, URL, ApplyEmail        string
+	AuditCategory                    string
 	PostedAt                         time.Time
 }
 
@@ -337,7 +344,7 @@ func (s *Store) UnsentJobs(ctx context.Context, since time.Time, statuses, atAny
 		args = append(args, string(st))
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, status, reason, company, title, location, source, apply_url, url, apply_email,
-		`+effectivePublished+` AS posted_at FROM jobs WHERE status IN (`+placeholders(len(statuses))+`)
+		audit_category, `+effectivePublished+` AS posted_at FROM jobs WHERE status IN (`+placeholders(len(statuses))+`)
 		AND (first_seen_at >= ? OR status IN (`+placeholders(len(atAnyAge))+`)) ORDER BY posted_at DESC, id DESC`, args...)
 	if err != nil {
 		return nil, err
@@ -349,7 +356,7 @@ func (s *Store) UnsentJobs(ctx context.Context, since time.Time, statuses, atAny
 		var status string
 		var posted int64
 		if err := rows.Scan(&j.ID, &status, &j.Reason, &j.Company, &j.Title, &j.Location, &j.Source, &j.ApplyURL, &j.URL,
-			&j.ApplyEmail, &posted); err != nil {
+			&j.ApplyEmail, &j.AuditCategory, &posted); err != nil {
 			return nil, err
 		}
 		j.Status, j.PostedAt = job.Status(status), time.Unix(posted, 0)

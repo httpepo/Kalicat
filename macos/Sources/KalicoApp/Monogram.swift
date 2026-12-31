@@ -2,18 +2,23 @@ import SwiftUI
 
 struct Monogram: View {
     let name: String
+    var size: CGFloat = 26
+    var isOnGlow = false
+    @Environment(\.textScale) private var scale
 
     var body: some View {
+        let inks = isOnGlow ? (fill: Ink.onAccent, letter: Ink.onAccentMark) : Ink.monograms[place]
+        let size = size * scale
         Text(name.prefix(1).uppercased())
-            .font(.system(size: 13, weight: .semibold, design: .rounded))
-            .foregroundStyle(.white)
-            .frame(width: 26, height: 26)
-            .background(Color(hue: hue, saturation: 0.5, brightness: 0.72), in: .rect(cornerRadius: 7))
+            .font(.system(size: size / 2, weight: .bold, design: .rounded))
+            .foregroundStyle(inks.letter)
+            .frame(width: size, height: size)
+            .background(inks.fill, in: .rect(cornerRadius: size * 0.27))
             .accessibilityHidden(true)
     }
 
-    private var hue: Double {
-        let code = name.unicodeScalars.reduce(7) { $0 &* 31 &+ Int($1.value) }
-        return Double(code.magnitude % 360) / 360
+    private var place: Int {
+        let code = name.unicodeScalars.reduce(into: UInt32(7)) { $0 = $0 &* 31 &+ $1.value }
+        return Int(code) % Ink.monograms.count
     }
 }

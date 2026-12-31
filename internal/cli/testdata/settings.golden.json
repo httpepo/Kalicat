@@ -1,0 +1,30 @@
+{
+  "alerts": {
+    "email": true,
+    "mac_notification": true
+  },
+  "application": {
+    "company_cooldown_days": 120,
+    "keep_awake": true,
+    "max_interval_minutes": 40,
+    "max_per_day": 20,
+    "min_interval_minutes": 20
+  },
+  "browser": {
+    "chrome_path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "found": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  },
+  "llm": {
+    "base_url": "http://127.0.0.1:9",
+    "chat_model": "gemma-4-12B-it-oQ4e-mtp",
+    "has_key": true,
+    "reranker_url": "",
+    "timeout_seconds": 300
+  },
+  "mail": {
+    "address": "ana.vagas@example.org",
+    "has_password": true,
+    "is_configured": true
+  },
+  "schema": 1
+}

@@ -65,7 +65,11 @@ struct ResumeProblemTests {
             section: .experience, entry: position.id, field: ResumeField(.text, of: bullet.id),
         ))
         #expect(ResumeProblem("projects[1].url must start with https://", in: resume).spot == ResumeSpot(
-            section: .projects, entry: project.id, field: ResumeField(.url, of: project.id),
+            section: .projects, entry: project.id, field: ResumeField(.url, of: project.id, in: .properties),
+        ))
+        #expect(ResumeProblem("skills[3].name is empty", in: resume).spot == ResumeSpot(
+            section: .skills, entry: resume.skills[3].id,
+            field: ResumeField(.text, of: resume.skills[3].id, in: .properties),
         ))
         #expect(ResumeProblem("personal.email must be a real address", in: resume).spot == ResumeSpot(
             section: .personal, field: ResumeField(.email),
@@ -108,7 +112,7 @@ struct ResumeProblemTests {
         let problem = ResumeProblem(#"skill "C \"sharp\" \\ é" is listed twice"#, in: resume)
 
         #expect(problem.text == #"A habilidade C "sharp" \ é aparece duas vezes."#)
-        #expect(problem.spot?.field == ResumeField(.text, of: resume.skills[7].id))
+        #expect(problem.spot?.field == ResumeField(.text, of: resume.skills[7].id, in: .properties))
     }
 
     @Test(arguments: [

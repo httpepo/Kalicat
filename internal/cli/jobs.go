@@ -96,6 +96,7 @@ commands each job accepts: requeue, mark-applied or both.`,
 	}
 	cmd.Flags().IntVar(&days, "days", 30, "list the jobs first seen in this many days")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the list as JSON")
+	cmd.AddCommand(newJobsShowCmd(g))
 	return cmd
 }
 
@@ -139,12 +140,12 @@ func buildJobs(ctx context.Context, a *app.App, days int) (*jobsReport, error) {
 			return unsentJob{ID: j.ID, Status: j.Status, Group: jobGroups[j.Status], Company: j.Company, Title: j.Title,
 				Location: j.Location, Source: j.Source, Link: firstNonEmpty(j.ApplyURL, j.URL, j.ApplyEmail),
 				PostedAt: in(j.PostedAt), Reason: j.Reason, AfterSubmit: applicator.Unconfirmed(j.Reason),
-				Actions: jobActions(j.Status)}
+				Actions: jobActions(&job.Job{Status: j.Status, AuditCategory: j.AuditCategory, Reason: j.Reason})}
 		})}, nil
 }
 
-func jobActions(st job.Status) []jobAction {
-	if applicator.CanRequeue(st) {
+func jobActions(j *job.Job) []jobAction {
+	if applicator.CanRequeue(j) {
 		return []jobAction{actionRequeue, actionMarkApplied}
 	}
 	return []jobAction{actionMarkApplied}
