@@ -312,4 +312,5 @@ history stay in `~/Library/Application Support/Kalico`.
 Kalicat is free software under the [GNU General Public License v3.0](LICENSE). You can use, study, share and
 change it. A changed version that you distribute must stay under the same license and come with its source code.
 The Gabarito font keeps its own license, the SIL Open Font License 1.1, in
-[macos/Bundle/Fonts/OFL.txt](macos/Bundle/Fonts/OFL.txt).
+[macos/Bundle/Fonts/OFL.txt](macos/Bundle/Fonts/OFL.txt). `Kalicat.app` carries these licenses and the ones of the
+libraries inside it, in `Contents/Resources`.

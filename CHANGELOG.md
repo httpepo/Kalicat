@@ -6,10 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
-
-- The source code under the GNU General Public License v3.0.
-
 ## [1.0.0] - 2026-12-31
 
 The first version, with everything that Kalicat does today.
@@ -75,6 +71,10 @@ The first version, with everything that Kalicat does today.
 #### Your data
 
 - The jobs and the history stay in a SQLite file on your Mac, the AI runs in oMLX, and the passwords stay in the Keychain. Kalicat has no account to create and uses no paid service.
+
+#### The license
+
+- The source code under the GNU General Public License v3.0. The app carries it, with the licenses of the libraries inside.
 
 ### Known gaps
 

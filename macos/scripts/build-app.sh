@@ -42,6 +42,21 @@ sign() {
   fi
 }
 
+third_party_notices() {
+  local go_license module version folder
+  go_license="$(go env GOROOT)/LICENSE"
+  [[ -f "$go_license" ]] || go_license="${go_license:h:h}/LICENSE"
+  print "Kalicat carries the software below. Each part keeps its own license."
+  print "\n\n=== The Go standard library ===\n"
+  cat "$go_license"
+  CGO_ENABLED=0 go list -C "$ROOT" -deps -f \
+    '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/job-engine |
+    sort -u | while read -r module version folder; do
+      print "\n\n=== $module $version ===\n"
+      cat "$folder"/(LICENSE|LICENCE|COPYING|NOTICE)*
+    done
+}
+
 make -C "$ROOT" build
 swift build -c release --package-path "$MACOS" --product Kalicat
 BIN="$(swift build -c release --package-path "$MACOS" --show-bin-path)"
@@ -53,6 +68,8 @@ cp "$ROOT/bin/job-engine" "$CONTENTS/Helpers/job-engine"
 cp "$ROOT"/config/*.example.yaml "$CONTENTS/Resources/config/"
 cp "$ROOT/config/templates/ats_resume.typ" "$CONTENTS/Resources/config/templates/"
 cp -R "$MACOS/Bundle/Fonts" "$CONTENTS/Resources/Fonts"
+cp "$ROOT/LICENSE" "$CONTENTS/Resources/LICENSE"
+third_party_notices > "$CONTENTS/Resources/THIRD_PARTY_NOTICES.txt"
 cp "$MACOS/Bundle/Info.plist" "$INFO"
 plutil -replace CFBundleShortVersionString -string "${VERSION#v}" "$INFO"
 plutil -replace CFBundleVersion -string "$VERSION" "$INFO"
