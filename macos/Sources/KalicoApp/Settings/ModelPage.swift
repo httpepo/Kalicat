@@ -15,9 +15,7 @@ struct ModelPage: View {
                 ServerCard(health: ModelHealth(server, current.model), settings: current.model)
                 models(current.model)
                 SettingGroup(title: "Conexão") {
-                    AddressRow(title: "Endereço", address: current.model.baseUrl) {
-                        settings.change(.modelAddress($0))
-                    }
+                    AddressRow(title: "Endereço", address: current.model.baseUrl) { .modelAddress($0) }
                     .tellsRefusal(of: .modelAddress)
                     KeyRow(model: model, hasKey: current.model.hasKey)
                     SettingRow(
@@ -261,9 +259,7 @@ private struct SecondModelRows: View {
                 title: "Endereço do segundo modelo",
                 detail: address.isEmpty ? "Ele só entra em uso depois que você escrever o endereço." : nil,
                 address: address, example: "http://127.0.0.1:8080",
-            ) {
-                settings.change(.rerankerAddress($0))
-            }
+            ) { .rerankerAddress($0) }
         }
     }
 }

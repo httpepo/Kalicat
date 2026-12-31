@@ -160,4 +160,18 @@ struct SettingsModelTests {
         await model.finish()
         #expect(fake.calls == before)
     }
+
+    @Test func leavingSendsTheAddressStillBeingTyped() async throws {
+        let model = try await model(calm: .seconds(3600))
+        #expect(!model.hasUnsavedWork)
+        model.typed = .modelAddress("http://127.0.0.1:9000")
+        #expect(model.hasUnsavedWork)
+
+        await model.finish()
+        #expect(fake.changes.isEmpty)
+
+        await model.leave()
+        #expect(fake.changes == ["llm.base_url=http://127.0.0.1:9000"])
+        #expect(!model.hasUnsavedWork)
+    }
 }

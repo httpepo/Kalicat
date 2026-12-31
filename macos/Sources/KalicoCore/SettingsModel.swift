@@ -17,6 +17,7 @@ public final class SettingsModel {
     public private(set) var refusal: Refusal?
     public private(set) var readError: EngineError?
 
+    @ObservationIgnored public var typed: SettingChange?
     @ObservationIgnored private let engine: EngineClient
     @ObservationIgnored private let home: KalicoHome
     @ObservationIgnored private let calm: Duration
@@ -35,11 +36,12 @@ public final class SettingsModel {
     }
 
     public var hasUnsavedWork: Bool {
-        !pending.isEmpty
+        !pending.isEmpty || typed != nil
     }
 
     public func change(_ change: SettingChange) {
         refusal = nil
+        typed = nil
         pending.removeAll { $0.subject == change.subject }
         pending.append(change)
         waiting?.cancel()
@@ -50,9 +52,16 @@ public final class SettingsModel {
         }
     }
 
+    public func leave() async {
+        if let typed {
+            change(typed)
+        }
+        await finish()
+    }
+
     public func finish() async {
         waiting?.cancel()
-        guard hasUnsavedWork else { return }
+        guard !pending.isEmpty else { return }
         isSendDue = true
         await refresh()
     }

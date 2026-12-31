@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard board?.hasUnsavedWork == true || settings?.hasUnsavedWork == true || search?.hasChanges == true
         else { return .terminateNow }
         Task {
-            await settings?.finish()
+            await settings?.leave()
             await search?.save()
             let isSaved = await board?.finish() ?? true
             application.reply(toApplicationShouldTerminate: isSaved || board.map(quitsWithoutSaving) ?? true)

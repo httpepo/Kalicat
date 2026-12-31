@@ -6,20 +6,22 @@ struct AddressRow: View {
     var detail: String?
     let address: String
     var example = ""
-    let save: (String) -> Void
+    let change: (String) -> SettingChange
     @State private var text: String
     @State private var hasProblem = false
     @FocusState private var isFocused: Bool
+    @Environment(SettingsModel.self) private var settings
     @Environment(\.textScale) private var scale
 
     init(
-        title: String, detail: String? = nil, address: String, example: String = "", save: @escaping (String) -> Void,
+        title: String, detail: String? = nil, address: String, example: String = "",
+        change: @escaping (String) -> SettingChange,
     ) {
         self.title = title
         self.detail = detail
         self.address = address
         self.example = example
-        self.save = save
+        self.change = change
         text = address
     }
 
@@ -43,7 +45,10 @@ struct AddressRow: View {
                     .underRowText()
             }
         }
-        .onChange(of: text) { hasProblem = false }
+        .onChange(of: text) {
+            hasProblem = false
+            settings.typed = isReady ? change(typed) : nil
+        }
         .onChange(of: isFocused) {
             if !isFocused {
                 finish()
@@ -57,13 +62,19 @@ struct AddressRow: View {
         .onDisappear(perform: finish)
     }
 
+    private var typed: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isReady: Bool {
+        typed != address && EngineSettings.Model.isAddress(typed)
+    }
+
     private func finish() {
-        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard typed != address else { return }
-        if EngineSettings.Model.isAddress(typed) {
-            save(typed)
+        if isReady {
+            settings.change(change(typed))
         } else {
-            hasProblem = true
+            hasProblem = typed != address
         }
     }
 }
