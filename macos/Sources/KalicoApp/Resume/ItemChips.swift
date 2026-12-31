@@ -1,3 +1,4 @@
+import AppKit
 import KalicoCore
 import SwiftUI
 
@@ -62,7 +63,11 @@ private struct ChipRemoval: View {
     let width: CGFloat
 
     var body: some View {
-        Button("Remover \(part.item.name)", systemImage: "xmark") { part.resume.remove(part.id) }
+        Button("Remover \(part.item.name)", systemImage: "xmark") {
+            if !NSApplication.shared.isSecondClick {
+                part.resume.remove(part.id)
+            }
+        }
             .labelStyle(.iconOnly)
             .symbolSize(6, .bold)
             .buttonStyle(.plain)

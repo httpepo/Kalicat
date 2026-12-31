@@ -44,7 +44,7 @@ struct PillButtonStyle: PrimitiveButtonStyle {
     let height: CGFloat?
 
     func makeBody(configuration: Configuration) -> some View {
-        Button(configuration)
+        FirstClickButton(configuration: configuration)
             .buttonStyle(PillLook(style: self))
             .focusRing(.capsule)
     }
@@ -147,7 +147,7 @@ struct IconButtonStyle: PrimitiveButtonStyle {
     var size: CGFloat = 24
 
     func makeBody(configuration: Configuration) -> some View {
-        Button(configuration)
+        FirstClickButton(configuration: configuration)
             .buttonStyle(IconLook(size: size))
             .focusRing(.circle)
     }
