@@ -92,7 +92,7 @@ func (r *rulesReport) pay(currency string, amount int) {
 			return
 		}
 	}
-	r.MonthlySalary = append(r.MonthlySalary, monthlyPay{currency, amount})
+	r.MonthlySalary = append(r.MonthlySalary, monthlyPay{Currency: currency, Amount: amount})
 }
 
 func (r *rulesReport) on() []string {
@@ -106,7 +106,10 @@ func (r *rulesReport) on() []string {
 }
 
 func TestRulesShowGolden(t *testing.T) {
-	dir, _ := rulesProject(t, without("      - region: \"Europe\"\n        allowed_languages: [\"en\"]                  # Europe: English-language postings only\n"))
+	dir, _ := rulesProject(t, func(rules string) string {
+		return strings.NewReplacer(`- region: "Europe"`, "- region: \"Europe\"\n        disabled: true",
+			"  required: true\n  required_for: []\n", "  required: false\n  required_for: [\"BRL\"]\n").Replace(rules)
+	})
 	out, _, err := runInput(t, dir, "", "rules", "show", "--json")
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +123,8 @@ func TestRulesShowText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Swift, iOS, SwiftUI", "Portugal", "Recife", "BRL 13000"} {
+	for _, want := range []string{"Swift, iOS, SwiftUI", "Portugal", "Recife", "BRL 13000", "USD 6000 (16667 on-site)",
+		"only the companies of its list", "only with visa sponsorship"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("rules show lacks %q:\n%s", want, out)
 		}
@@ -165,7 +169,8 @@ func TestRulesSetChangesOnlyWhatChanged(t *testing.T) {
 	}
 	want := strings.NewReplacer(
 		`must_have_any: ["Swift", "iOS", "SwiftUI", "UIKit", "macOS", "watchOS"]`, `must_have_any: ["Swift", "iOS", "visionOS"]`,
-		"      - country: \"Portugal\"\n        allowed_languages: [\"pt\", \"en\"]\n", "",
+		"      - country: \"Portugal\"\n        allowed_languages: [\"pt\", \"en\"]\n",
+		"      - country: \"Portugal\"\n        allowed_languages: [\"pt\", \"en\"]\n        disabled: true\n",
 		"BRL: 156000 ", "BRL: 120000 ",
 		"USD: 72000 ", "USD: 84000 ",
 		`        block_terms: ["US Citizen Only", "Security Clearance"]
@@ -236,18 +241,43 @@ func TestRulesSetGivesAPlaceTheBestEntryItKnows(t *testing.T) {
 	}
 }
 
-func TestRulesSetPutsBackTheEntryThatWasTurnedOff(t *testing.T) {
-	const mine = "\n      - country: \"Brazil\"\n        block_terms: [\"PJ\"]\n        only_large_companies: true\n        large_company_whitelist: [\"acme\", \"globex\"]\n"
+func TestRulesSetKeepsTheEntryOfAPlaceTurnedOff(t *testing.T) {
+	const mine = "\n      - country: \"Brazil\"   # not PJ\n        block_terms: [\"PJ\"]\n        only_large_companies: true\n        large_company_whitelist: [\"acme\", \"globex\"]\n"
 	dir, _ := rulesProject(t, func(rules string) string { return strings.Replace(rules, "\n"+brazilsEntry, mine, 1) })
+	for amount := range keptCopies + 2 {
+		r := showRules(t, dir)
+		r.turn(t, "remote:Brazil", false)
+		r.pay("BRL", 9000+amount)
+		if _, err := setRules(t, dir, r); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, on := range []bool{false, true} {
 		r := showRules(t, dir)
 		r.turn(t, "remote:Brazil", on)
 		if _, err := setRules(t, dir, r); err != nil {
 			t.Fatal(err)
 		}
-		if got := cvText(t, filepath.Join(dir, rulesFile)); strings.Contains(got, mine) != on {
+		want := fmt.Sprintf("%s        disabled: %v\n", mine, !on)
+		if got := cvText(t, filepath.Join(dir, rulesFile)); !strings.Contains(got, want) {
 			t.Errorf("Brazil turned on %v:\n%s", on, got)
 		}
+	}
+}
+
+func TestRulesSetLeavesAnEntryDisabledByHandAlone(t *testing.T) {
+	const two = "\n      - country: \"Brazil\"\n        block_terms: [\"PJ\"]\n      - country: \"Brazil\"\n        only_large_companies: true\n        large_company_whitelist: [\"acme\"]\n        disabled: true\n"
+	dir, _ := rulesProject(t, func(rules string) string { return strings.Replace(rules, "\n"+brazilsEntry, two, 1) })
+	r := showRules(t, dir)
+	if i := slices.IndexFunc(r.Places, func(p place) bool { return p.ID == "remote:Brazil" }); !r.Places[i].IsOn || r.Places[i].LargeCompaniesOnly {
+		t.Errorf("Brazil = %+v, want it on for any company", r.Places[i])
+	}
+	r.pay("BRL", 9000)
+	if _, err := setRules(t, dir, r); err != nil {
+		t.Fatal(err)
+	}
+	if got := cvText(t, filepath.Join(dir, rulesFile)); !strings.Contains(got, two) {
+		t.Errorf("the two entries of Brazil changed:\n%s", got)
 	}
 }
 
@@ -307,8 +337,8 @@ func TestRulesKnowAPlaceByAnyOfItsNames(t *testing.T) {
 	if got := showRules(t, dir).on(); len(got) != 4 {
 		t.Errorf("places on after three were turned off = %v", got)
 	}
-	if got := cvText(t, filepath.Join(dir, rulesFile)); strings.Contains(got, "Brasil") || strings.Contains(got, "region: \"Anywhere\"") || strings.Contains(got, "Récife") {
-		t.Errorf("an entry stayed:\n%s", got)
+	if got := strings.Count(cvText(t, filepath.Join(dir, rulesFile)), "disabled: true"); got != 3 {
+		t.Errorf("%d entries are disabled, want 3", got)
 	}
 }
 
@@ -325,6 +355,7 @@ func TestRulesSetPay(t *testing.T) {
 		"a new currency":              {"{remote: {USD: 72000}, onsite: {}}", "BRL", 10000, "{remote: {USD: 72000, BRL: 120000}, onsite: {BRL: 120000}}"},
 		"a floor taken away":          {"{remote: {BRL: 156000}, onsite: {BRL: 156000}}", "BRL", 0, "{remote: {BRL: 0}, onsite: {BRL: 0}}"},
 		"no floor stays no floor":     {"{remote: {USD: 72000}}", "BRL", 0, "{remote: {USD: 72000}}"},
+		"a floor back after zero":     {"{remote: {GBP: 0}, onsite: {USD: 200000}}", "GBP", 5500, "{remote: {GBP: 66000}, onsite: {USD: 200000}}"},
 		"the rounded amount it shows": {"{remote: {EUR: 100000}}", "EUR", 8333, "{remote: {EUR: 100000}}"},
 	} {
 		dir, _ := rulesProject(t, func(string) string {

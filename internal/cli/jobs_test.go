@@ -332,7 +332,7 @@ func jobsToActOn(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"config/profile_rules.yaml": "freshness: {same_day_only: true}\nstack_rules: {must_have_any: [\"Swift\"]}\n",
+		"config/profile_rules.yaml": "freshness: {same_day_only: true}\nworkplace_rules: {remote: {allowed_regions: [{region: Worldwide}]}}\nstack_rules: {must_have_any: [\"Swift\"]}\n",
 		"config/master_cv.yaml":     "personal: {name: \"Ana Souza\", email: \"ana@souza.test\"}\nskills: [{name: \"Swift\"}]\n",
 	} {
 		writeFile(t, filepath.Join(dir, name), content, 0o600)

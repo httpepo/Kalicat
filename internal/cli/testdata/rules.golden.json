@@ -13,7 +13,8 @@
       "id": "remote:Brazil",
       "kind": "remote",
       "name": "Brazil",
-      "is_on": true
+      "is_on": true,
+      "large_companies_only": true
     },
     {
       "id": "remote:Worldwide",
@@ -55,21 +56,27 @@
       "id": "onsite:San Francisco",
       "kind": "onsite",
       "name": "San Francisco",
-      "is_on": true
+      "is_on": true,
+      "needs_visa": true
     }
   ],
   "monthly_salary": [
     {
       "currency": "BRL",
-      "amount": 13000
+      "amount": 13000,
+      "is_required": true
     },
     {
       "currency": "USD",
-      "amount": 6000
+      "amount": 6000,
+      "onsite": 16667,
+      "is_required": false
     },
     {
       "currency": "EUR",
-      "amount": 6000
+      "amount": 6000,
+      "onsite": 11667,
+      "is_required": false
     }
   ]
 }

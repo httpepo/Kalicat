@@ -18,15 +18,17 @@ func exampleRules(t *testing.T) string {
 }
 
 func editRules(source string, changes ...func(*ProfileRules)) (string, error) {
-	var steps []func(*ProfileRules) error
 	for _, change := range changes {
-		steps = append(steps, func(r *ProfileRules) error {
+		edited, err := EditProfileRules([]byte(source), func(r *ProfileRules) error {
 			change(r)
 			return nil
 		})
+		if err != nil {
+			return "", err
+		}
+		source = string(edited)
 	}
-	edited, err := EditProfileRules([]byte(source), steps...)
-	return string(edited), err
+	return source, nil
 }
 
 func remoteIn(names ...string) func(RemoteRegion) bool {
@@ -54,6 +56,10 @@ func TestEditProfileRulesChangesOnlyTheLinesOfTheEdit(t *testing.T) {
 		{"a floor removed", []func(*ProfileRules){func(r *ProfileRules) { r.SalaryFloor.Remote["USD"] = 0 }}, `
 -    USD: 72000     # US$ 6k/month
 +    USD: 0     # US$ 6k/month`},
+		{"a place turned off keeps its entry and its comments", []func(*ProfileRules){func(r *ProfileRules) {
+			(*remote(r))[2].Disabled = true
+		}}, `
++        disabled: true`},
 		{"new currencies, one with a long number", []func(*ProfileRules){func(r *ProfileRules) {
 			r.SalaryFloor.Remote["GBP"], r.SalaryFloor.Onsite["JPY"] = 60000.5, 12000000
 		}}, `

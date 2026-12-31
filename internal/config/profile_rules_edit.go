@@ -1,15 +1,12 @@
 package config
 
-func EditProfileRules(data []byte, changes ...func(*ProfileRules) error) ([]byte, error) {
-	for _, change := range changes {
-		edited, err := editYAML(ProfileRulesFile, data, change)
-		if err != nil {
-			return nil, err
-		}
-		data = edited
-	}
-	if _, err := parseProfileRules(ProfileRulesFile, data); err != nil {
+func EditProfileRules(data []byte, change func(*ProfileRules) error) ([]byte, error) {
+	edited, err := editYAML(ProfileRulesFile, data, change)
+	if err != nil {
 		return nil, err
 	}
-	return data, nil
+	if _, err := parseProfileRules(ProfileRulesFile, edited); err != nil {
+		return nil, err
+	}
+	return edited, nil
 }
