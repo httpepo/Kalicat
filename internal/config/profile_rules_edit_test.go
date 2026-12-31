@@ -152,6 +152,10 @@ workplace_rules:
 	if err != nil || !strings.Contains(more, "# home") || !strings.Contains(more, "# anywhere") || !strings.Contains(more, `{country: "Portugal"}`) {
 		t.Errorf("both off and one more place: %v\n%s", err, more)
 	}
+	bare := strings.Replace(strings.SplitAfter(source, "allowed_regions: ")[0], "allowed_regions: ", "allowed_regions: [country: Brazil]\n", 1)
+	if got, err := editRules(bare, turn(true)); err != nil || !strings.Contains(got, `[{country: "Brazil", disabled: true}]`) {
+		t.Errorf("an entry without braces: %v\n%s", err, got)
+	}
 }
 
 func TestEditProfileRulesTakesTheMarkOutOfAPlaceTurnedOn(t *testing.T) {
