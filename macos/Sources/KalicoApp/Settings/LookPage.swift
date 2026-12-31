@@ -49,9 +49,9 @@ private struct ThemeOption: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-            .focusRing(.rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
+        .focusRing(.rect(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(theme.title). \(theme.detail)")
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
