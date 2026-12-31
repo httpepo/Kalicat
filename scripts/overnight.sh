@@ -1,5 +1,5 @@
 #!/bin/bash
-# Kalico — unattended first start.
+# Kalicat — unattended first start.
 #
 # Waits until typst and pdftotext are installed, oMLX is running and
 # config/READY exists (written once the personal configs are in place), then
@@ -14,7 +14,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p data/logs
-echo "Kalico: running in the background — progress in data/logs/overnight.log. Leave this window open."
+echo "Kalicat: running in the background — progress in data/logs/overnight.log. Leave this window open."
 exec >>data/logs/overnight.log 2>&1
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/local/go/bin:$PATH"
 log() { echo "$(date '+%F %T') $*"; }

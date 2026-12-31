@@ -1,4 +1,4 @@
-# Kalico — job-engine
+# Kalicat — job-engine
 
 BINARY    := job-engine
 MODULE    := github.com/httpepo/kalico

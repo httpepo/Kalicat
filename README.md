@@ -1,4 +1,4 @@
-# Kalico — job-engine
+# Kalicat — job-engine
 
 Autonomous, 100% local job search & application engine, shipped as a single Go
 binary (`job-engine`). It collects remote and targeted on-site tech jobs from
@@ -76,37 +76,49 @@ your CV's skills and aliases can add a few more).
 
 ## The macOS app
 
-`Kalico.app` holds the engine and everything you need to use it without a terminal.
+`Kalicat.app` holds the engine and everything you need to use it without a terminal.
 
 ```bash
-make app                        # needs Xcode; writes macos/build/Kalico.app
+make app                        # needs Xcode; writes macos/build/Kalicat.app
 ```
 
-Move `Kalico.app` to `/Applications` before you turn Kalico on in it: macOS keeps running the
+Move `Kalicat.app` to `/Applications` before you turn Kalicat on in it: macOS keeps running the
 engine from the place where you turned it on. The app keeps its own `config/` and `data/` in
-`~/Library/Application Support/Kalico`. On the first launch it copies them from this folder, or
-starts from the examples. It never changes the folder it copied from, and from then on only the
-copy counts: editing `config/` here no longer changes what the app does.
+`~/Library/Application Support/Kalico`, the folder it had before it was called Kalicat. From then on
+only that copy counts: editing `config/` here no longer changes what the app does.
 
-**Status** says whether Kalico works, what needs your attention and what it did lately. The switch
-turns the two agents below on and off. They keep working after you close the app. **Pausar envios**
-finishes the application in progress and holds the next ones, while the search for jobs goes on.
+**The first launch** asks, in five steps, where your resume is, for the oMLX key and model, for the
+engine's mailbox, what jobs you look for and whether to turn it on. It copies the data from this
+folder, from another one, or starts from the examples, and never changes the folder it copied from.
+
+**The eye of the cat** shows how the engine is on every screen: open while it works, looking around
+during a search, half closed while applications are paused, red after an error, closed when it is off.
+
+**Vagas** lists the jobs found in the last 30 days that did not get your resume, in five groups: those
+that need you, the queue, those that failed, those your resume does not fit and those outside your
+rules. Next to the list you read the posting, why it stopped, what your resume lacks and what it has.
+You can open it, send it to the queue again, or say that you applied to it yourself. Queued, failed
+and held jobs stay in the list however old they are.
 
 **Candidaturas** is a board of the applications sent. A card starts in Enviado, goes to Confirmado when
 the company's confirmation e-mail arrives, and to Entrevista, Proposta or Encerrado when the company
 answers in the engine's mailbox. You can also drag it, and write a note on it. Once you move a card,
 it stays where you put it. After a month without news, a card goes to Encerrado with the tag Expirou. An
-invitation, an offer or a move of yours brings it back. The + button adds an application you made outside
-Kalico, which starts the company cooldown like any other.
+invitation, an offer or a move of yours brings it back. Adicionar candidatura adds one you made outside
+Kalicat, which starts the company cooldown like any other.
 
-**Vagas** lists the jobs found in the last 30 days that did not get your resume, with the reason, in
-five groups: those that need you, the queue, those that failed, those your resume does not fit and
-those outside your rules. Queued, failed and held jobs stay in the list however old they are. You can
-open a posting, send jobs to the queue again, or say that you applied to them yourself.
+**Currículo** shows `master_cv.yaml` as the resume it becomes, and you edit it in place. Saving keeps your
+comments and the order of the file. It writes nothing when the file changed outside the app, or when
+the result would not be a valid resume, and the last 20 versions stay in `data/cv_history/`.
 
-**Currículo** edits `master_cv.yaml` section by section. Saving keeps your comments and the order of
-the file. It writes nothing when the file changed outside the app, or when the result would not be a
-valid resume, and the last 20 versions stay in `data/cv_history/`.
+**Status** says whether Kalicat works, what needs your attention and what it did lately, with a line of the
+day that marks each application and each search. The switch turns the two agents below on and off. They
+keep working after you close the app. **Pausar envios** finishes the application in progress and holds
+the next ones, while the search for jobs goes on.
+
+**Configurações** changes the limits, the alerts, the model, the mailbox and what jobs you look for. It
+writes `engine.yaml` and `profile_rules.yaml` and keeps your comments. The theme, the text size, more
+contrast, less motion and how to update belong to the app and stay in its preferences.
 
 **Updates.** The app asks GitHub for a new version when it opens, every six hours and from Procurar
 atualizações… in its menu. Atualizar downloads it, checks that the same Developer ID signed it,
@@ -340,9 +352,9 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
   the company's other jobs. The daily cap only counts the engine's own applications. A
   `QUEUED` job leaves the queue — mark it before you apply to it by hand, so the daemon
   does not take it meanwhile; `SUBMITTED` and `CONFIRMED` jobs are refused.
-- **Jobs Kalico never found** go in with `applications add --company <name> --title <title>`.
+- **Jobs Kalicat never found** go in with `applications add --company <name> --title <title>`.
   They start the company cooldown too, and the same job collected later is merged into them.
-- **Applications an earlier Kalico sent**, missing from the database, go in the same way:
+- **Applications an earlier Kalicat sent**, missing from the database, go in the same way:
   `--channel greenhouse` (or `email`, `lever`...) says how, and `--confirmed <day>` when the
   company confirmed. They count as the engine's own.
 
@@ -384,7 +396,7 @@ internal/resume/       tailoring, Typst compile, pdftotext validation
 internal/mail/         IMAP (codes, confirmations, answers) and SMTP
 internal/applicator/   browser, pre-flight, form engine, adapters (greenhouse.go, lever.go,
                        ashby.go, workable.go), a11y fallback, letters, runner/daemon, requeue
-macos/                 Kalico.app: SwiftUI over the commands above (KalicoCore has no UI), Bundle/, scripts/
+macos/                 Kalicat.app: SwiftUI over the commands above (KalicoCore has no UI), Bundle/, scripts/
 config/                *.example.yaml (versioned) + templates/ats_resume.typ
 data/                  jobs.db, browser_profile/, resumes/, cv_history/, logs/ (git-ignored)
 ```
@@ -399,13 +411,13 @@ embeds its language models.
 ```bash
 xcrun notarytool store-credentials kalico-notary --apple-id <apple-id> --team-id <team-id>  # once
 git tag v1.0.0
-KALICO_NOTARY_PROFILE=kalico-notary make dmg    # macos/build/Kalico-1.0.0.dmg, signed and notarized
+KALICO_NOTARY_PROFILE=kalico-notary make dmg    # macos/build/Kalicat-1.0.0.dmg, signed and notarized
 git push origin v1.0.0
-gh release create v1.0.0 macos/build/Kalico-1.0.0.dmg
+gh release create v1.0.0 macos/build/Kalicat-1.0.0.dmg
 ```
 
 `make dmg` needs a Developer ID certificate and publishes nothing. The installed apps look for the
-latest release with a tag like `v1.0.0` and a file named `Kalico-1.0.0.dmg`. They do not see a
+latest release with a tag like `v1.0.0` and a file named `Kalicat-1.0.0.dmg`. They do not see a
 prerelease.
 
 ## Decisions beyond the documentation
@@ -474,4 +486,4 @@ prerelease.
 - Alerts (`alerts` in engine.yaml, on by default): an e-mail to the engine's mailbox and a
   macOS banner for each application sent, requests refused as too many (at most every 2 h
   per source), adapters paused by the circuit breaker, jobs sent to manual review and answers
-  of companies. The engine ignores its own alerts (`[Kalico]` subjects) when it reads the mailbox.
+  of companies. The engine ignores its own alerts (`[Kalicat]` subjects, and `[Kalico]` for the older ones) when it reads the mailbox.
