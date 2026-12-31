@@ -70,7 +70,7 @@ struct JobSteps: View {
         HStack(spacing: 10) {
             Group {
                 if selected > 1 {
-                    Text("\(selected) de \(count) escolhidas")
+                    Text("\(selected) escolhidas")
                 } else {
                     Text("\((jobs.position ?? 0) + 1) de \(count)")
                 }
