@@ -1,0 +1,755 @@
+#!/usr/bin/env python3
+import argparse
+import contextlib
+import fcntl
+import hashlib
+import http.server
+import json
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+sys.dont_write_bytecode = True
+import seed
+
+SCRIPTS = pathlib.Path(__file__).resolve().parent
+REPO = SCRIPTS.parents[3]
+WORK = REPO / "macos/build/verify.noindex"
+BUILD = WORK / "build"
+SOURCES = ["macos/Sources", "macos/Bundle", "macos/Package.swift", "cmd", "internal", "config", "go.mod", "go.sum"]
+APP_REGISTER = ("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/"
+                "lsregister")
+REAL_MODEL = 'base_url: "http://127.0.0.1:8000"'
+KEPT_VARIABLES = ("PATH", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG")
+OPENING = ("Abrindo", "Só um instante")
+OPENING_FADES_IN = 0.8
+MOST_REVEALS = 6
+CONTROLS = {"Button", "CheckBox", "RadioButton", "TextField", "TextArea", "Incrementor", "Link", "MenuButton",
+            "PopUpButton", "DateTimeArea", "Slider"}
+NOISE = {"ScrollBar", "ValueIndicator"}
+KEYS = {"up": ("\uf700", 126), "down": ("\uf701", 125), "left": ("\uf702", 123), "right": ("\uf703", 124),
+        "esc": ("\x1b", 53), "return": ("\r", 36), "tab": ("\t", 48), "space": (" ", 49), "delete": ("\x7f", 51)}
+FLAGS = {"shift": 1 << 17, "ctrl": 1 << 18, "option": 1 << 19, "cmd": 1 << 20}
+ARROW_FLAGS = 1 << 21 | 1 << 23
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
+
+
+class Stop(Exception):
+    pass
+
+
+class Gone(Stop):
+    pass
+
+
+class Run:
+    def __init__(self, name):
+        if not NAME.fullmatch(name):
+            raise Stop(f"{name!r} is not a name for a run: use lower case letters, digits and hyphens")
+        self.name = name
+        self.folder = WORK / "runs" / name
+        self.app = self.folder / "Kalicat.app"
+        self.user = self.folder / "user"
+        self.data = self.user / "Library/Application Support/Kalico"
+        self.driver = self.folder / "driver.dylib"
+        self.outside = self.folder / "outside.log"
+        self.log = self.folder / "app.log"
+        self.notes = self.folder / "run.json"
+        folder_id = hashlib.sha256(str(self.folder).encode()).hexdigest()[:12]
+        self.bundle_id = f"com.jobengine.kalico.verify.{folder_id}"
+        temporary = pathlib.Path(call("getconf", "DARWIN_USER_TEMP_DIR").strip())
+        self.saved_state = temporary / f"{self.bundle_id}.savedState"
+        self.socket = temporary / f"kalicat-{folder_id}.sock"
+
+    def read(self):
+        return json.loads(self.notes.read_text()) if self.notes.exists() else {}
+
+    def write(self, **changes):
+        self.notes.write_text(json.dumps({**self.read(), **changes}, indent=2) + "\n")
+
+    @property
+    def proof(self):
+        folder = self.read().get("proof")
+        if not folder:
+            raise Gone(f"run {self.name} does not exist: launch it first")
+        return pathlib.Path(folder)
+
+    @property
+    def isolation(self):
+        return {"HOME": str(self.user), "CFFIXED_USER_HOME": str(self.user), "KALICO_HOME": str(self.data),
+                "KALICO_ENGINE": str(SCRIPTS / "engine"), "KALICAT_VERIFY_RUN": str(self.folder)}
+
+    @property
+    def environment(self):
+        return {**{name: os.environ[name] for name in KEPT_VARIABLES if name in os.environ}, **self.isolation}
+
+
+def call(*command, **options):
+    options = {"check": True, "text": True, "capture_output": True, **options}
+    try:
+        return subprocess.run([str(word) for word in command], **options).stdout
+    except FileNotFoundError as missing:
+        raise Stop(f"{missing.filename} was not found: install it, or put it on the path")
+    except subprocess.CalledProcessError as failure:
+        said = [line[:400] for output in (failure.stdout, failure.stderr) for line in (output or "").splitlines()]
+        errors = [line for line in said if "error:" in line]
+        raise Stop("\n".join([f"{shlex.join(failure.cmd)} failed:", *(errors[:20] or said[-20:])]))
+
+
+def engine(run, *arguments, **options):
+    if not run.data.exists():
+        raise Stop("there is no data yet: the first step of the welcome makes it")
+    return call(SCRIPTS / "engine", *arguments, cwd=run.data, env=run.environment, **options)
+
+
+def fingerprint():
+    names = call("git", "ls-files", "-co", "--exclude-standard", "--", *SOURCES, cwd=REPO).splitlines()
+    digest = hashlib.sha256()
+    for file in (REPO / name for name in sorted(set(names))):
+        if file.is_file():
+            digest.update(str(file).encode() + b"\0" + file.read_bytes())
+    return digest.hexdigest()
+
+
+def xcode():
+    chosen = os.environ.get("DEVELOPER_DIR") or call("xcode-select", "-p").strip()
+    for folder in (chosen, "/Applications/Xcode.app/Contents/Developer"):
+        if pathlib.Path(folder, "usr/bin/xcodebuild").exists():
+            return {**os.environ, "DEVELOPER_DIR": folder}
+    raise Stop("Xcode is missing, and the Command Line Tools cannot compile SwiftUI: set DEVELOPER_DIR")
+
+
+@contextlib.contextmanager
+def one_at_a_time():
+    BUILD.mkdir(parents=True, exist_ok=True)
+    with open(BUILD / "lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def build():
+    tools = xcode()
+    swift = ("swift", "build", "--package-path", REPO / "macos", "--product", "Kalicat")
+    call(*swift, env=tools)
+    app = pathlib.Path(call(*swift, "--show-bin-path", env=tools).strip()) / "Kalicat"
+    version = call("git", "describe", "--tags", "--always", "--dirty", cwd=REPO).strip()
+    call("go", "build", "-trimpath", "-ldflags", f"-s -w -X github.com/httpepo/kalico/internal/cli.version={version}",
+         "-o", BUILD / "job-engine", "./cmd/job-engine", cwd=REPO, env={**os.environ, "CGO_ENABLED": "0"})
+    call("xcrun", "clang", "-dynamiclib", "-fobjc-arc", "-Wall", "-framework", "AppKit", "-framework",
+         "ServiceManagement", SCRIPTS / "driver.m", "-o", BUILD / "driver.dylib", env=tools)
+    return app, version
+
+
+def assemble(run, app, version, port):
+    contents = run.app / "Contents"
+    shutil.copy(BUILD / "driver.dylib", run.driver)
+    (contents / "MacOS").mkdir(parents=True)
+    (contents / "Helpers").mkdir()
+    shutil.copy2(app, contents / "MacOS/Kalicat")
+    call("cp", "-c", BUILD / "job-engine", contents / "Helpers/job-engine")
+    seed.write_examples(contents / "Resources", REPO)
+    (contents / "Resources/data").rmdir()
+    example = contents / "Resources/config/engine.example.yaml"
+    settings = example.read_text()
+    if settings.count(REAL_MODEL) != 1:
+        raise Stop(f"{example.name} no longer has {REAL_MODEL} once, so the welcome could reach the real oMLX")
+    example.write_text(settings.replace(REAL_MODEL, f'base_url: "http://127.0.0.1:{port}"'))
+    shutil.copytree(REPO / "macos/Bundle/Fonts", contents / "Resources/Fonts")
+    info = contents / "Info.plist"
+    shutil.copy(REPO / "macos/Bundle/Info.plist", info)
+    call("plutil", "-replace", "CFBundleIdentifier", "-string", run.bundle_id, info)
+    call("plutil", "-replace", "CFBundleShortVersionString", "-string", version.removeprefix("v"), info)
+    call("plutil", "-insert", "LSEnvironment", "-json", json.dumps(run.isolation), info)
+    call("codesign", "--force", "--sign", "-", contents / "Helpers/job-engine", run.app)
+
+
+def make_keychain(run):
+    keychain = run.user / "Library/Keychains/verify.keychain-db"
+    keychain.parent.mkdir(parents=True)
+    (run.user / "Library/Preferences").mkdir()
+    for command in (("create-keychain", "-p", "verify"), ("default-keychain", "-s"), ("list-keychains", "-s"),
+                    ("unlock-keychain", "-p", "verify"), ("set-keychain-settings",)):
+        call("/usr/bin/security", *command, keychain, env=run.environment)
+    call("/usr/bin/security", "add-generic-password", "-s", "job-engine-mail", "-a", "engine", "-w",
+         seed.MAIL_PASSWORD, env=run.environment)
+
+
+def fill(run, data, port):
+    seed.write_config(run.user / "Developer/kalico", REPO, port)
+    if data == "new":
+        return
+    seed.write_config(run.data, REPO, port)
+    engine(run, "status", "--json")
+    engine(run, "secret", "set", "omlx", input=seed.MODEL_KEY)
+    if data == "full":
+        seed.write_history(run.data)
+        engine(run, "launchd", "install")
+
+
+class ModelServer(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def answer(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.headers.get("authorization") != f"Bearer {seed.MODEL_KEY}":
+            return self.answer(401, {"error": {"message": "API key required", "code": "unauthorized"}})
+        models = [{"id": model, "object": "model"} for model in (seed.MODEL, seed.OTHER_MODEL)]
+        self.answer(200, {"object": "list", "data": models})
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("content-length", 0)))
+        self.answer(503, {"error": {"message": "the stand-in runs no model", "code": "no_model"}})
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def start_model(run, port):
+    server = subprocess.Popen([sys.executable, SCRIPTS / "kalicat-verify", "--run", run.name, "serve-model", str(port)],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              start_new_session=True)
+    run.write(model=server.pid, port=port)
+    wait_for(lambda: model_answers(port), 10, "the stand-in for oMLX did not start")
+
+
+def model_answers(port):
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/models",
+                                     headers={"authorization": f"Bearer {seed.MODEL_KEY}"})
+    try:
+        return urllib.request.urlopen(request, timeout=3).status == 200
+    except OSError:
+        return False
+
+
+def is_ours(run, name):
+    pid = run.read().get(name)
+    if not pid:
+        return False
+    listed = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], text=True, capture_output=True).stdout
+    mark = str(run.app) if name == "app" else f"{SCRIPTS / 'kalicat-verify'} --run {run.name} serve-model"
+    return mark in listed
+
+
+def stop(run, name):
+    if not is_ours(run, name):
+        return
+    pid = run.read()[name]
+    os.kill(pid, signal.SIGTERM)
+    try:
+        wait_for(lambda: not is_ours(run, name), 5, "")
+    except Stop:
+        os.kill(pid, signal.SIGKILL)
+
+
+def wait_for(holds, seconds, why):
+    end = time.time() + seconds
+    while time.time() < end:
+        found = holds()
+        if found:
+            return found
+        time.sleep(0.15)
+    raise Stop(why)
+
+
+def open_app(run):
+    with open(run.log, "ab") as log:
+        app = subprocess.Popen(
+            [run.app / "Contents/MacOS/Kalicat", "-ApplePersistenceIgnoreState", "YES", "-NSAppSleepDisabled", "YES",
+             "-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"],
+            env={**run.environment, "DYLD_INSERT_LIBRARIES": str(run.driver),
+                 "KALICAT_VERIFY_OUTSIDE": str(run.outside), "KALICAT_VERIFY_SOCKET": str(run.socket)}, cwd=run.folder,
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    run.write(app=app.pid)
+
+    def is_usable():
+        if app.poll() is not None:
+            raise Stop(f"the app closed while it opened:\n{run.log.read_text(errors='replace')[-3000:]}")
+        try:
+            names = [name_of(element) for element in ask(run, "tree")]
+        except Stop:
+            return False
+        is_there = "Telas do Kalicat" in names or "Boas-vindas" in names
+        return is_there and not any(name.startswith(OPENING) for name in names)
+
+    wait_for(is_usable, 40, f"the app was not usable in 40 s: read {run.log}")
+    time.sleep(OPENING_FADES_IN)
+    ask(run, "activate")
+
+
+def ask(run, command, **request):
+    reply = b""
+    with socket.socket(socket.AF_UNIX) as line:
+        line.settimeout(40)
+        try:
+            line.connect(str(run.socket))
+            line.sendall(json.dumps({"command": command, **request}).encode() + b"\n")
+            while True:
+                piece = line.recv(1 << 20)
+                if not piece:
+                    break
+                reply += piece
+        except OSError:
+            pass
+    if not reply:
+        raise Gone(f"run {run.name} is not open. If nobody closed it, the app crashed: read {run.log} and the newest "
+                   "Kalicat report in ~/Library/Logs/DiagnosticReports")
+    answer = json.loads(reply)
+    if not answer["ok"]:
+        raise Stop(answer["why"])
+    return answer["result"]
+
+
+def role_of(element):
+    return element["role"][2:]
+
+
+def name_of(element):
+    window_button = element["subrole"][2:] if role_of(element) == "Button" else ""
+    return element["label"] or element["title"] or element["value"] or element["prompt"] or window_button
+
+
+def describe(element):
+    name, value = name_of(element), element["value"]
+    actions = [action for action in element["actions"] if action != "mostrar menu"]
+    states = [word for word, holds in (
+        ("selected", element["selected"]), ("has the keyboard", element["focused"]),
+        ("disabled", role_of(element) in CONTROLS and not element["enabled"]),
+        ("out of sight", not element["in_sight"])) if holds]
+    return "".join([
+        f'{role_of(element)} "{name}"', f' = "{value}"' if value and value != name else "",
+        f" [{', '.join(states)}]" if states else "",
+        f" (actions: {', '.join(actions)})" if actions else ""])
+
+
+def outline(elements):
+    lines, parents = [], []
+    for element in elements:
+        if not name_of(element) or not element["w"] or role_of(element) in NOISE:
+            continue
+        while parents and parents[-1] >= element["depth"]:
+            parents.pop()
+        lines.append("  " * len(parents) + describe(element))
+        parents.append(element["depth"])
+    return lines
+
+
+def find(run, name, role, nth):
+    elements = [{**element, "index": index} for index, element in enumerate(ask(run, "tree"))]
+    shown = [element for element in elements if element["w"] and role in (None, role_of(element))]
+    begins = [element for element in shown if name_of(element).startswith(name)]
+    controls = [element for element in begins if role_of(element) in CONTROLS]
+    named = next((same for group in (controls, begins)
+                  for same in ([element for element in group if name_of(element) == name], group) if same), [])
+    if not named:
+        raise Stop(f'nothing on the screen is called "{name}"' + (f" with the role {role}" if role else ""))
+    if nth is None and len(named) > 1:
+        listed = "\n".join(f"  {number}. {describe(element)}" for number, element in enumerate(named, 1))
+        raise Stop(f'{len(named)} elements are called "{name}", so choose with --role or --nth:\n{listed}')
+    if (nth or 1) > len(named):
+        raise Stop(f'only {len(named)} elements are called "{name}"')
+    return named[(nth or 1) - 1]
+
+
+def still(run, name, role, nth):
+    before, reveals = None, 0
+    for _ in range(40):
+        element = find(run, name, role, nth)
+        frame = [element[side] for side in "xywh"]
+        if frame != before:
+            before = frame
+            time.sleep(0.08)
+        elif element["in_sight"]:
+            return element
+        elif reveals == MOST_REVEALS:
+            raise Stop(f'"{name}" is out of sight: scroll to it')
+        else:
+            ask(run, "reveal", index=element["index"])
+            before, reveals = None, reveals + 1
+            time.sleep(0.2)
+    raise Stop(f'"{name}" does not stop moving')
+
+
+def middle(element, side=None):
+    across = {"left": 0.1, "right": 0.9}.get(side, 0.5)
+    return element["x"] + element["w"] * across, element["y"] + element["h"] / 2
+
+
+def launch(run, options):
+    if is_ours(run, "app"):
+        raise Stop(f"run {run.name} is already open. If you opened it, use it or clean it. If not, leave it alone and "
+                   "choose another name with --run")
+    remove(run)
+    run.folder.mkdir(parents=True)
+    proof = WORK / "proof" / run.name / time.strftime("%Y%m%d-%H%M%S")
+    proof.mkdir(parents=True)
+    run.write(proof=str(proof))
+    source, port = fingerprint(), free_port()
+    with one_at_a_time():
+        app, version = build()
+        assemble(run, app, version, port)
+    make_keychain(run)
+    fill(run, options.data, port)
+    run.write(source=source, version=version, data=options.data)
+    start_model(run, port)
+    open_app(run)
+    return f"Kalicat {version} is open with {options.data} data. Proof goes to {proof}"
+
+
+def reopen(run, _):
+    if is_ours(run, "app"):
+        raise Stop("the app is still open: quit it first")
+    if not run.app.exists():
+        raise Gone(f"run {run.name} does not exist: launch it first")
+    open_app(run)
+    return "open again with the same data"
+
+
+def doctor(run, _):
+    notes = run.read()
+    if not notes:
+        raise Gone(f"run {run.name} does not exist: launch it first")
+    try:
+        about = ask(run, "about")
+    except Stop as problem:
+        about = {"why": str(problem)}
+    try:
+        if run.data.exists():
+            engine(run, "status", "--json")
+            answers, reads = True, f"it reads {run.data}"
+        else:
+            call(SCRIPTS / "engine", "--version", cwd=run.folder, env=run.environment)
+            answers, reads = True, "it runs, and there is no data before the first step of the welcome"
+    except (Stop, OSError) as problem:
+        answers, reads = False, str(problem)
+    checks = [
+        ("process", is_ours(run, "app"), f"pid {notes.get('app')} runs {run.app}",
+         f"pid {notes.get('app')} is not the app of this run"),
+        ("driver", about.get("pid") == notes.get("app"), "it answers from that process", about.get("why")),
+        ("window", about.get("is_away") is True, f"{about.get('window')}, away from the screens", "it is missing"),
+        ("build", notes.get("source") == fingerprint(), f"{notes.get('version')}, from the code as it is now",
+         "the code changed after this copy was built"),
+        ("user folder", pathlib.Path(about.get("home", "/")).resolve() == run.user.resolve(), about.get("home"),
+         f"the app uses {about.get('home')}"),
+        ("engine", answers, reads, reads),
+        ("oMLX stand-in", is_ours(run, "model") and model_answers(notes["port"]), f"port {notes.get('port')}",
+         "it does not answer, so run model on"),
+    ]
+    listed = "\n".join(f"{'ok ' if holds else 'BAD'} {name}: {right if holds else wrong}"
+                       for name, holds, right, wrong in checks)
+    if not all(holds for _, holds, _, _ in checks):
+        raise Stop(f"do not drive this run, clean it and launch again:\n{listed}")
+    return listed
+
+
+def tree(run, options):
+    lines = outline(ask(run, "tree"))
+    if options.text:
+        lines = [line.strip() for line in lines if options.text in line]
+    if not lines:
+        raise Stop(f'nothing on the screen has "{options.text}"')
+    return "\n".join(lines)
+
+
+def click(run, options):
+    element = still(run, options.name, options.role, options.nth)
+    if role_of(element) not in CONTROLS and not options.role:
+        raise Stop(f"{describe(element)} is not a control: add --role {role_of(element)} to click it anyway")
+    if not element["enabled"]:
+        raise Stop(f"{describe(element)} takes no click")
+    x, y = middle(element, options.at)
+    flags = sum(FLAGS[key] for key in ("cmd", "shift") if getattr(options, key))
+    menu = ask(run, "click", x=x, y=y, count=2 if options.double else 1, right=options.right, flags=flags)
+    time.sleep(0.25)
+    return f"clicked {describe(element)}" + (f"\nmenu: {', '.join(filter(None, menu))}" if menu else "")
+
+
+def drag(run, options):
+    target = still(run, options.to, options.to_role, None)
+    element = still(run, options.name, options.role, options.nth)
+    (x, y), (to_x, to_y) = middle(element), middle(target)
+    ask(run, "drag", x=x, y=y, to_x=to_x, to_y=to_y)
+    time.sleep(0.6)
+    return f"dragged {describe(element)} to {describe(target)}"
+
+
+def key(run, options):
+    for combination in options.keys:
+        *held, last = combination.split("+")
+        if set(held) - set(FLAGS) or (last not in KEYS and len(last) != 1):
+            raise Stop(f"{combination!r} is not a key: use names like cmd+s, {', '.join(KEYS)}")
+        characters, code = KEYS.get(last, (last, 0))
+        if last == "tab" and "shift" in held:
+            characters = "\x19"
+        flags = sum(FLAGS[name] for name in held) | (ARROW_FLAGS if last in ("up", "down", "left", "right") else 0)
+        ask(run, "key", characters=characters, code=code, flags=flags)
+        time.sleep(0.12)
+    return f"pressed {' '.join(options.keys)}"
+
+
+def type_text(run, options):
+    ask(run, "type", text=options.text)
+    time.sleep(0.15)
+    return f"typed {options.text!r}"
+
+
+def scroll(run, options):
+    x, y = middle(find(run, options.name, options.role, options.nth))
+    moved = ask(run, "scroll", x=x, y=y, down=options.down, across=options.across)
+    time.sleep(0.3)
+    return moved
+
+
+def menu(run, options):
+    ask(run, "menu", path=options.path)
+    time.sleep(0.4)
+    return f"chose {' > '.join(options.path)}"
+
+
+def pick(run, options):
+    ask(run, "context", path=[options.item])
+    time.sleep(0.4)
+    return f"chose {options.item} in the context menu"
+
+
+def action(run, options):
+    element = still(run, options.name, options.role, options.nth)
+    ask(run, "act", index=element["index"], name=options.action)
+    time.sleep(0.4)
+    return f"did {options.action} on {describe(element)}"
+
+
+def file(run, options):
+    chosen = pathlib.Path(options.path).expanduser().resolve() if options.path else ""
+    if chosen and not chosen.exists():
+        raise Stop(f"{chosen} does not exist, so no panel could give it")
+    ask(run, "file", path=str(chosen))
+    time.sleep(0.4)
+    return f"chose {chosen}" if chosen else "closed the file panel"
+
+
+def wait(run, options):
+    def matches():
+        return [line.strip() for line in outline(ask(run, "tree")) if options.text in line]
+
+    if options.gone:
+        wait_for(lambda: not matches(), options.seconds, f'"{options.text}" is still there after {options.seconds} s')
+        return f'"{options.text}" is gone'
+    return "\n".join(wait_for(matches, options.seconds, f'"{options.text}" did not show in {options.seconds} s'))
+
+
+def proof(run, options):
+    if not NAME.fullmatch(options.name):
+        raise Stop(f"{options.name!r} is not a name for a proof: use lower case letters, digits and hyphens")
+    before = None
+    for _ in range(15):
+        lines = outline(ask(run, "tree"))
+        if lines == before:
+            break
+        before = lines
+        time.sleep(0.2)
+    picture, text = (run.proof / f"{options.name}{suffix}" for suffix in (".png", ".txt"))
+    ask(run, "photo", path=str(picture))
+    text.write_text("\n".join(lines) + "\n")
+    return f"{picture}\n{text}"
+
+
+def outside(run, _):
+    copied = ask(run, "clipboard") if is_ours(run, "app") else ""
+    tried = run.outside.read_text().splitlines() if run.outside.exists() else []
+    return "\n".join(tried + ([f"copy {copied}"] if copied else [])) or "nothing left the app"
+
+
+def size(run, options):
+    result = ask(run, "size", width=options.width, height=options.height)
+    time.sleep(0.5)
+    return f"the window is {result}"
+
+
+def run_engine(run, options):
+    return engine(run, *options.arguments).rstrip()
+
+
+def agents(run, options):
+    trouble = run.user / "Library/launchctl-stand-in/trouble"
+    if options.state == "well":
+        trouble.unlink(missing_ok=True)
+    else:
+        logs = run.data / "data/logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        with open(logs / "collect.log", "a") as log:
+            log.write("Error: the test broke the search on purpose\n")
+        trouble.write_text(options.state)
+    return f"launchd now says that the agents are {options.state}"
+
+
+def model(run, options):
+    if options.state == "off":
+        stop(run, "model")
+    elif not is_ours(run, "model"):
+        start_model(run, run.read()["port"])
+    return f"the stand-in for oMLX is {options.state}"
+
+
+def where(run, options):
+    return str({"data": run.data, "user": run.user, "app": run.app, "log": run.log}.get(options.what) or run.proof)
+
+
+def quit_app(run, _):
+    if not is_ours(run, "app"):
+        raise Gone(f"run {run.name} is not open")
+    try:
+        ask(run, "key", characters="q", code=12, flags=FLAGS["cmd"])
+    except Gone:
+        pass
+    try:
+        wait_for(lambda: not is_ours(run, "app"), 10, "")
+    except Stop:
+        raise Stop("the app is still open, look at what it asks:\n" + "\n".join(outline(ask(run, "tree"))))
+    return "the app closed"
+
+
+def remove(run):
+    stop(run, "app")
+    stop(run, "model")
+    run.socket.unlink(missing_ok=True)
+    keychain = run.user / "Library/Keychains/verify.keychain-db"
+    if keychain.exists():
+        call("/usr/bin/security", "delete-keychain", keychain, env=run.environment)
+    if run.app.exists():
+        subprocess.run([APP_REGISTER, "-u", run.app], capture_output=True)
+    subprocess.run(["defaults", "delete", run.bundle_id], capture_output=True)
+    (pathlib.Path.home() / f"Library/Preferences/{run.bundle_id}.plist").unlink(missing_ok=True)
+    for folder in (run.saved_state, run.folder):
+        if folder.exists():
+            shutil.rmtree(folder)
+
+
+def clean(run, _):
+    notes = run.read()
+    remove(run)
+    if not notes:
+        return f"run {run.name} left nothing behind"
+    kept = sorted(file.name for file in pathlib.Path(notes["proof"]).iterdir())
+    return f"run {run.name} is gone. {len(kept)} files of proof stay in {notes['proof']}"
+
+
+def serve_model(_, options):
+    http.server.ThreadingHTTPServer(("127.0.0.1", options.port), ModelServer).serve_forever()
+
+
+def arguments():
+    parser = argparse.ArgumentParser(prog="kalicat-verify", description="Opens a test copy of Kalicat and drives it.")
+    parser.add_argument("--run", default="main", help="name of the run, to keep several open (default: main)")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+
+    def add(name, act, about, is_step=True):
+        command = commands.add_parser(name, help=about, description=about)
+        command.set_defaults(act=act, is_step=is_step)
+        return command
+
+    def add_target(command, name="name"):
+        command.add_argument(name, help="name of the element, or how it starts")
+        command.add_argument("--role", help="role that tree shows, like Button")
+        command.add_argument("--nth", type=int, help="which one, when several have the name")
+
+    opened = add("launch", launch, "build, seed and open a test copy, and wait until it is usable")
+    opened.add_argument("--data", choices=("full", "empty", "new"), default="full",
+                        help="full: jobs and applications. empty: only a resume. new: the welcome")
+    add("reopen", reopen, "open the app again with the same data, after quit")
+    add("doctor", doctor, "say whether this run is worth driving", is_step=False)
+    shown = add("tree", tree, "print what is on the screen, as VoiceOver reads it", is_step=False)
+    shown.add_argument("text", nargs="?", default="", help="only the lines with this text")
+    clicked = add("click", click, "click an element")
+    add_target(clicked)
+    clicked.add_argument("--at", choices=("left", "right"), help="click near this side: minus and plus of a stepper")
+    for flag, about in (("--double", "click twice"), ("--right", "open the context menu"), ("--cmd", "hold Command"),
+                        ("--shift", "hold Shift")):
+        clicked.add_argument(flag, action="store_true", help=about)
+    picked = add("pick", pick, "choose an item of the context menu that click --right opened")
+    picked.add_argument("item")
+    dragged = add("drag", drag, "drag an element onto another")
+    add_target(dragged)
+    dragged.add_argument("--to", required=True, help="name of the element to drop on")
+    dragged.add_argument("--to-role", help="role of that element")
+    pressed = add("key", key, "press keys, like cmd+s, down, esc or return")
+    pressed.add_argument("keys", nargs="+")
+    typed = add("type", type_text, "type into the field that has the keyboard")
+    typed.add_argument("text")
+    scrolled = add("scroll", scroll, "scroll what is under an element")
+    add_target(scrolled)
+    scrolled.add_argument("--down", type=int, default=0, help="points, negative to go up")
+    scrolled.add_argument("--across", type=int, default=0, help="points, negative to go left")
+    chosen = add("menu", menu, "choose in the menu bar, like menu Visualizar Status")
+    chosen.add_argument("path", nargs="+")
+    acted = add("action", action, "do an action that VoiceOver offers on an element")
+    add_target(acted)
+    acted.add_argument("action")
+    answered = add("file", file, "answer the file panel that the app opened")
+    answered.add_argument("path", nargs="?", help="file or folder to choose, nothing to cancel")
+    waited = add("wait", wait, "wait until a text shows")
+    waited.add_argument("text")
+    waited.add_argument("--gone", action="store_true", help="wait until it is not there")
+    waited.add_argument("--seconds", type=float, default=15)
+    proved = add("proof", proof, "save a picture and the tree of the screen as evidence")
+    proved.add_argument("name")
+    add("outside", outside, "print the links, files and copies that the app sent outside")
+    sized = add("size", size, "change the size of the window")
+    sized.add_argument("width", type=int)
+    sized.add_argument("height", type=int)
+    ran = add("engine", run_engine, "run job-engine on the data of this run")
+    ran.add_argument("arguments", nargs=argparse.REMAINDER)
+    said = add("agents", agents, "say what launchd answers about the two agents")
+    said.add_argument("state", choices=("well", "failed", "restarting"))
+    served = add("model", model, "open or close the stand-in for oMLX")
+    served.add_argument("state", choices=("on", "off"))
+    located = add("where", where, "print a folder of this run", is_step=False)
+    located.add_argument("what", choices=("data", "proof", "user", "app", "log"))
+    add("quit", quit_app, "quit with Command Q, as a person does")
+    add("clean", clean, "close what this run opened and delete its data, never its proof", is_step=False)
+    server = commands.add_parser("serve-model")
+    server.add_argument("port", type=int)
+    server.set_defaults(act=serve_model, is_step=False)
+    return parser.parse_args()
+
+
+def remember(run, options, outcome):
+    if options.is_step and run.notes.exists():
+        with open(run.proof / "steps.log", "a") as log:
+            log.write(f"{time.strftime('%H:%M:%S')} {shlex.join(sys.argv[1:])}\n")
+            log.writelines(f"    {line}\n" for line in outcome.splitlines())
+
+
+def main():
+    options = arguments()
+    try:
+        run = Run(options.run)
+        outcome = options.act(run, options)
+        remember(run, options, outcome)
+        print(outcome)
+    except Stop as problem:
+        if "run" in locals():
+            remember(run, options, f"FAILED {problem}")
+        sys.exit(f"kalicat-verify: {problem}")
+
+
+if __name__ == "__main__":
+    main()

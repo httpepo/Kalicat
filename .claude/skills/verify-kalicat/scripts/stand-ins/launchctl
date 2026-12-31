@@ -1,0 +1,42 @@
+#!/bin/zsh
+set -eu
+loaded="$HOME/Library/launchctl-stand-in"
+target="${2:-}"
+label="${target:t}"
+plist="$loaded/$label.plist"
+mkdir -p "$loaded"
+
+case "${1:-}" in
+  bootstrap)
+    cp "$3" "$loaded/"
+    rm -f "$loaded/trouble"
+    ;;
+  bootout)
+    [[ -f "$plist" ]] || { print -u2 "Boot-out failed: 3: No such process"; exit 3 }
+    rm "$plist"
+    ;;
+  print)
+    [[ -f "$plist" ]] || { print -u2 "Could not find service \"$label\" in domain for user gui: $UID"; exit 113 }
+    state="running"
+    ending="(never exited)"
+    trouble="$(cat "$loaded/trouble" 2>/dev/null || true)"
+    if [[ -n "$trouble" ]]; then
+      state="spawn scheduled"
+    fi
+    if [[ "$trouble" == failed ]]; then
+      ending="1"
+    fi
+    print "$target = {"
+    print "\tpath = $plist"
+    print "\tstate = $state"
+    print "\tprogram = $(plutil -extract ProgramArguments.0 raw "$plist")"
+    print "\tworking directory = $(plutil -extract WorkingDirectory raw "$plist")"
+    print "\tstdout path = $(plutil -extract StandardOutPath raw "$plist")"
+    print "\tlast exit code = $ending"
+    print "}"
+    ;;
+  *)
+    print -u2 "launchctl stand-in: unknown command ${1:-}"
+    exit 64
+    ;;
+esac
