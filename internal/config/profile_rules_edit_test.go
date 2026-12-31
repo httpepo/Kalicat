@@ -1,0 +1,181 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func exampleRules(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(exampleDir, "profile_rules.example.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func editRules(source string, changes ...func(*ProfileRules)) (string, error) {
+	var steps []func(*ProfileRules) error
+	for _, change := range changes {
+		steps = append(steps, func(r *ProfileRules) error {
+			change(r)
+			return nil
+		})
+	}
+	edited, err := EditProfileRules([]byte(source), steps...)
+	return string(edited), err
+}
+
+func remoteIn(names ...string) func(RemoteRegion) bool {
+	return func(r RemoteRegion) bool { return slices.Contains(names, r.Region+r.Country) }
+}
+
+func TestEditProfileRulesChangesOnlyTheLinesOfTheEdit(t *testing.T) {
+	source := exampleRules(t)
+	remote := func(r *ProfileRules) *[]RemoteRegion { return &r.WorkplaceRules.Remote.AllowedRegions }
+	onsite := func(r *ProfileRules) *[]OnsiteCity { return &r.WorkplaceRules.OnsiteOrHybrid.Allowed }
+	for _, c := range []struct {
+		name    string
+		changes []func(*ProfileRules)
+		want    string
+	}{
+		{"nothing", []func(*ProfileRules){func(*ProfileRules) {}}, ``},
+		{"a term removed and one added", []func(*ProfileRules){func(r *ProfileRules) {
+			r.StackRules.MustHaveAny = []string{"Swift", "iOS", "SwiftUI", "UIKit", "macOS", "visionOS"}
+		}}, `
+-  must_have_any: ["Swift", "iOS", "SwiftUI", "UIKit", "macOS", "watchOS"]
++  must_have_any: ["Swift", "iOS", "SwiftUI", "UIKit", "macOS", "visionOS"]`},
+		{"a floor keeps its comment", []func(*ProfileRules){func(r *ProfileRules) { r.SalaryFloor.Remote["BRL"] = 120000 }}, `
+-    BRL: 156000    # R$ 13k/month
++    BRL: 120000    # R$ 13k/month`},
+		{"a floor removed", []func(*ProfileRules){func(r *ProfileRules) { r.SalaryFloor.Remote["USD"] = 0 }}, `
+-    USD: 72000     # US$ 6k/month
++    USD: 0     # US$ 6k/month`},
+		{"new currencies, one with a long number", []func(*ProfileRules){func(r *ProfileRules) {
+			r.SalaryFloor.Remote["GBP"], r.SalaryFloor.Onsite["JPY"] = 60000.5, 12000000
+		}}, `
++    GBP: 60000.5
++    JPY: 12000000`},
+		{"a remote place removed", []func(*ProfileRules){func(r *ProfileRules) {
+			*remote(r) = slices.DeleteFunc(*remote(r), remoteIn("Portugal"))
+		}}, `
+-      - country: "Portugal"
+-        allowed_languages: ["pt", "en"]`},
+		{"a remote place removed with its comment", []func(*ProfileRules){func(r *ProfileRules) {
+			*remote(r) = slices.DeleteFunc(*remote(r), remoteIn("Worldwide"))
+		}}, `
+-      # Global remote ("Anywhere", "Worldwide"): open to candidates in Brazil.
+-      # Remove this entry to accept only the markets above.
+-      - region: "Worldwide"
+-        allowed_languages: ["en"]
+-        block_terms: ["US Citizen Only", "Security Clearance"]`},
+		{"a place removed, then another added", []func(*ProfileRules){
+			func(r *ProfileRules) { *remote(r) = slices.DeleteFunc(*remote(r), remoteIn("Europe")) },
+			func(r *ProfileRules) {
+				*remote(r) = append(*remote(r), RemoteRegion{Country: "Canada", AllowedLanguages: []string{"en"}, OnlyLargeCompanies: true,
+					LargeCompanyWhitelist: []string{"acme", "globex"}})
+			},
+		}, `
+-      - region: "Europe"
+-        allowed_languages: ["en"]                  # Europe: English-language postings only
++      - country: "Canada"
++        allowed_languages: ["en"]
++        only_large_companies: true
++        large_company_whitelist: ["acme", "globex"]`},
+		{"every city removed", []func(*ProfileRules){func(r *ProfileRules) { *onsite(r) = []OnsiteCity{} }}, `
+-    allowed:
+-      - city: "Curitiba"
+-        country: "Brazil"
+-        require_visa_sponsorship: false
+-      - city: "San Francisco"
+-        aliases: ["San Francisco Bay Area", "SF", "Palo Alto", "Mountain View", "Cupertino"]
+-        country: "United States"
+-        require_visa_sponsorship: true
+-        visa_check_mode: "uscis_db_or_jd_mention"   # USCIS H-1B history OR explicit mention in the JD; "jd_refusal" only rejects a JD that refuses
+-        # Rejected when the description names one of these and offers no visa
+-        # sponsorship (USCIS history alone does not count as an offer).
+-        block_terms: ["US Citizen Only", "Security Clearance"]
++    allowed: []`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := editRules(source, c.changes...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, both := changedLines(source, got); both != c.want {
+				t.Errorf("changed lines:%s\nwant:%s", both, c.want)
+			}
+		})
+	}
+}
+
+func TestEditProfileRulesAddsMissingSections(t *testing.T) {
+	const small = `freshness: {same_day_only: true}   # today only
+stack_rules:
+  must_have_any:
+    - Swift   # the language
+`
+	got, err := editRules(small, func(r *ProfileRules) {
+		r.StackRules.MustHaveAny = append(r.StackRules.MustHaveAny, "iOS")
+		r.WorkplaceRules.Remote.AllowedRegions = []RemoteRegion{{Country: "Brazil"}}
+		r.WorkplaceRules.OnsiteOrHybrid.Allowed = []OnsiteCity{{City: "Recife", Country: "Brazil"}}
+		r.SalaryFloor.Remote = map[string]float64{"USD": 60000, "BRL": 156000}
+	})
+	const want = `freshness: {same_day_only: true}   # today only
+
+workplace_rules:
+  onsite_or_hybrid:
+    allowed:
+      - city: "Recife"
+        country: "Brazil"
+  remote:
+    allowed_regions:
+      - country: "Brazil"
+stack_rules:
+  must_have_any:
+    - Swift   # the language
+    - "iOS"
+
+salary_floor:
+  remote:
+    BRL: 156000
+    USD: 60000
+`
+	if err != nil || got != want {
+		t.Errorf("%v\n%s\nwant:\n%s", err, got, want)
+	}
+	braces := "freshness: {same_day_only: true}\nstack_rules: {must_have_any: [Swift]}\nsalary_floor: {remote: {USD: 1}, onsite: {}}\n"
+	got, err = editRules(braces, func(r *ProfileRules) {
+		r.SalaryFloor.Remote["USD"], r.SalaryFloor.Remote["BRL"] = 60000, 156000
+		r.SalaryFloor.Onsite = map[string]float64{"BRL": 156000}
+	})
+	if want := strings.Replace(braces, "{remote: {USD: 1}, onsite: {}}", "{remote: {USD: 60000, BRL: 156000}, onsite: {BRL: 156000}}", 1); err != nil || got != want {
+		t.Errorf("in braces: %v\n%s\nwant:\n%s", err, got, want)
+	}
+}
+
+func TestEditProfileRulesRefusesWhatWouldNotLoad(t *testing.T) {
+	source := exampleRules(t)
+	for name, c := range map[string]struct {
+		change func(*ProfileRules)
+		want   string
+	}{
+		"no term": {func(r *ProfileRules) { r.StackRules.MustHaveAny = []string{} }, "must_have_any must list at least one technology"},
+		"a region that is a country too": {func(r *ProfileRules) { r.WorkplaceRules.Remote.AllowedRegions[0].Country = "Spain" },
+			"must set exactly one of region or country"},
+	} {
+		if got, err := editRules(source, c.change); err == nil || !strings.Contains(err.Error(), c.want) || got != "" {
+			t.Errorf("%s: %v, want an error with %q", name, err, c.want)
+		}
+	}
+	if _, err := editRules("stack_rules: [\n", func(*ProfileRules) {}); err == nil {
+		t.Error("edited a file that is not YAML")
+	}
+	shared := "freshness: {same_day_only: true}\nstack_rules: {must_have_any: &terms [Swift], title_keep_any: *terms}\n"
+	if got, err := editRules(shared, func(r *ProfileRules) { r.StackRules.MustHaveAny = []string{"iOS"} }); err == nil {
+		t.Errorf("an edit that also changes another value was saved:\n%s", got)
+	}
+}

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"reflect"
 	"strconv"
 	"strings"
 )
@@ -114,22 +113,9 @@ func (e *Engine) Set(pair string) error {
 }
 
 func EditEngine(data []byte, change func(*Engine) error) ([]byte, error) {
-	var was, want, got Engine
-	if err := errors.Join(decodeStrictData(EngineFile, data, &was), decodeStrictData(EngineFile, data, &want)); err != nil {
-		return nil, err
-	}
-	if err := change(&want); err != nil {
-		return nil, err
-	}
-	if same(reflect.ValueOf(was), reflect.ValueOf(want)) {
-		return data, nil
-	}
-	edited, err := rewriteYAML(EngineFile, data, reflect.ValueOf(was), reflect.ValueOf(want))
+	edited, err := editYAML(EngineFile, data, change)
 	if err != nil {
 		return nil, err
-	}
-	if err := decodeStrictData(EngineFile, edited, &got); err != nil || !same(reflect.ValueOf(got), reflect.ValueOf(want)) {
-		return nil, fmt.Errorf("the edited %s does not read back as asked: change it in the file", EngineFile)
 	}
 	if _, err := parseEngine(EngineFile, edited); err != nil {
 		return nil, err

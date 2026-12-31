@@ -61,6 +61,7 @@ Typical cycle:  onboard → sync-visa-db → collect → match → apply --daemo
 		newModelsCmd(g),
 		newSecretCmd(g),
 		newMailCmd(g),
+		newRulesCmd(g),
 		newSyncVisaDBCmd(g),
 		newCollectCmd(g),
 		newMatchCmd(g),

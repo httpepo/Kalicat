@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "terms": [
+    "Swift",
+    "iOS",
+    "SwiftUI",
+    "UIKit",
+    "macOS",
+    "watchOS"
+  ],
+  "places": [
+    {
+      "id": "remote:Brazil",
+      "kind": "remote",
+      "name": "Brazil",
+      "is_on": true
+    },
+    {
+      "id": "remote:Worldwide",
+      "kind": "remote",
+      "name": "Worldwide",
+      "is_on": true
+    },
+    {
+      "id": "remote:Europe",
+      "kind": "remote",
+      "name": "Europe",
+      "is_on": false
+    },
+    {
+      "id": "remote:United States",
+      "kind": "remote",
+      "name": "United States",
+      "is_on": true
+    },
+    {
+      "id": "remote:Portugal",
+      "kind": "remote",
+      "name": "Portugal",
+      "is_on": true
+    },
+    {
+      "id": "onsite:Recife",
+      "kind": "onsite",
+      "name": "Recife",
+      "is_on": false
+    },
+    {
+      "id": "onsite:Curitiba",
+      "kind": "onsite",
+      "name": "Curitiba",
+      "is_on": true
+    },
+    {
+      "id": "onsite:San Francisco",
+      "kind": "onsite",
+      "name": "San Francisco",
+      "is_on": true
+    }
+  ],
+  "monthly_salary": [
+    {
+      "currency": "BRL",
+      "amount": 13000
+    },
+    {
+      "currency": "USD",
+      "amount": 6000
+    },
+    {
+      "currency": "EUR",
+      "amount": 6000
+    }
+  ]
+}

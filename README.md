@@ -152,11 +152,13 @@ says when one of them is missing.
 pbpaste | ./bin/job-engine secret set omlx   # the copied oMLX key goes to the Keychain, and engine.yaml reads it
 ./bin/job-engine mail check              # log in to the mailbox of engine.yaml
 ./bin/job-engine mail connect            # {"address": ..., "password": ...} on stdin; stores a login that works
+./bin/job-engine rules show              # what the search looks for: terms, places and minimum pay a month
 ```
 
-`status`, `onboard`, `jobs`, `applications`, `settings`, `models` and `mail` print the same reports
-for programs with `--json`, and `requeue <id>...` and `mark-applied <id>...` one result per job.
-`cv show` and `cv save` read and write `master_cv.yaml` as JSON. The app runs on these commands.
+`status`, `onboard`, `jobs`, `applications`, `settings`, `models`, `mail` and `rules` print the same
+reports for programs with `--json`, and `requeue <id>...` and `mark-applied <id>...` one result per
+job. `cv show` and `cv save` read and write `master_cv.yaml` as JSON, and `rules set` takes what
+`rules show --json` prints, with the edits. The app runs on these commands.
 
 Run a few `--dry-run`s first and look at the screenshots before letting it submit.
 
@@ -389,7 +391,7 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
 ```text
 cmd/job-engine/        entry point (signal-aware context)
 internal/cli/          Cobra commands: onboard, sync-visa-db, collect, match, apply, requeue, mark-applied,
-                       jobs, applications, cv, settings, models, secret, mail, status, pause, resume, import, launchd
+                       jobs, applications, cv, settings, models, secret, mail, rules, status, pause, resume, import, launchd
 internal/app/          wiring of config, database and services
 internal/config/       strict YAML loaders + validation (unknown keys are errors)
 internal/db/           SQLite (modernc, WAL), migrations, jobs, applications, boards, visa, breakers
@@ -404,7 +406,7 @@ internal/applicator/   browser, pre-flight, form engine, adapters (greenhouse.go
                        ashby.go, workable.go), a11y fallback, letters, runner/daemon, requeue
 macos/                 Kalicat.app: SwiftUI over the commands above (KalicoCore has no UI), Bundle/, scripts/
 config/                *.example.yaml (versioned) + templates/ats_resume.typ
-data/                  jobs.db, browser_profile/, resumes/, cv_history/, logs/ (git-ignored)
+data/                  jobs.db, browser_profile/, resumes/, cv_history/, config_history/, logs/ (git-ignored)
 ```
 
 `make check` runs everything, including browser tests against local replicas of

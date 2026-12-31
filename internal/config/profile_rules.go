@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -164,8 +165,16 @@ type StackRules struct {
 
 // LoadProfileRules reads and validates profile_rules.yaml.
 func LoadProfileRules(path string) (*ProfileRules, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return parseProfileRules(path, data)
+}
+
+func parseProfileRules(path string, data []byte) (*ProfileRules, error) {
 	var r ProfileRules
-	if err := decodeStrict(path, &r); err != nil {
+	if err := decodeStrictData(path, data, &r); err != nil {
 		return nil, err
 	}
 	return &r, r.validate()

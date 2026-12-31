@@ -50,4 +50,21 @@ struct EngineContractTests {
         #expect(account.imapHost == "imap.gmail.com")
         #expect(account.smtpHost == "smtp.gmail.com")
     }
+    @Test func decodesTheRulesAndSendsThemBack() throws {
+        let golden = try Golden.data("rules")
+        let rules = try SearchRules.decode(golden)
+
+        #expect(rules.terms == ["Swift", "iOS", "SwiftUI", "UIKit", "macOS", "watchOS"])
+        #expect(rules.places.map(\.name) == [
+            "Brazil", "Worldwide", "Europe", "United States", "Portugal", "Recife", "Curitiba", "San Francisco",
+        ])
+        #expect(rules.places.filter { !$0.isOn }.map(\.id) == ["remote:Europe", "onsite:Recife"])
+        #expect(rules.places.filter { $0.kind == .onsite }.map(\.name) == ["Recife", "Curitiba", "San Francisco"])
+        #expect(rules.monthlySalary.map(\.currency) == ["BRL", "USD", "EUR"])
+        #expect(rules.monthlySalary.map(\.amount) == [13000, 6000, 6000])
+
+        var sent = try #require(JSONSerialization.jsonObject(with: EngineJSON.encode(rules)) as? [String: Any])
+        sent["schema"] = 1
+        #expect(try sent as NSDictionary == JSONSerialization.jsonObject(with: golden) as? NSDictionary)
+    }
 }
