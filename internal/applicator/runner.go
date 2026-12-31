@@ -1004,12 +1004,14 @@ func (r *Runner) changed() bool { return r.Changed != nil && r.Changed() }
 
 func (r *Runner) plannedApplication(ctx context.Context) time.Time {
 	now := r.now()
+	latest := now.Add(time.Duration(r.App.MaxIntervalMinutes) * time.Minute)
 	at, _, err := r.Store.NextApplication(ctx)
-	if err == nil && at.After(now.Add(time.Duration(r.App.MaxIntervalMinutes)*time.Minute)) {
+	used, usedErr := r.SubmittedToday(ctx)
+	if at.After(latest) && used < r.App.MaxPerDay {
 		at, err = r.Store.LastAttempt(ctx)
 		at = at.Add(time.Duration(r.App.MinIntervalMinutes) * time.Minute)
 	}
-	if err != nil || at.Before(now) {
+	if errors.Join(err, usedErr) != nil || at.Before(now) || at.After(latest) {
 		return now
 	}
 	return at

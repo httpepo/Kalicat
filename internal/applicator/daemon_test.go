@@ -145,31 +145,37 @@ func TestRestartedDaemonKeepsTheTimeOfTheOneBefore(t *testing.T) {
 	}
 }
 
-func TestRestartedDaemonFollowsAShorterInterval(t *testing.T) {
-	ctx := context.Background()
-	r := emailRunner(t, t.TempDir(), &fakeMailbox{})
-	r.App.MinIntervalMinutes, r.App.MaxIntervalMinutes = 20, 30
-	sent := queuedJob(t, r, job.Posting{ExternalID: "sent", Company: "Acme"}, "")
-	id, err := r.Store.StartApplication(ctx, sent.ID, job.ChannelEmail, "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := r.Store.FinishApplication(ctx, id, sent.ID, job.StatusSubmitted, "e-mailed jobs@acme.test"); err != nil {
-		t.Fatal(err)
-	}
-	last := time.Now()
-	j := queuedJob(t, r, job.Posting{ExternalID: "no-channel", Company: "Beta", URL: "https://jobs.example.com/beta"}, "")
-	if err := r.Store.SetNextApplication(ctx, last.Add(34*time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	stop := startDaemon(t, r)
-	time.Sleep(200 * time.Millisecond)
-	stop()
-	if at, want := savedNextApplication(t, r.Store), last.Add(20*time.Minute); at.Sub(want).Abs() > 2*time.Second {
-		t.Errorf("next application at %v, want %v: the least interval after the last one", at, want)
-	}
-	if got := stored(t, r.Store, j.ID); got.Status != job.StatusQueued {
-		t.Errorf("the restarted daemon took the job at once: %s", got.Status)
+func TestPlannedApplicationAfterARestart(t *testing.T) {
+	const minute = time.Minute
+	for _, c := range []struct {
+		what              string
+		last, saved, want time.Duration
+		dailyLimit        int
+	}{
+		{"the same interval", -5 * minute, 25 * minute, 25 * minute, 20},
+		{"a shorter interval", -minute, 34 * minute, 19 * minute, 20},
+		{"a raised limit, long after the last one", -3 * time.Hour, 10 * time.Hour, 0, 20},
+		{"a raised limit, right after the last one", -minute, 10 * time.Hour, 19 * minute, 20},
+		{"the limit of the day still reached", -minute, 10 * time.Hour, 0, 1},
+		{"a last one in the future, after the clock was corrected", 72 * time.Hour, 73 * time.Hour, 0, 20},
+		{"a saved time that has passed", -time.Hour, -10 * minute, 0, 20},
+	} {
+		ctx := context.Background()
+		r := emailRunner(t, t.TempDir(), &fakeMailbox{})
+		r.App.MinIntervalMinutes, r.App.MaxIntervalMinutes, r.App.MaxPerDay = 20, 30, c.dailyLimit
+		now := time.Date(2026, 12, 13, 14, 0, 0, 0, time.UTC)
+		clock := now.Add(c.last)
+		r.Store.Now = func() time.Time { return clock }
+		sent := queuedJob(t, r, job.Posting{ExternalID: "sent", Company: "Acme"}, "")
+		id, err := r.Store.StartApplication(ctx, sent.ID, job.ChannelEmail, "acme")
+		if err := errors.Join(err, r.Store.FinishApplication(ctx, id, sent.ID, job.StatusSubmitted, "sent"),
+			r.Store.SetNextApplication(ctx, now.Add(c.saved))); err != nil {
+			t.Fatal(err)
+		}
+		clock = now
+		if got := r.plannedApplication(ctx).Sub(now); got != c.want {
+			t.Errorf("%s: next application in %v, want %v", c.what, got, c.want)
+		}
 	}
 }
 
