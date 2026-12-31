@@ -49,7 +49,7 @@ extension ModelHealth {
 }
 
 public struct ModelChoice: Equatable, Identifiable, Sendable {
-    private static let memory = ["gemma-4-12B-it-oQ4e-mtp": "cerca de 8,5 GB de memória"]
+    static let memory = ["gemma-4-12B-it-oQ4e-mtp": "cerca de 8,5 GB de memória"]
 
     public let name: String
     public let detail: String

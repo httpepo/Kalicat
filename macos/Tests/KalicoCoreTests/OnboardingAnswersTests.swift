@@ -129,6 +129,30 @@ struct OnboardingAnswersTests {
         #expect(answers.model == .ready)
     }
 
+    @Test(arguments: [
+        (ModelList.State.ready, "Ainda não apareceu no oMLX. Quando o download terminar, verifique de novo."),
+        (.unreachable, "Abra o oMLX e verifique de novo."),
+        (.unauthorized, "Guarde a chave e verifique de novo."),
+    ])
+    func lookingForTheModelSaysWhatIsInTheWay(state: ModelList.State, advice: String) async throws {
+        try fake.settings(hasKey: false)
+        try fake.models(state, downloaded: [])
+        let answers = try await answers()
+        await answers.checkModel()
+        #expect(answers.modelAdvice == "Baixe no oMLX. Usa cerca de 8,5 GB de memória.")
+
+        await answers.lookForModel()
+        #expect(answers.model == .missing)
+        #expect(answers.modelAdvice == advice)
+    }
+
+    @Test func theDailyLimitStopsWhereTheSettingsDo() async throws {
+        let answers = try await answers()
+        answers.applicationsPerDay = 40
+        #expect(answers.perDay.lower == 39)
+        #expect(answers.perDay.higher == nil)
+    }
+
     @Test func anEngineThatDoesNotAnswerIsNotAClosedOMLX() async throws {
         try fake.refuse("models---json", "engine.yaml: line 3")
         let answers = try await answers()

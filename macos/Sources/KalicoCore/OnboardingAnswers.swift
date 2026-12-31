@@ -152,9 +152,7 @@ public final class OnboardingAnswers {
 
     public var modelAdvice: String {
         switch (hasLookedForModel, server, keyState) {
-        case (false, _, _):
-            connection.list.map { $0.current != $0.recommended } == true
-                ? "Baixe no oMLX." : "Baixe no oMLX. Usa cerca de 8,5 GB de memória."
+        case (false, _, _): "Baixe no oMLX.\(ModelChoice.memory[modelName].map { " Usa \($0)." } ?? "")"
         case (true, .closed, _): "Abra o oMLX e verifique de novo."
         case (true, _, .missing), (true, _, .refused): "Guarde a chave e verifique de novo."
         case (true, _, _): "Ainda não apareceu no oMLX. Quando o download terminar, verifique de novo."
