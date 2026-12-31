@@ -122,7 +122,7 @@ private struct Sample: View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .symbolSize(11)
-                .frame(width: 14)
+                .frame(width: 14 * scale)
             Text(text)
                 .lettering(lettering, weight)
                 .frame(maxWidth: .infinity, alignment: .leading)

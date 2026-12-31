@@ -71,24 +71,37 @@ struct SettingRow<Icon: View, Control: View>: View {
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        HStack(spacing: 20) {
-            icon
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .lettering(.body, .medium)
-                    .foregroundStyle(.text)
-                if let detail {
-                    Text(detail)
-                        .lettering(.support)
-                        .foregroundStyle(.textMuted)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 20) {
+                icon
+                texts
+                control
+            }
+            HStack(alignment: .top, spacing: 20) {
+                icon
+                VStack(alignment: .leading, spacing: 10) {
+                    texts
+                    control
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            control
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(minHeight: 58 * scale)
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .lettering(.body, .medium)
+                .foregroundStyle(.text)
+            if let detail {
+                Text(detail)
+                    .lettering(.support)
+                    .foregroundStyle(.textMuted)
+            }
+        }
+        .frame(idealWidth: 200 * scale, maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -140,11 +153,13 @@ struct ChoiceRow: View {
     let isChosen: Bool
     let choose: () -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         Button(action: choose) {
             HStack(alignment: .top, spacing: 13) {
                 ChoiceMark(isChosen: isChosen)
+                    .frame(height: 18 * scale)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)

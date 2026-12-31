@@ -21,6 +21,7 @@ private struct ThemeOption: View {
     let theme: Preferences.Theme
     let isChosen: Bool
     let choose: () -> Void
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         Button(action: choose) {
@@ -33,10 +34,11 @@ private struct ThemeOption: View {
                     }
                 HStack(alignment: .top, spacing: 9) {
                     ChoiceMark(isChosen: isChosen)
+                        .frame(height: 18 * scale)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(theme.title)
                             .lettering(.long, .semibold)
-                            .padding(.vertical, -2)
+                            .padding(.vertical, -2 * scale)
                             .foregroundStyle(.title)
                         Text(theme.detail)
                             .lettering(.support)
