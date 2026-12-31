@@ -38,6 +38,19 @@ public enum JobSection: CaseIterable, Sendable {
     case outsideRules
     case hasYourResume
     case closed
+
+    public var mainStep: JobStep? {
+        switch self {
+        case .needsDecision, .didNotArrive, .mayHaveArrived, .unfit: .act(.requeue)
+        case .needsYourHands: .open
+        case .willBeSent, .willBeCompared, .outsideRules, .hasYourResume, .closed: nil
+        }
+    }
+}
+
+public enum JobStep: Equatable, Sendable {
+    case act(JobAction)
+    case open
 }
 
 public enum JobAction: String, Decodable, Sendable {

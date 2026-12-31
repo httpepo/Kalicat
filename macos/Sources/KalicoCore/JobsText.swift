@@ -74,6 +74,49 @@ extension FoundJob {
     public var why: String {
         afterSubmit ? "Pode ter chegado à empresa" : status.why
     }
+
+    public var hint: String? {
+        switch status {
+        case .reviewGeo: "Na fila, seu currículo vai mesmo com essa dúvida."
+        case .gapPartial: "Na fila, seu currículo vai mesmo sem esse requisito."
+        case .skippedTextareas, .skippedLowConfidence: "Responda no site da vaga e depois marque que se candidatou."
+        case .skippedDomain, .skippedCaptcha, .skippedLogin, .skippedMedia, .skippedFormat:
+            "Envie pelo site da vaga e depois marque que se candidatou."
+        case .queued: "O Kalicat envia uma por vez, com um intervalo entre elas."
+        case .failed where afterSubmit: "Confira seu e-mail antes de mandar de novo."
+        case .failed: "Na fila, o Kalicat tenta de novo."
+        case .rejected: "Se você sabe, adicione ao currículo e mande avaliar de novo."
+        case .new, .skippedRules, .skippedCooldown, .skippedClosed: nil
+        }
+    }
+}
+
+extension [FoundJob] {
+    public static let mostOpened = 10
+
+    public var mainStep: JobStep? {
+        let steps = Set(map(\.section)).map(\.mainStep)
+        return steps.allSatisfy { $0 == steps.first } ? steps.first ?? nil : nil
+    }
+
+    public var title: String {
+        Phrasing.count(count, "vaga escolhida", "vagas escolhidas")
+    }
+
+    public func names(_ phrasing: Phrasing) -> String {
+        phrasing.list(map(\.company))
+    }
+
+    public var hint: String {
+        let accepting = count { $0.actions.contains(.requeue) }
+        return if accepting > 0, accepting < count {
+            "Só \(Phrasing.count(accepting, "dessas vagas pode", "dessas vagas podem")) ir para a fila."
+        } else if count > Self.mostOpened {
+            "O que você fizer vale para todas. Para abrir, escolha até \(Self.mostOpened)."
+        } else {
+            "O que você fizer vale para todas."
+        }
+    }
 }
 
 extension JobAction {
@@ -98,11 +141,26 @@ extension JobCommand {
         action.title(in: isReevaluation ? .unfit : .queue)
     }
 
+    private var subject: String {
+        jobs.count == 1 ? jobs[0].company : count
+    }
+
     public var progress: String {
         switch action {
-        case .requeue: "Mandando \(count) para \(isReevaluation ? "avaliação" : "a fila")…"
-        case .markApplied: "Marcando \(count)…"
+        case .requeue: "Mandando \(subject) para \(isReevaluation ? "avaliação" : "a fila")…"
+        case .markApplied: "Marcando \(subject)…"
         }
+    }
+
+    public var done: String {
+        let (one, many) = switch action {
+        case .requeue:
+            isReevaluation
+                ? ("vai ser avaliada de novo", "vão ser avaliadas de novo")
+                : ("foi para a fila", "foram para a fila")
+        case .markApplied: ("saiu da lista", "saíram da lista")
+        }
+        return "\(subject) \(jobs.count == 1 ? one : many)."
     }
 
     public var question: String {

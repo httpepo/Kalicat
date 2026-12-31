@@ -96,6 +96,62 @@ struct FoundJobTests {
     }
 }
 
+struct JobStepTests {
+    private func jobs() throws -> [JobStatus: FoundJob] {
+        let jobs = try JobsReport.decode(Golden.data("jobs")).jobs.filter { !$0.afterSubmit }
+        return Dictionary(jobs.map { ($0.status, $0) }) { first, _ in first }
+    }
+
+    @Test func theMainStepIsTheOneThatSolvesTheJob() throws {
+        let steps = try jobs().mapValues(\.section.mainStep)
+
+        #expect(steps.filter { $0.value == .act(.requeue) }.keys.sorted(by: { $0.rawValue < $1.rawValue })
+            == [.failed, .gapPartial, .rejected, .reviewGeo])
+        #expect(steps.filter { $0.value == .open }.count == 7)
+        #expect(steps.filter { $0.value == nil }.count == 5)
+    }
+
+    @Test func theMainStepIsAlwaysSomethingTheEngineAccepts() throws {
+        for job in try JobsReport.decode(Golden.data("jobs")).jobs {
+            if case let .act(action) = job.section.mainStep {
+                #expect(job.actions.contains(action), "\(job.status)")
+            }
+        }
+    }
+
+    @Test func severalJobsHaveAMainStepOnlyWhenTheyShareIt() throws {
+        let jobs = try jobs()
+        let several = { (statuses: JobStatus...) in statuses.compactMap { jobs[$0] } }
+
+        #expect(several(.reviewGeo, .gapPartial).mainStep == .act(.requeue))
+        #expect(several(.skippedCaptcha, .skippedLogin).mainStep == .open)
+        #expect(several(.reviewGeo, .skippedLogin).mainStep == nil)
+        #expect(several(.queued, .new).mainStep == nil)
+        #expect(several().mainStep == nil)
+    }
+
+    @Test func severalJobsSayWhatWillNotWorkForAllOfThem() throws {
+        let jobs = try jobs()
+        let several = { (statuses: JobStatus...) in statuses.compactMap { jobs[$0] } }
+
+        #expect(several(.reviewGeo, .gapPartial).title == "2 vagas escolhidas")
+        #expect(several(.reviewGeo, .gapPartial).hint == "O que você fizer vale para todas.")
+        #expect(several(.reviewGeo, .skippedLogin).hint == "Só 1 dessas vagas pode ir para a fila.")
+        #expect(several(.reviewGeo, .gapPartial, .skippedLogin).hint == "Só 2 dessas vagas podem ir para a fila.")
+        #expect(several(.queued, .new).hint == "O que você fizer vale para todas.")
+        let many = try JobsReport.decode(jobsData((1 ... 11).map { foundJob($0, "Empresa \($0)") })).jobs
+        #expect(many.hint == "O que você fizer vale para todas. Para abrir, escolha até 10.")
+    }
+
+    @Test func onlyWhatHasANextStepHasAHint() throws {
+        let hints = try jobs().mapValues(\.hint)
+
+        #expect(hints.filter { $0.value == nil }.keys.sorted(by: { $0.rawValue < $1.rawValue })
+            == [.new, .skippedClosed, .skippedCooldown, .skippedRules])
+        #expect(hints.values.allSatisfy { $0?.hasSuffix(".") ?? true })
+    }
+}
+
 struct JobCommandTextTests {
     private func command(_ action: JobAction, _ jobs: [[String: Any]]) throws -> JobCommand {
         try JobCommand(action: action, jobs: JobsReport.decode(jobsData(jobs)).jobs)
@@ -138,9 +194,21 @@ struct JobCommandTextTests {
         let evaluate = try command(.requeue, [foundJob(1, "Atlas Grocery", unfit), foundJob(2, "Hollow Tree", unfit)])
 
         #expect(queue.title == "Mandar para a fila")
-        #expect(queue.progress == "Mandando 1 vaga para a fila…")
+        #expect(queue.progress == "Mandando Vela Robotics para a fila…")
         #expect(evaluate.title == "Avaliar de novo")
         #expect(evaluate.progress == "Mandando 2 vagas para avaliação…")
+    }
+
+    @Test func whatWasDoneAgreesInNumber() throws {
+        let (vela, cedar) = (foundJob(1, "Vela Robotics"), foundJob(2, "Cedar Bank"))
+        let (atlas, hollow) = (foundJob(3, "Atlas Grocery", unfit), foundJob(4, "Hollow Tree", unfit))
+
+        #expect(try command(.requeue, [vela]).done == "Vela Robotics foi para a fila.")
+        #expect(try command(.requeue, [vela, cedar]).done == "2 vagas foram para a fila.")
+        #expect(try command(.requeue, [atlas]).done == "Atlas Grocery vai ser avaliada de novo.")
+        #expect(try command(.requeue, [atlas, hollow]).done == "2 vagas vão ser avaliadas de novo.")
+        #expect(try command(.markApplied, [vela]).done == "Vela Robotics saiu da lista.")
+        #expect(try command(.markApplied, [vela, cedar]).done == "2 vagas saíram da lista.")
     }
 
     @Test func theResultsOfTheEngineSayWhichFailedAndWhy() throws {

@@ -28,4 +28,8 @@ extension KalicoHome {
     public var configStamp: FileStamp {
         FileStamp(of: configFiles)
     }
+
+    var jobStamp: FileStamp {
+        FileStamp(of: databaseFiles + configFiles)
+    }
 }

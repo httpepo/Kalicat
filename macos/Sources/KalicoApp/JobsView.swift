@@ -36,7 +36,7 @@ struct JobsView: View {
                         .controlSize(.small)
                         .accessibilityLabel("Aguarde")
                 }
-                JobActions(jobs: jobs, ids: jobs.selection)
+                JobActions(jobs: jobs, ids: jobs.selection.ids)
             }
         }
         .confirmationDialog(
@@ -85,12 +85,12 @@ struct JobsView: View {
 private struct JobsTable: View {
     private static let rowHeight = 40.0
 
-    @Bindable var jobs: JobsModel
+    let jobs: JobsModel
 
     var body: some View {
         TimelineView(.everyMinute) { moment in
             let phrasing = Phrasing(now: moment.date)
-            Table(jobs.rows, selection: $jobs.selection) {
+            Table(jobs.rows, selection: selection) {
                 TableColumn("Empresa") { job in
                     HStack(spacing: 8) {
                         Monogram(name: job.company)
@@ -140,6 +140,16 @@ private struct JobsTable: View {
             jobs.jobs(ids).openLinks()
         }
     }
+
+    private var selection: Binding<Set<FoundJob.ID>> {
+        Binding(
+            get: { jobs.selection.ids },
+            set: { ids in
+                ids.first.map(jobs.select)
+                ids.dropFirst().forEach(jobs.toggle)
+            },
+        )
+    }
 }
 
 private struct JobActions: View {
@@ -166,8 +176,6 @@ private struct JobActions: View {
 }
 
 extension [FoundJob] {
-    fileprivate static let mostOpened = 10
-
     fileprivate var links: [URL] {
         count > Self.mostOpened ? [] : compactMap { EngineLinks.web($0.link) }
     }
