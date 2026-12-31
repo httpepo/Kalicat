@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct AccessRow<Control: View>: View {
-    static var textMargin: CGFloat { 70 }
-
     let symbol: String
     let title: String
     let detail: String
@@ -22,6 +20,12 @@ struct AccessRow<Control: View>: View {
             }
             .buttonStyle(.pill(.secondary, .small))
         }
+    }
+}
+
+extension View {
+    func underAccessText(top: CGFloat = 0, bottom: CGFloat = 12) -> some View {
+        padding(EdgeInsets(top: top, leading: 70, bottom: bottom, trailing: 16))
     }
 }
 

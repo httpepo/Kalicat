@@ -120,7 +120,7 @@ private struct ProgramRow: View {
                         .buttonStyle(.pill(.quiet, .small))
                 }
                 .frame(maxWidth: 330 * scale)
-                .padding(EdgeInsets(top: 0, leading: AccessRow<EmptyView>.textMargin, bottom: 10, trailing: 16))
+                .underAccessText(bottom: 10)
             }
         }
     }

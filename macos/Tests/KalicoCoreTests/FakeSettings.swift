@@ -46,10 +46,13 @@ struct FakeSettings {
         engine = EngineClient(executable: executable, home: folder.url)
     }
 
+    var calls: [String] {
+        (try? String(contentsOf: file("calls"), encoding: .utf8))?.split(separator: "\n").map(String.init) ?? []
+    }
+
     var changes: [String] {
-        let lines = (try? String(contentsOf: file("calls"), encoding: .utf8))?.components(separatedBy: "\n") ?? []
         let command = "settings set --json "
-        return lines.filter { $0.hasPrefix(command) }.map { $0.replacing(command, with: "") }
+        return calls.filter { $0.hasPrefix(command) }.map { $0.replacing(command, with: "") }
     }
 
     func edit(_ text: String, into new: String) throws {

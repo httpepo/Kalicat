@@ -31,12 +31,13 @@ struct MailRow: View {
                 ProblemNote(
                     title: "Não foi possível entrar. Confira a internet ou troque a senha.", reason: error.explanation,
                 )
-                .padding(EdgeInsets(top: 0, leading: AccessRow<EmptyView>.textMargin, bottom: 12, trailing: 16))
+                .underAccessText()
             }
         }
         .task {
-            if health == .untested {
-                await mail.check()
+            switch health {
+            case .untested, .failed: await mail.check()
+            case .unset, .withoutPassword, .entering, .connected: break
             }
         }
         .onChange(of: health) { before, _ in
@@ -115,7 +116,7 @@ private struct MailForm: View {
             }
         }
         .frame(maxWidth: 330 * scale, alignment: .leading)
-        .padding(EdgeInsets(top: 2, leading: AccessRow<EmptyView>.textMargin, bottom: 16, trailing: 16))
+        .underAccessText(top: 2, bottom: 16)
         .onExitCommand(perform: cancel)
         .task {
             mail.forgetResult()

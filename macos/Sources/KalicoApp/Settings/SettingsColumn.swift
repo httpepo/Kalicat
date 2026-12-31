@@ -70,13 +70,15 @@ private struct UnreadableSettings: View {
 
     var body: some View {
         CardPanel {
-            NoticeRow(kind: .problem, symbol: "exclamationmark.triangle", title: "Os ajustes não abriram", detail: detail) {
+            NoticeRow(
+                kind: .problem, symbol: "exclamationmark.triangle", title: "Os ajustes não abriram", detail: detail,
+            ) {
                 if isBroken {
                     EngineMessage(error.explanation)
                 }
             } action: {
                 if isBroken {
-                    Button("Abrir o arquivo") { NSWorkspace.shared.openOrReveal(file) }
+                    Button("Abrir o arquivo", action: open)
                 } else {
                     Button("Tentar de novo", action: tryAgain)
                 }
@@ -91,12 +93,10 @@ private struct UnreadableSettings: View {
     private var detail: String {
         isBroken ? "O arquivo engine.yaml tem um erro. Corrija para voltar a mudar os ajustes aqui." : error.explanation
     }
-}
 
-extension NSWorkspace {
-    func openOrReveal(_ file: URL) {
-        if !open(file) {
-            activateFileViewerSelecting([file])
+    private func open() {
+        if !NSWorkspace.shared.open(file) {
+            NSWorkspace.shared.activateFileViewerSelecting([file])
         }
     }
 }

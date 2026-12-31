@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var server: ModelConnection
     @State private var mail: MailConnection
     @Environment(AppDelegate.self) private var appDelegate
+    @Environment(Toaster.self) private var toaster
 
     init(page: SettingsPage, model: KalicoModel) {
         self.page = page
@@ -35,7 +36,15 @@ struct SettingsView: View {
         .onAppear { appDelegate.settings = settings }
         .task { await settings.followFile() }
         .onDisappear {
-            Task { await settings.finish() }
+            Task { await finish() }
+        }
+    }
+
+    private func finish() async {
+        guard settings.hasUnsavedWork else { return }
+        await settings.finish()
+        if settings.refusal != nil {
+            toaster.show(Toast(symbol: "exclamationmark.triangle", text: "A última mudança dos ajustes não foi salva."))
         }
     }
 }

@@ -40,7 +40,7 @@ struct AddressRow: View {
             }
             if hasProblem {
                 ProblemNote(title: "O endereço precisa começar com http:// ou https://.")
-                    .padding(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
+                    .underRowText()
             }
         }
         .onChange(of: text) { hasProblem = false }
@@ -49,9 +49,9 @@ struct AddressRow: View {
                 finish()
             }
         }
-        .onChange(of: address) {
-            if !isFocused {
-                text = address
+        .onChange(of: address) { before, now in
+            if !isFocused || text == before {
+                text = now
             }
         }
         .onDisappear(perform: finish)

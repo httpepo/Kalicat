@@ -156,7 +156,8 @@ struct SettingsModelTests {
         await model.finish()
         #expect(fake.changes == ["application.max_per_day=21"])
 
+        let before = fake.calls
         await model.finish()
-        #expect(fake.changes.count == 1)
+        #expect(fake.calls == before)
     }
 }

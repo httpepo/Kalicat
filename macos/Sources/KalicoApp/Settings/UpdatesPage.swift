@@ -7,7 +7,7 @@ struct UpdatesPage: View {
 
     var body: some View {
         SettingsColumn(page: .updates) {
-            VersionCard(updates: updates, version: version)
+            VersionCard(updates: updates, summary: summary)
             SettingGroup(title: "Como atualizar") {
                 ForEach(UpdateChannel.allCases, id: \.self) { channel in
                     ChoiceRow(
@@ -31,11 +31,9 @@ struct UpdatesPage: View {
                                 .lettering(.support)
                                 .foregroundStyle(.textMuted)
                         }
-                        Button("Procurar") {
-                            Task { await updates.lookAgain() }
-                        }
-                        .buttonStyle(.pill(.secondary, .small))
-                        .disabled(!updates.canAsk)
+                        Button("Procurar", action: look)
+                            .buttonStyle(.pill(.secondary, .small))
+                            .disabled(!updates.canAsk)
                     }
                 }
                 if let page = updates.releasesPage {
@@ -49,14 +47,24 @@ struct UpdatesPage: View {
             }
         }
     }
+
+    private var summary: UpdateSummary {
+        UpdateSummary(update: updates.update, latest: updates.latest, version: version)
+    }
+
+    private func look() {
+        Task {
+            await updates.lookAgain()
+            AccessibilityNotification.Announcement(summary.title).post()
+        }
+    }
 }
 
 private struct VersionCard: View {
     let updates: UpdateModel
-    let version: String
+    let summary: UpdateSummary
 
     var body: some View {
-        let summary = UpdateSummary(update: updates.update, latest: updates.latest, version: version)
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 18) {
                 AppTile(size: 56)

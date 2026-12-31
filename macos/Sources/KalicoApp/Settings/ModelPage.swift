@@ -179,7 +179,7 @@ private struct KeyRow: View {
             }
             if let problem {
                 ProblemNote(title: problem.title, reason: problem.reason)
-                    .padding(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
+                    .underRowText()
             }
         }
         .onChange(of: key) { problem = nil }

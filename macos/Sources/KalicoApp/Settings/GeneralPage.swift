@@ -187,18 +187,3 @@ private struct SwitchCard: View {
         settings.settings?.application.maxPerDay ?? status.quota.maxPerDay
     }
 }
-
-extension QuantityStepper {
-    init(_ title: String, _ quantity: Quantity, text: String, set: @escaping (Int) -> Void) {
-        self.init(
-            title: title, text: text, lower: quantity.lower.map { value in { set(value) } },
-            raise: quantity.higher.map { value in { set(value) } },
-        )
-    }
-}
-
-extension SettingsModel {
-    func binding(_ value: Bool, _ change: @escaping (Bool) -> SettingChange) -> Binding<Bool> {
-        Binding(get: { value }, set: { self.change(change($0)) })
-    }
-}
