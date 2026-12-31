@@ -6,7 +6,7 @@ struct BoardColumns: View {
         static let leading: CGFloat = 16
         static let trailing: CGFloat = 12
         static let spacing: CGFloat = 8
-        static let minimumWidth: CGFloat = 200
+        static let minimumWidth: CGFloat = 196
         static let detailsWidth: CGFloat = 364
     }
 

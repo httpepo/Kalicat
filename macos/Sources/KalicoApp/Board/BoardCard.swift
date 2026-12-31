@@ -60,38 +60,66 @@ struct BoardCard: View {
     }
 
     private func answer(_ reply: Board.Reply) -> some View {
-        HStack(spacing: 6) {
+        HStack(alignment: .top, spacing: 6) {
             mark("envelope", width: 14)
-            Text(reply.kind.title)
+                .frame(height: Lettering.support.lineHeight * scale)
+            let title = Text(reply.kind.title)
                 .lettering(.support, .semibold)
-                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            Text(phrasing.ago(reply.receivedAt))
+            let date = Text(phrasing.ago(reply.receivedAt))
                 .lettering(.detail)
                 .monospacedDigit()
-                .fixedSize()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    title
+                    Spacer(minLength: 6)
+                    date
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    title
+                    date
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(ink(reply.ink))
         .lineLimit(1)
     }
 
     private var origin: some View {
-        HStack(spacing: 6) {
-            mark(card.isByHand ? "hand.raised" : "paperplane", width: 13)
-            Text(card.channelName)
-                .lettering(.detail)
-                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            Group {
-                if let tag = card.tag {
-                    Tag(text: tag, symbol: "hourglass", height: 18)
-                }
-                Text(phrasing.ago(card.appliedAt))
-                    .lettering(.detail)
-                    .monospacedDigit()
+        let tag = card.tag.map { Tag(text: $0, symbol: "hourglass", height: 18).fixedSize() }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                channel
+                Spacer(minLength: 0)
+                tag
+                date
             }
-            .fixedSize()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    channel
+                    Spacer(minLength: 0)
+                    date
+                }
+                tag
+                    .padding(.leading, 19 * scale)
+            }
         }
         .foregroundStyle(ink(.textMuted))
         .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private var channel: some View {
+        mark(card.isByHand ? "hand.raised" : "paperplane", width: 13)
+        Text(card.channelName)
+            .lettering(.detail)
+    }
+
+    private var date: some View {
+        Text(phrasing.ago(card.appliedAt))
+            .lettering(.detail)
+            .monospacedDigit()
+            .fixedSize()
     }
 
     private func mark(_ symbol: String, width: CGFloat) -> some View {
