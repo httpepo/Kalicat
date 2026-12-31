@@ -296,7 +296,12 @@ final class EditableTextView: NSTextView, TabStop {
     }
 
     override var acceptsFirstResponder: Bool {
-        NSApplication.shared.currentEvent?.type != .rightMouseDown && super.acceptsFirstResponder
+        !isMenuClickGoingDown && super.acceptsFirstResponder
+    }
+
+    private var isMenuClickGoingDown: Bool {
+        guard let event = NSApplication.shared.currentEvent else { return false }
+        return event.type == .rightMouseDown || event.type == .leftMouseDown && event.modifierFlags.contains(.control)
     }
 
     override func becomeFirstResponder() -> Bool {
