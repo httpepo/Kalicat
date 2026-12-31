@@ -17,11 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.performClose(nil)
             return .terminateCancel
         }
-        guard board?.hasUnsavedWork == true || settings?.hasUnsavedWork == true || search?.hasChanges == true
+        guard board?.hasUnsavedWork == true || settings?.hasUnsavedWork == true || search?.hasUnsavedWork == true
         else { return .terminateNow }
         Task {
             await settings?.leave()
-            await search?.save()
+            await search?.leave()
             let isSaved = await board?.finish() ?? true
             application.reply(toApplicationShouldTerminate: isSaved || board.map(quitsWithoutSaving) ?? true)
         }

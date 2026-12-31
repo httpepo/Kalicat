@@ -10,13 +10,14 @@ struct SearchRulesForm<Aside: View>: View {
     let look: Look
     @Binding var rules: SearchRules
     @Binding var newTerm: String
+    var payInUse = Binding<String?>.constant(nil)
     var refusal: SearchRulesModel.Refusal?
     var advance: () -> Void = {}
     @ViewBuilder let aside: Aside
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        block("A vaga precisa falar de", note: "Uma dessas palavras já basta.") {
+        block("A vaga precisa falar de", note: look == .settings ? "Uma dessas palavras já basta." : nil) {
             TermsField(
                 rules: $rules, newTerm: $newTerm, startsFocused: look == .step, hasEdge: look == .step,
                 advance: advance,
@@ -24,7 +25,7 @@ struct SearchRulesForm<Aside: View>: View {
             problem(.terms, \.terms)
                 .padding(look == .step ? EdgeInsets() : EdgeInsets(top: 10, leading: 16, bottom: 12, trailing: 16))
         }
-        block("Onde") {
+        block("Onde", note: rules.placesNote) {
             PlacePills(places: $rules.places)
                 .padding(look == .step ? 0 : 16)
             problem(.places, \.places)
@@ -44,13 +45,20 @@ struct SearchRulesForm<Aside: View>: View {
             }
         case .settings:
             SettingGroup(
-                title: "Salário mínimo por mês", note: "Uma vaga que não diz o salário não é descartada por isso.",
+                title: "Salário mínimo por mês",
+                note: "\(SearchRules.payNote) Uma vaga que não diz o salário não é descartada por isso.",
             ) {
                 ForEach($rules.monthlySalary) { $salary in
                     VStack(alignment: .leading, spacing: 0) {
-                        SettingRow(title: "Em \(salary.name)") {
-                            SalaryField(salary: $salary, height: 32)
-                                .frame(width: 150 * scale)
+                        SettingRow(title: "Em \(salary.name)", detail: salary.note) {
+                            SalaryField(salary: $salary, height: 32) { isInUse in
+                                if isInUse {
+                                    payInUse.wrappedValue = salary.id
+                                } else if payInUse.wrappedValue == salary.id {
+                                    payInUse.wrappedValue = nil
+                                }
+                            }
+                            .frame(width: 150 * scale)
                         }
                         problem { $0.monthlySalary.first { $0.id == salary.id } }
                             .underRowText()
@@ -61,7 +69,7 @@ struct SearchRulesForm<Aside: View>: View {
     }
 
     private var salaries: some View {
-        LabeledBlock(title: "Salário mínimo por mês") {
+        LabeledBlock(title: "Salário mínimo por mês", note: SearchRules.payNote) {
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 ForEach(Array(stride(from: 0, to: rules.monthlySalary.count, by: 2)), id: \.self) { first in
                     GridRow {
@@ -80,7 +88,7 @@ struct SearchRulesForm<Aside: View>: View {
     private func block(_ title: String, note: String? = nil, @ViewBuilder content: () -> some View) -> some View {
         switch look {
         case .step:
-            LabeledBlock(title: title, content: content)
+            LabeledBlock(title: title, note: note, content: content)
         case .settings:
             SettingGroup(title: title, note: note) {
                 VStack(alignment: .leading, spacing: 0, content: content)
@@ -102,8 +110,9 @@ struct SearchRulesForm<Aside: View>: View {
 
 extension SearchRulesForm where Aside == EmptyView {
     init(
-        look: Look, rules: Binding<SearchRules>, newTerm: Binding<String>, refusal: SearchRulesModel.Refusal?,
+        look: Look, rules: Binding<SearchRules>, newTerm: Binding<String>, payInUse: Binding<String?>,
+        refusal: SearchRulesModel.Refusal?,
     ) {
-        self.init(look: look, rules: rules, newTerm: newTerm, refusal: refusal) { EmptyView() }
+        self.init(look: look, rules: rules, newTerm: newTerm, payInUse: payInUse, refusal: refusal) { EmptyView() }
     }
 }

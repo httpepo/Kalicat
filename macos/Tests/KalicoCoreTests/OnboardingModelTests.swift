@@ -191,7 +191,7 @@ struct OnboardingModelTests {
         answers.key = "omlx-key"
         answers.address = "outra@vagas.dev"
         answers.password = "app password"
-        answers.newTerm = "visionOS"
+        answers.search.newTerm = "visionOS"
         answers.applicationsPerDay = 12
         answers.search.draft.places[1].isOn = true
         while model.canGoBack {
@@ -205,7 +205,7 @@ struct OnboardingModelTests {
         #expect(kept.key == "omlx-key")
         #expect(kept.address == "outra@vagas.dev")
         #expect(kept.password == "app password")
-        #expect(kept.newTerm == "visionOS")
+        #expect(kept.search.newTerm == "visionOS")
         #expect(kept.applicationsPerDay == 12)
         #expect(kept.search.draft.places.map(\.isOn) == [true, true])
     }
@@ -232,11 +232,11 @@ struct OnboardingModelTests {
         answers.search.draft.terms = []
         #expect(!model.canAdvance)
 
-        answers.newTerm = "visionOS"
+        answers.search.newTerm = "visionOS"
         #expect(model.canAdvance)
         await model.advance()
         #expect(try fake.text("rules.json").contains(#""terms":["visionOS"]"#))
-        #expect(answers.newTerm.isEmpty)
+        #expect(answers.search.newTerm.isEmpty)
     }
 
     @Test func refusedRulesStayOnScreenUntilTheyAreUndone() async throws {

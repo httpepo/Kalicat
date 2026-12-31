@@ -42,7 +42,10 @@ struct FakeSetup {
                 ["id": "remote:Brazil", "kind": "remote", "name": "Brazil", "is_on": true],
                 ["id": "onsite:Curitiba", "kind": "onsite", "name": "Curitiba", "is_on": false],
             ],
-            "monthly_salary": [["currency": "BRL", "amount": 13000], ["currency": "USD", "amount": 6000]],
+            "monthly_salary": [
+                ["currency": "BRL", "amount": 13000, "is_required": true],
+                ["currency": "USD", "amount": 6000, "is_required": true],
+            ],
         ])
         try answer("account.json", ["address": "ana@vagas.dev", "imap_host": "", "smtp_host": ""])
         try Golden.data("cv").write(to: file("cv.json"))

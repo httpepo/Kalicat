@@ -61,6 +61,7 @@ private struct FirstField: ViewModifier {
 
 struct LabeledBlock<Content: View>: View {
     let title: String
+    var note: String?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -70,6 +71,12 @@ struct LabeledBlock<Content: View>: View {
                 .foregroundStyle(.title)
                 .accessibilityHidden(true)
             content
+            if let note {
+                Text(note)
+                    .lettering(.support)
+                    .foregroundStyle(.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

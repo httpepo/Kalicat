@@ -34,6 +34,31 @@ struct SearchRulesTests {
         #expect(salary.name == name)
     }
 
+    @Test func aPayThatDecidesLessThanItSeemsSaysSo() {
+        let pay = SearchRules.Salary(currency: "USD", amount: 6000)
+        #expect(pay.note == nil)
+
+        let preference = SearchRules.Salary(currency: "USD", amount: 6000, onsite: 16667, isRequired: false)
+        #expect(preference.note
+            == "É só uma preferência: vaga que paga menos também entra. Presencial: US$ 16.667.")
+        #expect(SearchRules.Salary(currency: "USD", amount: 0, isRequired: false).note == nil)
+    }
+
+    @Test func aPlaceThatAsksForMoreSaysSoWhileItIsOn() {
+        var brazil = place(.remote, "Brazil")
+        var sanFrancisco = place(.onsite, "San Francisco")
+        #expect(rules(["Swift"], [brazil, sanFrancisco]).placesNote == nil)
+
+        (brazil.largeCompaniesOnly, sanFrancisco.needsVisa) = (true, true)
+        #expect(rules(["Swift"], [brazil, sanFrancisco]).placesNote
+            == "Remoto no Brasil só vale para as empresas da sua lista. "
+            + "Presencial em San Francisco só vale com patrocínio de visto.")
+
+        brazil.isOn = false
+        #expect(rules(["Swift"], [brazil, sanFrancisco]).placesNote
+            == "Presencial em San Francisco só vale com patrocínio de visto.")
+    }
+
     @Test func aNewTermIsKeptOnceAndWithoutSpaces() {
         var rules = rules(["Swift"])
         rules.add("  visionOS ")

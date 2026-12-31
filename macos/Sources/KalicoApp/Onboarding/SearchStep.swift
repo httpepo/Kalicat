@@ -11,7 +11,7 @@ struct SearchStep: View {
             title: "O que você procura?", text: "O Kalicat descarta o que ficar fora disso antes de avaliar.",
         ) {
             SearchRulesForm(
-                look: .step, rules: $search.draft, newTerm: $answers.newTerm, advance: onboarding.next,
+                look: .step, rules: $search.draft, newTerm: $search.newTerm, advance: onboarding.next,
             ) {
                 LabeledBlock(title: "Envios por dia") {
                     QuantityStepper(

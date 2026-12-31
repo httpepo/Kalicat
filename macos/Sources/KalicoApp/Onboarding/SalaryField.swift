@@ -4,7 +4,9 @@ import SwiftUI
 struct SalaryField: View {
     @Binding var salary: SearchRules.Salary
     var height: CGFloat = 40
+    var onEdit: (Bool) -> Void = { _ in }
     @State private var text = ""
+    @State private var former = 0
     @FocusState private var isFocused: Bool
     @Environment(\.textScale) private var scale
 
@@ -19,6 +21,11 @@ struct SalaryField: View {
                 .lettering(.long)
                 .monospacedDigit()
                 .focused($isFocused)
+                .onSubmit { isFocused = false }
+                .onExitCommand {
+                    salary.amount = former
+                    isFocused = false
+                }
                 .accessibilityLabel("Salário mínimo por mês em \(salary.name)")
         }
         .fieldBox(height: height)
@@ -31,7 +38,13 @@ struct SalaryField: View {
             salary.amount = typed.amount
         }
         .onChange(of: salary.amount, initial: true) { showAmount() }
-        .onChange(of: isFocused) { showAmount() }
+        .onChange(of: isFocused) {
+            if isFocused {
+                former = salary.amount
+            }
+            showAmount()
+            onEdit(isFocused)
+        }
     }
 
     private func showAmount() {

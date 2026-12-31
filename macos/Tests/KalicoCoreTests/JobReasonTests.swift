@@ -192,6 +192,7 @@ struct JobReasonTests {
         ("remote:Brazil: Vela is not in large_company_whitelist",
          "É remota, mas suas regras só aceitam algumas empresas nesse lugar."),
         ("remote: DE is outside the allowed regions", "É remota, mas só para lugares fora das suas regras."),
+        ("remote: no region or country is allowed", "É remota, e suas regras não aceitam nenhum lugar remoto."),
         ("stack: the title names \"Android\"", "O título fala de “Android”, e suas regras recusam isso."),
         ("stack: the title mentions none of iOS, Swift", "O título não fala de nenhuma das suas tecnologias."),
         ("company: \"Vela\" is in excluded_companies", "Você pediu para não enviar currículo para esta empresa."),
@@ -219,7 +220,7 @@ struct JobReasonTests {
                 .reduce(String(match.1)) { $0.replacing($1.0, with: $1.1) }
         }
 
-        #expect(reasons.count == 20)
+        #expect(reasons.count == 21)
         for reason in reasons {
             #expect(try sentence("SKIPPED_RULES", reason) != "A vaga não passou nas suas regras de busca.", "\(reason)")
         }

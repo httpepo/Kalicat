@@ -4,7 +4,7 @@ import SwiftUI
 struct SearchPage: View {
     let model: KalicoModel
     @State private var search: SearchRulesModel
-    @State private var newTerm = ""
+    @State private var payInUse: String?
     @Environment(AppDelegate.self) private var appDelegate
     @Environment(Toaster.self) private var toaster
 
@@ -20,7 +20,10 @@ struct SearchPage: View {
                     Task { await search.refresh() }
                 }
             } else if search.isLoaded {
-                SearchRulesForm(look: .settings, rules: $search.draft, newTerm: $newTerm, refusal: search.refusal)
+                SearchRulesForm(
+                    look: .settings, rules: $search.draft, newTerm: $search.newTerm, payInUse: $payInUse,
+                    refusal: search.refusal,
+                )
             } else {
                 SearchingLabel("Lendo os ajustes…")
                     .padding(.horizontal, 4)
@@ -28,24 +31,26 @@ struct SearchPage: View {
         }
         .task { await search.followFile() }
         .onAppear { appDelegate.search = search }
-        .onChange(of: search.draft) {
-            if search.hasChanges {
-                search.saveSoon()
-            }
-        }
+        .onChange(of: search.draft) { saveSoon() }
+        .onChange(of: payInUse) { saveSoon() }
         .onChange(of: search.refusal) {
             if search.refusal?.rules == search.draft {
                 search.discardChanges()
             }
         }
         .onDisappear {
-            search.draft.add(newTerm)
             Task { await finish() }
         }
     }
 
+    private func saveSoon() {
+        if search.hasChanges, payInUse == nil {
+            search.saveSoon()
+        }
+    }
+
     private func finish() async {
-        await search.save()
+        await search.leave()
         if search.refusal != nil {
             toaster.show(Toast(symbol: "exclamationmark.triangle", text: "A última mudança da busca não foi salva."))
         }

@@ -21,6 +21,23 @@ extension SearchRules.Place {
         case .onsite: "Presencial \(place)"
         }
     }
+
+    var limit: String? {
+        if largeCompaniesOnly == true {
+            "\(title) só vale para as empresas da sua lista."
+        } else {
+            needsVisa == true ? "\(title) só vale com patrocínio de visto." : nil
+        }
+    }
+}
+
+extension SearchRules {
+    public static let payNote = "É também a pretensão que o Kalicat informa nos formulários."
+
+    public var placesNote: String? {
+        let limits = places.filter(\.isOn).compactMap(\.limit)
+        return limits.isEmpty ? nil : limits.joined(separator: " ")
+    }
 }
 
 extension SearchRules.Salary {
@@ -32,6 +49,13 @@ extension SearchRules.Salary {
 
     public var symbol: String {
         Locale(identifier: "\(brazil.identifier)@currency=\(currency)").currencySymbol ?? currency
+    }
+
+    public var note: String? {
+        let onsiteText = onsite.map { "Presencial: \(symbol) \(MoneyText.text($0))." }
+        let preference = amount > 0 && !isRequired ? "É só uma preferência: vaga que paga menos também entra." : nil
+        let texts = [preference, onsiteText].compactMap(\.self)
+        return texts.isEmpty ? nil : texts.joined(separator: " ")
     }
 }
 

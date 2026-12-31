@@ -48,7 +48,6 @@ public final class OnboardingAnswers {
     public var key = ""
     public var address: String
     public var password = ""
-    public var newTerm = ""
     public var applicationsPerDay: Int
     private let connection: ModelConnection
     private let mail: MailConnection
@@ -208,19 +207,17 @@ public final class OnboardingAnswers {
     }
 
     var hasSearchGap: Bool {
-        search.draft.gap(adding: newTerm) != nil
+        search.draft.gap(adding: search.newTerm) != nil
     }
 
     func undoSearchChanges() {
         search.discardChanges()
         applicationsPerDay = settings.application.maxPerDay
-        newTerm = ""
+        search.newTerm = ""
     }
 
     func save() async throws(EngineError) {
-        search.draft.add(newTerm)
-        newTerm = ""
-        await search.save()
+        await search.leave()
         if let refusal = search.refusal {
             throw refusal.error
         }

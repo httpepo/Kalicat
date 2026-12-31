@@ -90,6 +90,7 @@ extension FoundJob {
                 "blocked term": "O texto diz \(Self.quote), e suas regras recusam isso.",
                 "large_company_whitelist": "É remota, mas suas regras só aceitam algumas empresas nesse lugar.",
                 "outside the allowed regions": "É remota, mas só para lugares fora das suas regras.",
+                "no region or country is allowed": "É remota, e suas regras não aceitam nenhum lugar remoto.",
             ], otherwise: "A vaga não passou nas suas regras de busca.")
         case .skippedCooldown:
             "Seu currículo já foi para esta empresa. O Kalicat espera "

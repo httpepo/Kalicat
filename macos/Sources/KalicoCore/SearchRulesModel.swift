@@ -13,6 +13,7 @@ public final class SearchRulesModel {
     private nonisolated static let log = Logger(subsystem: "com.jobengine.kalico", category: "engine")
 
     public var draft = SearchRules(terms: [], places: [], monthlySalary: [])
+    public var newTerm = ""
     public private(set) var error: EngineError?
     public private(set) var refusal: Refusal?
     private var saved: SearchRules?
@@ -36,6 +37,10 @@ public final class SearchRulesModel {
 
     public var hasChanges: Bool {
         saved.map { $0 != draft } ?? false
+    }
+
+    public var hasUnsavedWork: Bool {
+        hasChanges || !newTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     public func refresh() async {
@@ -68,6 +73,12 @@ public final class SearchRulesModel {
         }
         isSaveDue = true
         await refresh()
+    }
+
+    public func leave() async {
+        draft.add(newTerm)
+        newTerm = ""
+        await save()
     }
 
     public func discardChanges() {

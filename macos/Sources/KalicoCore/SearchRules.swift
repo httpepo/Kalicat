@@ -11,11 +11,15 @@ public struct SearchRules: Codable, Equatable, Sendable {
         public let kind: Kind
         public let name: String
         public var isOn: Bool
+        public var largeCompaniesOnly: Bool?
+        public var needsVisa: Bool?
     }
 
     public struct Salary: Codable, Equatable, Identifiable, Sendable {
         public let currency: String
         public var amount: Int
+        public var onsite: Int?
+        public var isRequired = true
 
         public var id: String {
             currency

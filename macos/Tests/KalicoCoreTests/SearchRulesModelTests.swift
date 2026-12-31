@@ -32,7 +32,10 @@ struct SearchRulesModelTests {
                 ["id": "remote:Brazil", "kind": "remote", "name": "Brazil", "is_on": true],
                 ["id": "onsite:Curitiba", "kind": "onsite", "name": "Curitiba", "is_on": false],
             ],
-            "monthly_salary": [["currency": "BRL", "amount": 13000], ["currency": "USD", "amount": 0]],
+            "monthly_salary": [
+                ["currency": "BRL", "amount": 13000, "is_required": true],
+                ["currency": "USD", "amount": 0, "is_required": false],
+            ],
         ]
         try JSONSerialization.data(withJSONObject: rules).write(to: file("rules.json"))
     }
@@ -72,7 +75,10 @@ struct SearchRulesModelTests {
                 ["id": "remote:Brazil", "kind": "remote", "name": "Brazil", "is_on": true],
                 ["id": "onsite:Curitiba", "kind": "onsite", "name": "Curitiba", "is_on": true],
             ],
-            "monthly_salary": [["currency": "BRL", "amount": 13000], ["currency": "USD", "amount": 6000]],
+            "monthly_salary": [
+                ["currency": "BRL", "amount": 13000, "is_required": true],
+                ["currency": "USD", "amount": 6000, "is_required": false],
+            ],
         ])
     }
 
@@ -156,6 +162,21 @@ struct SearchRulesModelTests {
         #expect(model.draft.monthlySalary[0].amount == 10000)
         #expect(!model.hasChanges)
         #expect(calls.count { $0 == "rules set --json" } == 1)
+    }
+
+    @Test func leavingSavesTheTermStillBeingTyped() async throws {
+        await model.refresh()
+        #expect(!model.hasUnsavedWork)
+        model.newTerm = "  "
+        #expect(!model.hasUnsavedWork)
+
+        model.newTerm = "visionOS"
+        #expect(model.hasUnsavedWork)
+        await model.leave()
+
+        #expect(model.draft.terms == ["Swift", "iOS", "visionOS"])
+        #expect(model.newTerm.isEmpty)
+        #expect(!model.hasUnsavedWork)
     }
 
     @Test func aFileChangedOutsideShowsUnlessThereAreChanges() async throws {
