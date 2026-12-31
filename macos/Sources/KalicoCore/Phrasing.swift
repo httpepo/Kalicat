@@ -22,6 +22,10 @@ public struct Phrasing: Equatable, Sendable {
         self.calendar = calendar
     }
 
+    private var style: Date.FormatStyle {
+        Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+    }
+
     public func ago(_ date: Date) -> String {
         guard now.timeIntervalSince(date) >= 60 else { return "agora" }
         let formatter = RelativeDateTimeFormatter()
@@ -37,10 +41,21 @@ public struct Phrasing: Equatable, Sendable {
         return text.hasSuffix(".") ? String(text.dropLast()) : text
     }
 
+    func isToday(_ date: Date) -> Bool {
+        calendar.isDate(date, inSameDayAs: now)
+    }
+
+    func dayFraction(_ date: Date) -> Double {
+        Double(calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)) / (24 * 60)
+    }
+
+    func time(_ date: Date) -> String {
+        date.formatted(style.hour().minute())
+    }
+
     func around(_ date: Date) -> String {
-        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-        let hour = "por volta de \(date.formatted(style.hour().minute()))"
-        if calendar.isDate(date, inSameDayAs: now) {
+        let hour = "por volta de \(time(date))"
+        if isToday(date) {
             return hour
         }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now

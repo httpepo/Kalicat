@@ -109,7 +109,7 @@ extension Attention {
         case .setup, .check, .lastSearch, .failedApplications: "exclamationmark.triangle.fill"
         case .pausedSite: "pause.circle.fill"
         case .review: "questionmark.circle.fill"
-        case .update: severity == .notice ? "arrow.down.circle.fill" : "exclamationmark.triangle.fill"
+        case .update: severity == .note ? "arrow.down.circle.fill" : "exclamationmark.triangle.fill"
         case .refusedSources, .failedSources: "hourglass"
         case .missingSkills: "doc.text.magnifyingglass"
         }
@@ -119,8 +119,8 @@ extension Attention {
         switch severity {
         case .news: .green
         case .problem: .red
-        case .warning: .orange
-        case .notice: id == .update ? .accentColor : .yellow
+        case .decision: .orange
+        case .note: id == .update ? .accentColor : .yellow
         }
     }
 }

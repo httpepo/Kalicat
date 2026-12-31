@@ -18,8 +18,8 @@ public struct Attention: Equatable, Identifiable, Sendable {
     public enum Severity: Sendable {
         case news
         case problem
-        case warning
-        case notice
+        case decision
+        case note
     }
 
     public enum Fix: Equatable, Sendable {
@@ -48,7 +48,7 @@ extension Attention {
         var items = (status.map { replies($0, phrasing) } ?? []) + setupItems(setup)
             + (status.map { statusItems($0, phrasing) } ?? [])
         if let update {
-            items.insert(Attention(update), at: items.firstIndex { $0.severity == .notice } ?? items.endIndex)
+            items.insert(Attention(update), at: items.firstIndex { $0.severity == .note } ?? items.endIndex)
         }
         return items
     }
@@ -119,10 +119,9 @@ extension Attention {
     }
 
     private static func statusItems(_ status: EngineStatus, _ phrasing: Phrasing) -> [Attention] {
-        let urgent = [lastSearch(status), failedApplications(status, phrasing)].compactMap(\.self)
-        let later = [review(status, phrasing), refusedSources(status, phrasing), failedSources(status, phrasing),
-                     missingSkills(status, phrasing)].compactMap(\.self)
-        return urgent + pausedSites(status, phrasing) + later
+        let urgent = [lastSearch(status), failedApplications(status, phrasing), review(status, phrasing)]
+        let later = [refusedSources(status, phrasing), failedSources(status, phrasing), missingSkills(status, phrasing)]
+        return urgent.compactMap(\.self) + pausedSites(status, phrasing) + later.compactMap(\.self)
     }
 
     private static func lastSearch(_ status: EngineStatus) -> Attention? {
@@ -160,7 +159,7 @@ extension Attention {
             )
             let retry = breaker.retryAt.flatMap { $0 > phrasing.now ? phrasing.around($0) : nil } ?? "no próximo envio"
             return Attention(
-                id: .pausedSite(breaker.adapter), severity: .warning,
+                id: .pausedSite(breaker.adapter), severity: .note,
                 title: "Envios pelo \(Phrasing.site(breaker.adapter)) em pausa",
                 detail: "\(failures). O Kalicat tenta de novo \(retry).", engineMessage: breaker.lastError,
             )
@@ -170,7 +169,7 @@ extension Attention {
     private static func review(_ status: EngineStatus, _ phrasing: Phrasing) -> Attention? {
         guard !status.review.isEmpty else { return nil }
         return Attention(
-            id: .review, severity: .warning,
+            id: .review, severity: .decision,
             title: Phrasing.count(status.review.count, "vaga espera sua decisão", "vagas esperam sua decisão"),
             detail: "\(phrasing.list(status.review.map(\.company))). A dúvida é sobre local, visto ou requisitos.",
             fix: .openJobs(.needsYou),
@@ -182,7 +181,7 @@ extension Attention {
         guard !refused.isEmpty else { return nil }
         let names = phrasing.sites(refused.map(\.source))
         return Attention(
-            id: .refusedSources, severity: .notice,
+            id: .refusedSources, severity: .note,
             title: refused.count == 1 ? "\(names) recusou pedidos" : "\(names) recusaram pedidos",
             detail: "Muitas buscas seguidas. O Kalicat espera e volta sozinho.",
         )
@@ -192,7 +191,7 @@ extension Attention {
         let failed = status.sources.filter { $0.foundNothing && !$0.wasRefused }
         guard !failed.isEmpty else { return nil }
         return Attention(
-            id: .failedSources, severity: .notice, title: "A busca falhou em \(phrasing.sites(failed.map(\.source)))",
+            id: .failedSources, severity: .note, title: "A busca falhou em \(phrasing.sites(failed.map(\.source)))",
             detail: "O Kalicat tenta de novo na próxima busca.",
             engineMessage: failed.count == 1 ? failed.first?.error : nil,
         )
@@ -203,7 +202,7 @@ extension Attention {
         let names = phrasing.list(status.missingSkills.map(\.name))
         let isOnly = status.missingSkills.count == 1
         return Attention(
-            id: .missingSkills, severity: .notice,
+            id: .missingSkills, severity: .note,
             title: isOnly ? "Currículo: \(first.jobs) vagas pediram \(names)" : "Currículo: vagas pediram \(names)",
             detail: "Se você sabe, adicione nas habilidades e essas vagas voltam para avaliação.",
             fix: .openResume(.skills),

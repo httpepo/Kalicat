@@ -60,11 +60,16 @@ extension Health {
                 : "O Kalicat tenta de novo sozinho em alguns minutos."
         case .restarting:
             "Ele volta sozinho em alguns minutos."
-        case let .paused(since):
-            "Pausados \(phrasing.ago(since)). A busca de vagas continua."
+        case .paused:
+            "A busca de vagas continua. Nada é enviado até você retomar."
         case .running:
             "\(status.lastSearch(phrasing)) \(status.nextApplication(phrasing))"
         }
+    }
+
+    public func pauseText(_ phrasing: Phrasing) -> String {
+        guard case let .paused(since) = self else { return "" }
+        return "Pausados \(phrasing.ago(since))"
     }
 }
 
@@ -74,7 +79,11 @@ extension EngineStatus {
     }
 
     public var quotaText: String {
-        "\(quota.submitted) de \(Phrasing.count(quota.maxPerDay, "envio", "envios")) hoje"
+        "\(quota.submitted) \(quotaLimitText)"
+    }
+
+    public var quotaLimitText: String {
+        "de \(Phrasing.count(quota.maxPerDay, "envio", "envios")) hoje"
     }
 
     public var turnOnWarning: String {

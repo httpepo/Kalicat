@@ -89,7 +89,7 @@ struct UpdateItemTests {
         try Update(version: version("1.3.0"), step: step)
     }
 
-    @Test func anUpdateIsBelowEveryProblemAndWarning() throws {
+    @Test func anUpdateIsBelowEveryProblemAndDecision() throws {
         let status = try quietStatus([
             "failed": [failedJob("Kite Freight", afterSubmit: false)],
             "review": [job("Vela Robotics")],
@@ -111,7 +111,7 @@ struct UpdateItemTests {
         let items = try Attention.items(setup: nil, status: status, update: failed, phrasing: phrasing())
 
         #expect(items.map(\.id) == [.review, .update, .missingSkills])
-        #expect(items.map(\.severity) == [.warning, .warning, .notice])
+        #expect(items.map(\.severity) == [.decision, .problem, .note])
     }
 
     @Test func anUpdateIsShownWhenNothingElseIs() throws {

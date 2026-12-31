@@ -13,7 +13,7 @@ extension Attention {
         case let .failed(error): ("Não foi possível instalar o Kalicat \(version)", error.explanation)
         }
         self.init(
-            id: .update, severity: update.failure == nil ? .notice : .warning, title: title, detail: detail,
+            id: .update, severity: update.failure == nil ? .note : .problem, title: title, detail: detail,
             engineMessage: update.failure?.reason,
         )
     }

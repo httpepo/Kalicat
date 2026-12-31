@@ -163,9 +163,13 @@ struct HealthSummaryTests {
             == "A primeira busca ainda não começou. O limite de envios de hoje foi atingido.")
     }
 
-    @Test func pausedTellsSinceWhen() throws {
-        #expect(try summary(["paused_since": "2026-12-13T13:00:00-03:00"])
-            == "Pausados há 2 h. A busca de vagas continua.")
+    @Test func pausedTellsWhatStopsAndSinceWhen() throws {
+        let status = try quietStatus(["paused_since": "2026-12-13T13:00:00-03:00"])
+        let health = Health(status, home: home)
+
+        #expect(try health.summary(status, phrasing())
+            == "A busca de vagas continua. Nada é enviado até você retomar.")
+        #expect(try health.pauseText(phrasing()) == "Pausados há 2 h")
     }
 
     @Test func offTellsWhatTurningOnDoes() throws {
@@ -192,6 +196,7 @@ struct HealthSummaryTests {
         let one = ["day": "2026-12-13", "submitted": 0, "max_per_day": 1] as [String: Any]
 
         #expect(try Golden.status().quotaText == "1 de 20 envios hoje")
+        #expect(try Golden.status().quotaLimitText == "de 20 envios hoje")
         #expect(try quietStatus(["quota": one]).quotaText == "0 de 1 envio hoje")
     }
 }

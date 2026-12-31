@@ -37,11 +37,11 @@ struct AttentionTests {
         let items = try items(status, setup: .success(checks))
 
         #expect(items.map(\.id) == [.reply(7), .reply(3)] + problems.map(Attention.Subject.check) + [
-            .lastSearch, .failedApplications, .pausedSite("lever"), .review, .refusedSources, .failedSources,
+            .lastSearch, .failedApplications, .review, .pausedSite("lever"), .refusedSources, .failedSources,
             .missingSkills,
         ])
         #expect(items.map(\.severity) == [.news, .news] + Array(repeating: .problem, count: problems.count + 2)
-            + [.warning, .warning, .notice, .notice, .notice])
+            + [.decision, .note, .note, .note, .note])
     }
 
     @Test func nothingWrongIsAnEmptyList() throws {
