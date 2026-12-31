@@ -34,6 +34,10 @@ struct TermsField: View {
                 .frame(minWidth: 130 * scale, idealWidth: 130 * scale, minHeight: 28 * scale)
                 .fillsTheRow()
                 .onSubmit(submit)
+                .onExitCommand {
+                    newTerm = ""
+                    isFocused = false
+                }
                 .onKeyPress(keys: [.delete, "\u{7F}"], phases: .down) { _ in removeLast() }
                 .accessibilityLabel("Adicionar palavra")
         }
