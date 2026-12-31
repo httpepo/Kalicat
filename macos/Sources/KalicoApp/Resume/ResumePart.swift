@@ -20,6 +20,10 @@ struct ResumePart<Value: Equatable>: @MainActor Equatable {
         self[dynamicMember: \.[id: id]]
     }
 
+    var current: Value {
+        resume.draft[keyPath: path]
+    }
+
     func write(_ value: Value) {
         resume.draft[keyPath: path] = value
     }

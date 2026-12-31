@@ -69,7 +69,7 @@ struct ResumeDocument: View {
         }
         .onChange(of: resume.focus) {
             if let focus = resume.focus {
-                places.hold(focus.place == .document ? .field(focus) : focus.item.map { .item($0) } ?? .field(focus))
+                places.hold(focus)
             }
         }
         .onChange(of: resume.sought, initial: true) {

@@ -129,6 +129,7 @@ private struct ResumeColumns: View {
                 .frame(width: propertiesWidth)
                 .focusSection()
         }
+        .background { FocusKeeper(resume: resume) }
     }
 
     private var stretch: CGFloat {
@@ -151,6 +152,14 @@ private struct ResumeColumns: View {
         let wanted = (Self.documentWidth + Self.propertiesWidth) * stretch
         let missing = max(wanted + (hasIndex ? indexWidth : 0) - width, 0)
         return max(Self.leastPropertiesWidth, Self.propertiesWidth * stretch * (1 - missing / wanted))
+    }
+}
+
+private struct FocusKeeper: View {
+    let resume: ResumeModel
+
+    var body: some View {
+        TextFocus(resume: resume, field: resume.focus)
     }
 }
 

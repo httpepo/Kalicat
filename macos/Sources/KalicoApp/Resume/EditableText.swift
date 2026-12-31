@@ -3,16 +3,28 @@ import KalicoCore
 import SwiftUI
 
 struct EditableText: NSViewRepresentable {
+    struct Halo: Equatable {
+        static let ring: CGFloat = 2
+
+        let margins: CGSize
+        var radius: CGFloat = 6
+
+        var inset: CGSize {
+            CGSize(width: margins.width + Self.ring, height: margins.height + Self.ring)
+        }
+    }
+
     let title: String
     let field: ResumeField
     let text: ResumePart<String>
-    let isInUse: Bool
     var prompt = ""
     var lettering = Lettering.body
     var weight: Font.Weight?
     var ink = Ink.text
+    var halo: Halo?
     var fillsWidth = false
     var hasLines = false
+    var hasCommands = false
     var accepts: (String) -> Bool = { _ in true }
 
     func makeNSView(context _: Context) -> EditableTextView {
@@ -21,11 +33,8 @@ struct EditableText: NSViewRepresentable {
 
     func updateNSView(_ view: EditableTextView, context: Context) {
         view.source = self
-        view.setAccessibilityLabel(title)
-        view.setAccessibilityPlaceholderValue(prompt)
         view.style = style(in: context.environment)
         view.show(text.value)
-        view.followFocus()
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: EditableTextView, context _: Context) -> CGSize? {
@@ -35,12 +44,42 @@ struct EditableText: NSViewRepresentable {
     private func style(in environment: EnvironmentValues) -> EditableTextView.Style {
         let scale = environment.textScale
         let font = lettering.font(scale: scale, weight: weight).resolve(in: environment.fontResolutionContext)
+        let color = { (ink: Ink) in NSColor(ink.resolve(in: environment)) }
         return EditableTextView.Style(
             font: font.ctFont as NSFont, lineHeight: lettering.lineHeight * scale, baseline: lettering.baseline * scale,
-            tracking: lettering.tracking * lettering.size * scale, ink: NSColor(ink.resolve(in: environment)),
-            promptInk: NSColor(Ink.textMuted.resolve(in: environment)),
-            caret: NSColor(Ink.accentText.resolve(in: environment)),
+            tracking: lettering.tracking * lettering.size * scale, halo: halo, ink: color(ink),
+            promptInk: color(.textMuted), light: color(.card), accent: color(.accentText),
         )
+    }
+}
+
+struct TextFocus: NSViewRepresentable {
+    let resume: ResumeModel
+    let field: ResumeField?
+
+    func makeNSView(context _: Context) -> NSView {
+        NSView()
+    }
+
+    func updateNSView(_ view: NSView, context _: Context) {
+        DispatchQueue.main.async {
+            guard resume.focus == field, let window = view.window else { return }
+            let current = window.firstResponder as? EditableTextView
+            if let field, current?.field != field {
+                window.contentView?.firstText(of: field)?.takeFocus()
+            } else if field == nil, current != nil {
+                window.makeFirstResponder(nil)
+            }
+        }
+    }
+}
+
+extension NSView {
+    fileprivate func firstText(of field: ResumeField) -> EditableTextView? {
+        if let text = self as? EditableTextView {
+            return text.field == field ? text : nil
+        }
+        return subviews.lazy.compactMap { $0.firstText(of: field) }.first
     }
 }
 
@@ -50,15 +89,21 @@ final class EditableTextView: NSTextView {
         let lineHeight: CGFloat
         let baseline: CGFloat
         let tracking: CGFloat
+        let halo: EditableText.Halo?
         let ink: NSColor
         let promptInk: NSColor
-        let caret: NSColor
+        let light: NSColor
+        let accent: NSColor
 
         var attributes: [NSAttributedString.Key: Any] {
             let paragraph = NSMutableParagraphStyle()
             paragraph.minimumLineHeight = lineHeight
             paragraph.maximumLineHeight = lineHeight
             return [.font: font, .foregroundColor: ink, .kern: tracking, .paragraphStyle: paragraph]
+        }
+
+        var inset: CGSize {
+            halo?.inset ?? .zero
         }
     }
 
@@ -68,7 +113,13 @@ final class EditableTextView: NSTextView {
 
     fileprivate var source: EditableText?
     private let edits = UndoManager()
+    private lazy var hoverArea = NSTrackingArea(
+        rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self,
+    )
     private var sizes: [CGFloat: CGSize] = [:]
+    private var isHovered = false {
+        didSet { needsDisplay = true }
+    }
 
     fileprivate var style: Style? {
         didSet {
@@ -76,8 +127,10 @@ final class EditableTextView: NSTextView {
             sizes = [:]
             typingAttributes = style.attributes
             defaultParagraphStyle = style.attributes[.paragraphStyle] as? NSParagraphStyle
-            insertionPointColor = style.caret
+            insertionPointColor = style.accent
+            textContainerInset = style.inset
             textStorage?.setAttributes(style.attributes, range: NSRange(location: 0, length: textStorage?.length ?? 0))
+            needsDisplay = true
         }
     }
 
@@ -92,16 +145,21 @@ final class EditableTextView: NSTextView {
         view.inlinePredictionType = .no
         view.drawsBackground = false
         view.isVerticallyResizable = false
-        view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
         view.setAccessibilityEnabled(true)
         return view
     }
 
+    var field: ResumeField? {
+        source?.field
+    }
+
+    private var isInUse: Bool {
+        window?.firstResponder === self
+    }
+
     fileprivate func show(_ text: String) {
-        guard string != text, !hasMarkedText(), !(isFirstResponder && source?.text.isWritten(as: string) == true) else {
-            return
-        }
+        guard string != text, !hasMarkedText(), !(isInUse && source?.text.isWritten(as: string) == true) else { return }
         let selection = selectedRange().location
         textStorage?.setAttributedString(NSAttributedString(string: text, attributes: style?.attributes))
         setSelectedRange(NSRange(location: min(selection, (text as NSString).length), length: 0))
@@ -110,15 +168,24 @@ final class EditableTextView: NSTextView {
     }
 
     fileprivate func size(within proposed: CGFloat?) -> CGSize {
-        let width = proposed.map { min(max($0, Self.leastWidth), Self.noLimit) } ?? Self.noLimit
+        guard let style, let source else { return .zero }
+        let inset = style.inset
+        let width = (proposed ?? .infinity) - 2 * inset.width
+        if source.fillsWidth, width <= Self.leastWidth || width >= Self.noLimit {
+            return CGSize(width: proposed ?? Self.leastWidth, height: style.lineHeight + 2 * inset.height)
+        }
+        let box = box(within: min(max(width, Self.leastWidth), Self.noLimit))
+        return CGSize(
+            width: (source.fillsWidth ? width : box.width) + 2 * inset.width, height: box.height + 2 * inset.height,
+        )
+    }
+
+    private func box(within width: CGFloat) -> CGSize {
         if let known = sizes[width] {
             return known
         }
         let used = Self.ruler.lay(string.isEmpty ? prompt : string, style, within: width)
-        let fills = source?.fillsWidth == true && width < Self.noLimit
-        let size = CGSize(
-            width: fills ? width : min(max(used.width.rounded(.up) + 1, Self.leastWidth), width), height: used.height,
-        )
+        let size = CGSize(width: min(max(used.width.rounded(.up) + 1, Self.leastWidth), width), height: used.height)
         sizes[width] = size
         return size
     }
@@ -139,42 +206,61 @@ final class EditableTextView: NSTextView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        drawHalo()
         super.draw(dirtyRect)
         guard string.isEmpty, let style, let painter = Self.ruler.layoutManager else { return }
-        _ = Self.ruler.lay(prompt, style, within: bounds.width)
+        _ = Self.ruler.lay(prompt, style, within: bounds.width - 2 * style.inset.width)
         Self.ruler.textColor = style.promptInk
-        painter.drawGlyphs(forGlyphRange: NSRange(location: 0, length: painter.numberOfGlyphs), at: .zero)
+        painter.drawGlyphs(forGlyphRange: NSRange(location: 0, length: painter.numberOfGlyphs), at: textContainerOrigin)
     }
 
-    private var isFirstResponder: Bool {
-        window?.firstResponder === self
-    }
-
-    fileprivate func followFocus() {
-        guard source?.isInUse != isFirstResponder else { return }
-        DispatchQueue.main.async { [self] in
-            guard let source, let window else { return }
-            let isWanted = source.text.resume.focus == source.field
-            if isWanted, !isFirstResponder {
-                window.makeFirstResponder(self)
-                placeCaret()
-            } else if !isWanted, isFirstResponder {
-                window.makeFirstResponder(nil)
-            }
+    private func drawHalo() {
+        guard let style, let halo = style.halo, isInUse || isHovered else { return }
+        let ring = EditableText.Halo.ring
+        style.light.setFill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: ring, dy: ring), xRadius: halo.radius, yRadius: halo.radius).fill()
+        if isInUse {
+            let radius = halo.radius + ring / 2
+            let edge = NSBezierPath(
+                roundedRect: bounds.insetBy(dx: ring / 2, dy: ring / 2), xRadius: radius, yRadius: radius,
+            )
+            edge.lineWidth = ring
+            style.accent.setStroke()
+            edge.stroke()
         }
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard !trackingAreas.contains(hoverArea) else { return }
+        addTrackingArea(hoverArea)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        if event.trackingArea === hoverArea {
+            isHovered = true
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        if event.trackingArea === hoverArea {
+            isHovered = false
+        }
+    }
+
+    fileprivate func takeFocus() {
+        window?.makeFirstResponder(self)
+        placeCaret()
+    }
+
     private func placeCaret() {
-        if source?.field.place == .properties {
+        if field?.place == .properties {
             selectAll(nil)
         } else {
             setSelectedRange(NSRange(location: (string as NSString).length, length: 0))
         }
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        followFocus()
     }
 
     override var acceptsFirstResponder: Bool {
@@ -183,23 +269,20 @@ final class EditableTextView: NSTextView {
 
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
-        if let source {
-            source.text.resume.focus = source.field
-        }
+        needsDisplay = true
+        source?.text.resume.focus = field
         return true
     }
 
     override func resignFirstResponder() -> Bool {
         setSelectedRange(NSRange(location: selectedRange().location, length: 0))
         guard super.resignFirstResponder() else { return false }
+        needsDisplay = true
         if let source, source.text.resume.focus == source.field {
             source.text.resume.focus = nil
         }
+        source.map { show($0.text.current) }
         return true
-    }
-
-    override func menu(for event: NSEvent) -> NSMenu? {
-        isFirstResponder ? super.menu(for: event) : nil
     }
 
     override func didChangeText() {
@@ -228,6 +311,57 @@ final class EditableTextView: NSTextView {
 
     override func cancelOperation(_: Any?) {
         window?.makeFirstResponder(nil)
+    }
+
+    private var commands: [(command: ItemCommand, act: () -> Void)] {
+        guard let source, source.hasCommands, let item = source.field.item else { return [] }
+        let resume = source.text.resume
+        return ItemCommand.allCases.map { command in (command, { command.perform(on: item, in: resume) }) }
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard !isInUse else { return super.menu(for: event) }
+        guard !commands.isEmpty else { return nil }
+        let menu = NSMenu()
+        menu.items = commands.map(CommandItem.init)
+        return menu
+    }
+
+    override func accessibilityLabel() -> String? {
+        source?.title
+    }
+
+    override func accessibilityPlaceholderValue() -> String? {
+        source?.prompt
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        commands.map { command, act in
+            NSAccessibilityCustomAction(name: command.title) {
+                act()
+                return true
+            }
+        }
+    }
+
+    private final class CommandItem: NSMenuItem {
+        private let act: () -> Void
+
+        init(_ command: ItemCommand, act: @escaping () -> Void) {
+            self.act = act
+            super.init(title: command.title, action: #selector(run), keyEquivalent: String(command.key.character))
+            keyEquivalentModifierMask = [.control, .command]
+            target = self
+        }
+
+        @available(*, unavailable)
+        required init(coder _: NSCoder) {
+            fatalError("init(coder:) is not used")
+        }
+
+        @objc private func run() {
+            act()
+        }
     }
 }
 

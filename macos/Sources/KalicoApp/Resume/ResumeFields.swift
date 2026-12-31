@@ -2,6 +2,8 @@ import KalicoCore
 import SwiftUI
 
 struct DocumentText: View {
+    private static let halo = EditableText.Halo(margins: CGSize(width: 6, height: 3))
+
     let title: String
     let field: ResumeField
     let text: ResumePart<String>
@@ -11,28 +13,25 @@ struct DocumentText: View {
     var ink = Ink.text
     var fillsWidth = false
     var hasLines = false
+    var hasCommands = false
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        let isInUse = text.resume.focus == field
         let baseline = lettering.baseline * scale
         EditableText(
-            title: title, field: field, text: text, isInUse: isInUse, prompt: prompt ?? title, lettering: lettering,
-            weight: weight, ink: ink, fillsWidth: fillsWidth, hasLines: hasLines,
+            title: title, field: field, text: text, prompt: prompt ?? title, lettering: lettering, weight: weight,
+            ink: ink, halo: Self.halo, fillsWidth: fillsWidth, hasLines: hasLines, hasCommands: hasCommands,
         )
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .lightsUp(isInUse: isInUse)
-        .padding(.horizontal, -6)
-        .padding(.vertical, -3)
+        .padding(.horizontal, -Self.halo.inset.width)
+        .padding(.vertical, -Self.halo.inset.height)
         .alignmentGuide(.firstTextBaseline) { _ in baseline }
-        .hasPlace(.field(field))
     }
 }
 
 struct PropertyField: View {
     static let spacing: CGFloat = 8
     static let leastWidth: CGFloat = 90
+    private static let halo = EditableText.Halo(margins: CGSize(width: 8, height: 5))
 
     let title: String
     let field: ResumeField
@@ -51,13 +50,13 @@ struct PropertyField: View {
             VStack(alignment: .leading, spacing: 0) {
                 name
                 value
-                    .padding(.horizontal, -8)
+                    .padding(.horizontal, -Self.halo.margins.width)
             }
             .padding(.bottom, 8)
         } else {
             HStack(alignment: .top, spacing: Self.spacing) {
                 name
-                    .padding(.vertical, 5)
+                    .padding(.vertical, Self.halo.margins.height)
                     .frame(width: Self.titleWidth(at: scale), alignment: .leading)
                 value
             }
@@ -73,45 +72,14 @@ struct PropertyField: View {
     }
 
     private var value: some View {
-        let isInUse = text.resume.focus == field
-        return EditableText(
-            title: title, field: field, text: text, isInUse: isInUse, prompt: prompt, fillsWidth: true,
+        EditableText(
+            title: title, field: field, text: text, prompt: prompt, halo: Self.halo, fillsWidth: true,
             accepts: accepts,
         )
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .lightsUp(isInUse: isInUse)
+        .padding(-EditableText.Halo.ring)
     }
 }
 
 extension EnvironmentValues {
     @Entry var propertyTitlesAreAbove = false
-}
-
-extension View {
-    func lightsUp(isInUse: Bool, radius: CGFloat = 6) -> some View {
-        modifier(LightsUp(isInUse: isInUse, radius: radius))
-    }
-}
-
-private struct LightsUp: ViewModifier {
-    let isInUse: Bool
-    let radius: CGFloat
-    @State private var isHovered = false
-
-    func body(content: Content) -> some View {
-        content
-            .background(
-                isHovered || isInUse ? AnyShapeStyle(.card) : AnyShapeStyle(.clear), in: .rect(cornerRadius: radius),
-            )
-            .overlay {
-                if isInUse {
-                    RoundedRectangle(cornerRadius: radius + 1)
-                        .inset(by: -1)
-                        .stroke(.accentText, lineWidth: 2)
-                        .allowsHitTesting(false)
-                }
-            }
-            .onHover { isHovered = $0 }
-    }
 }

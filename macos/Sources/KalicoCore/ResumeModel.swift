@@ -294,7 +294,10 @@ public final class ResumeModel {
 
     private func tidy() {
         let inUse = focus?.item.flatMap { item in edited.place(of: item).map { [item, $0.entry] } } ?? []
-        edited = edited.withOneSpareItemInEachList(besides: file?.blanks ?? [], editing: Set(inUse))
+        let tidied = edited.withOneSpareItemInEachList(besides: file?.blanks ?? [], editing: Set(inUse))
+        if tidied != edited {
+            edited = tidied
+        }
         if focus?.key != .fullName, edited.personal.name?.isBlank == true {
             edited.personal.name = nil
         }

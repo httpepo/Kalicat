@@ -23,15 +23,14 @@ struct EntryBlock<Value: ItemValue, Content: View>: View {
                 .background(isHovered || part.isChosen ? AnyShapeStyle(.panel) : AnyShapeStyle(.clear), in: shape)
                 .overlay { shape.strokeBorder(part.isChosen ? AnyShapeStyle(.line) : AnyShapeStyle(.clear)) }
                 .overlay(alignment: .topLeading) {
-                    if !part.isSpare {
-                        ItemHandle(part: part, isShown: isHovered)
-                            .frame(width: Self.margin, height: 22)
-                            .padding(.top, padding)
-                    }
+                    ItemHandle(part: part, isShown: isHovered && !part.isSpare)
+                        .frame(width: Self.margin, height: 22)
+                        .padding(.top, padding)
                 }
                 .contentShape(shape)
                 .onTapGesture(perform: part.choose)
                 .onHover { isHovered = $0 }
+                .geometryGroup()
                 .padding(.horizontal, -Self.margin)
         }
     }
@@ -68,17 +67,19 @@ struct EntryHeader<Value: ItemValue, Ending: View>: View {
         FlowLayout(spacing: 10, lineSpacing: 2, alignment: .firstTextBaseline) {
             DocumentText(
                 title: name, field: ResumeField(.text, of: part.id), text: part.value.text, lettering: lettering,
-                weight: .semibold, ink: .title,
+                weight: .semibold, ink: .title, hasCommands: !part.isSpare,
             )
             if part.isChosen || !detailText.value.isEmpty {
                 DocumentText(
                     title: detail, field: ResumeField(key, of: part.id), text: detailText, lettering: .long,
-                    ink: .textSecondary,
+                    ink: .textSecondary, hasCommands: !part.isSpare,
                 )
             }
             ending
         }
         .frame(maxWidth: .infinity, minHeight: height * scale, alignment: .topLeading)
+        .contentShape(.rect)
+        .hasItemMenu(part)
     }
 }
 
@@ -132,8 +133,7 @@ struct BulletRow: View {
 
     var body: some View {
         let field = ResumeField(.text, of: part.id)
-        let used = part.resume.focus?.item
-        let isInUse = used == part.id || part.item.value.skills.contains { $0.id == used }
+        let isInUse = part.isChosen && isUsed
         if part.isSpare, !isInUse {
             Button("Adicionar item", systemImage: "plus") { part.resume.focus = field }
                 .buttonStyle(.pill(.quiet, .small))
@@ -145,16 +145,12 @@ struct BulletRow: View {
                     .lettering(.long)
                     .foregroundStyle(isHovered && !part.isSpare ? AnyShapeStyle(.clear) : AnyShapeStyle(.textMuted))
                     .accessibilityHidden(true)
-                    .overlay {
-                        if !part.isSpare {
-                            ItemHandle(part: part, isShown: isHovered)
-                                .frame(width: 16, height: 22)
-                        }
-                    }
+                    .overlay { ItemHandle(part: part, isShown: isHovered && !part.isSpare) }
                 VStack(alignment: .leading, spacing: 6) {
                     DocumentText(
                         title: "O que você fez", field: field, text: part.value.text,
                         prompt: "Escreva o que você fez", lettering: .long, fillsWidth: true,
+                        hasCommands: !part.isSpare,
                     )
                     if part.isChosen, isInUse || part.item.value.skills.count > 1 {
                         ItemList(
@@ -169,6 +165,11 @@ struct BulletRow: View {
             }
             .onHover { isHovered = $0 }
         }
+    }
+
+    private var isUsed: Bool {
+        let used = part.resume.focus?.item
+        return used == part.id || part.item.value.skills.contains { $0.id == used }
     }
 }
 
@@ -187,16 +188,13 @@ struct LineRow: View {
             HStack(alignment: .top, spacing: 10) {
                 DocumentText(
                     title: title, field: field, text: part.value.text, lettering: .long, weight: .semibold,
-                    ink: .title, fillsWidth: true,
+                    ink: .title, fillsWidth: true, hasCommands: !part.isSpare,
                 )
                 RemoveButton(part: part, isShown: !part.isSpare && (isInUse || isHovered))
             }
             .overlay(alignment: .topLeading) {
-                if !part.isSpare {
-                    ItemHandle(part: part, isShown: isHovered)
-                        .frame(width: 16, height: 22)
-                        .offset(x: -20)
-                }
+                ItemHandle(part: part, isShown: isHovered && !part.isSpare)
+                    .offset(x: -20)
             }
             .contentShape(.rect)
             .onHover { isHovered = $0 }

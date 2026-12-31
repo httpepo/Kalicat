@@ -2,6 +2,8 @@ import KalicoCore
 import SwiftUI
 
 final class DocumentPlaces {
+    private static let fieldHeight: CGFloat = 90
+
     var mark = SectionMark()
     var keepsInPlace: (CGFloat) -> Void = { _ in }
     private(set) var scroll = ResumeScroll()
@@ -9,7 +11,14 @@ final class DocumentPlaces {
     private var frames: [ResumeTarget: CGRect] = [:]
 
     subscript(target: ResumeTarget) -> CGRect? {
-        frames[target]
+        guard case let .field(field) = target else { return frames[target] }
+        return frames[place(of: field)].map { place in
+            CGRect(x: place.minX, y: place.minY, width: place.width, height: min(place.height, Self.fieldHeight))
+        }
+    }
+
+    private func place(of field: ResumeField) -> ResumeTarget {
+        field.item.map { .item($0) } ?? .section(field.key == .summary ? .summary : .personal)
     }
 
     func put(_ target: ResumeTarget, at frame: CGRect) {
@@ -18,6 +27,10 @@ final class DocumentPlaces {
             self.held = nil
             keepsInPlace(scroll.offset(startingAt: frame.minY - held.height))
         }
+    }
+
+    func hold(_ field: ResumeField) {
+        hold(place(of: field))
     }
 
     func hold(_ target: ResumeTarget) {
@@ -38,7 +51,7 @@ final class DocumentPlaces {
     }
 
     func offset(showing target: ResumeTarget) -> CGFloat? {
-        guard let frame = frames[target] else { return nil }
+        guard let frame = self[target] else { return nil }
         return if case .section = target {
             scroll.offset(startingAt: frame.minY - 12)
         } else {

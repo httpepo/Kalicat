@@ -27,51 +27,46 @@ struct TextChip: View {
                     .foregroundStyle(.textSecondary)
             }
             EditableText(
-                title: part.isSpare ? "Adicionar \(new)" : title, field: field, text: part.value.text,
-                isInUse: isInUse, prompt: new, lettering: size.lettering, ink: isInUse ? .text : .textSecondary,
+                title: part.isSpare ? "Adicionar \(new)" : title, field: field, text: part.value.text, prompt: new,
+                lettering: size.lettering, ink: isInUse ? .text : .textSecondary, hasCommands: !part.isSpare,
             )
         }
         .chipShape(part.isSpare ? .new : .outlined, height: size.height, margin: size.margin)
-        .lightsUp(isInUse: isInUse, radius: size.height * scale / 2)
-        .overlay(alignment: .leading) {
-            if !part.isSpare {
-                ChipGrip(part: part, width: size.margin, isShown: isHovered)
+        .background(isHovered || isInUse ? AnyShapeStyle(.card) : AnyShapeStyle(.clear), in: shape)
+        .overlay {
+            if isInUse {
+                shape.inset(by: -1).stroke(.accentText, lineWidth: 2)
             }
+        }
+        .overlay(alignment: .leading) {
+            ItemHandle(part: part, isShown: isHovered && !part.isSpare, size: 6)
+                .frame(width: size.margin)
         }
         .overlay(alignment: .trailing) {
-            if !part.isSpare {
-                ChipRemoval(part: part, width: size.margin, isShown: isHovered)
+            if isHovered, !part.isSpare {
+                ChipRemoval(part: part, width: size.margin)
             }
         }
-        .contentShape(.capsule)
+        .contentShape(shape)
         .onTapGesture { part.resume.focus = field }
         .onHover { isHovered = $0 }
-        .hasPlace(.field(field))
     }
-}
 
-private struct ChipGrip: View {
-    let part: ItemPart<Resume.Line>
-    let width: CGFloat
-    let isShown: Bool
-
-    var body: some View {
-        ItemHandle(part: part, isShown: isShown, size: 6)
-            .frame(width: width)
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: size.height * scale / 2)
     }
 }
 
 private struct ChipRemoval: View {
     let part: ItemPart<Resume.Line>
     let width: CGFloat
-    let isShown: Bool
 
     var body: some View {
         Button("Remover \(part.item.name)", systemImage: "xmark") { part.resume.remove(part.id) }
             .labelStyle(.iconOnly)
             .symbolSize(6, .bold)
             .buttonStyle(.plain)
-            .foregroundStyle(isShown ? AnyShapeStyle(.textMuted) : AnyShapeStyle(.clear))
+            .foregroundStyle(.textMuted)
             .frame(width: width)
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
@@ -103,7 +98,13 @@ struct SkillChip: View {
             }
             .buttonStyle(ChipButtonStyle())
             .movesItem(part)
+            .hasItemMenu(part)
             .accessibilityAddTraits(part.isChosen ? .isSelected : [])
+            .accessibilityActions {
+                ForEach(ItemCommand.allCases, id: \.self) { command in
+                    Button(command.title) { command.perform(on: part.id, in: part.resume) }
+                }
+            }
         }
     }
 }

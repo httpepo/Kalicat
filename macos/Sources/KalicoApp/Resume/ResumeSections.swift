@@ -223,5 +223,6 @@ private struct DocumentSection<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .geometryGroup()
     }
 }

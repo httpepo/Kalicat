@@ -80,24 +80,23 @@ private struct ItemRow<Value: ItemValue, Row: View>: View, @MainActor Equatable 
 
     var body: some View {
         row(part)
-            .contextMenu {
-                if !part.isSpare {
-                    ItemMenu(resume: part.resume, item: part.id)
-                }
-            }
             .hasPlace(.item(part.id))
     }
 }
 
 extension View {
-    func movesItem(_ part: ItemPart<some ItemValue>) -> some View {
+    func movesItem(_ part: ItemPart<some ItemValue>, isMoving: Binding<Bool> = .constant(false)) -> some View {
         let drag = DragGesture(minimumDistance: 3, coordinateSpace: .document)
-            .onChanged(part.drag)
-            .onEnded { _ in part.choose() }
+            .onChanged { drag in
+                isMoving.wrappedValue = true
+                part.drag(drag)
+            }
+            .onEnded { _ in
+                isMoving.wrappedValue = false
+                part.choose()
+            }
         return simultaneousGesture(drag)
             .help("Arraste para mudar a ordem, ou use ⌃⌘↑ e ⌃⌘↓")
-            .accessibilityAction(named: "Mover para cima") { part.resume.move(part.id, by: -1) }
-            .accessibilityAction(named: "Mover para baixo") { part.resume.move(part.id, by: 1) }
     }
 }
 
@@ -105,43 +104,84 @@ struct ItemHandle<Value: ItemValue>: View {
     let part: ItemPart<Value>
     let isShown: Bool
     var size: CGFloat = 9
+    @State private var isMoving = false
 
     var body: some View {
-        Image(systemName: "line.3.horizontal")
-            .symbolSize(size, .semibold)
-            .foregroundStyle(isShown ? AnyShapeStyle(.textMuted) : AnyShapeStyle(.clear))
-            .contentShape(.rect)
-            .movesItem(part)
-            .pointerStyle(.grabIdle)
-            .accessibilityLabel("Mover \(part.item.name)")
+        if isShown || isMoving {
+            Image(systemName: "line.3.horizontal")
+                .symbolSize(size, .semibold)
+                .foregroundStyle(.textMuted)
+                .frame(minWidth: size * 1.7, minHeight: 20)
+                .contentShape(.rect)
+                .movesItem(part, isMoving: $isMoving)
+                .pointerStyle(.grabIdle)
+                .accessibilityLabel("Mover \(part.item.name)")
+        }
     }
 }
 
 struct RemoveButton<Value: ItemValue>: View {
     let part: ItemPart<Value>
     let isShown: Bool
+    @Environment(\.textScale) private var scale
 
     var body: some View {
-        Button("Remover \(part.item.name)", systemImage: "minus.circle") { part.resume.remove(part.id) }
-            .symbolSize(14, .regular)
-            .buttonStyle(.icon)
-            .padding(.vertical, -1)
-            .opacity(isShown ? 1 : 0)
-            .help("Remover (⌃⌘⌫)")
+        if isShown {
+            Button("Remover \(part.item.name)", systemImage: "minus.circle") { part.resume.remove(part.id) }
+                .symbolSize(14, .regular)
+                .buttonStyle(.icon)
+                .padding(.vertical, -1)
+                .help("Remover (⌃⌘⌫)")
+        } else {
+            Color.clear
+                .frame(width: 24 * scale, height: 1)
+        }
     }
 }
 
-private struct ItemMenu: View {
-    let resume: ResumeModel
-    let item: ItemID
+enum ItemCommand: CaseIterable {
+    case moveUp
+    case moveDown
+    case remove
 
-    var body: some View {
-        Button("Mover para cima") { resume.move(item, by: -1) }
-            .keyboardShortcut(.moveUp)
-        Button("Mover para baixo") { resume.move(item, by: 1) }
-            .keyboardShortcut(.moveDown)
-        Button("Remover", role: .destructive) { resume.remove(item) }
-            .keyboardShortcut(.delete, modifiers: [.control, .command])
+    var title: String {
+        switch self {
+        case .moveUp: "Mover para cima"
+        case .moveDown: "Mover para baixo"
+        case .remove: "Remover"
+        }
+    }
+
+    var key: KeyEquivalent {
+        switch self {
+        case .moveUp: .upArrow
+        case .moveDown: .downArrow
+        case .remove: .delete
+        }
+    }
+
+    @MainActor
+    func perform(on item: ItemID, in resume: ResumeModel) {
+        switch self {
+        case .moveUp: resume.move(item, by: -1)
+        case .moveDown: resume.move(item, by: 1)
+        case .remove: resume.remove(item)
+        }
+    }
+}
+
+extension View {
+    func hasItemMenu(_ part: ItemPart<some ItemValue>) -> some View {
+        contextMenu {
+            if !part.isSpare {
+                ForEach(ItemCommand.allCases, id: \.self) { command in
+                    Button(command.title, role: command == .remove ? .destructive : nil) {
+                        command.perform(on: part.id, in: part.resume)
+                    }
+                    .keyboardShortcut(command.key, modifiers: [.control, .command])
+                }
+            }
+        }
     }
 }
 
@@ -150,18 +190,13 @@ struct CurrentItemCommands: View {
 
     var body: some View {
         Group {
-            Button("Mover para cima") { resume.moveCurrentItem(by: -1) }
-                .keyboardShortcut(.moveUp)
-            Button("Mover para baixo") { resume.moveCurrentItem(by: 1) }
-                .keyboardShortcut(.moveDown)
-            Button("Remover") { resume.removeCurrentItem() }
+            Button(ItemCommand.moveUp.title) { resume.moveCurrentItem(by: -1) }
+                .keyboardShortcut(.upArrow, modifiers: [.control, .command])
+            Button(ItemCommand.moveDown.title) { resume.moveCurrentItem(by: 1) }
+                .keyboardShortcut(.downArrow, modifiers: [.control, .command])
+            Button(ItemCommand.remove.title) { resume.removeCurrentItem() }
                 .keyboardShortcut("\u{7F}", modifiers: [.control, .command])
         }
         .hidden()
     }
-}
-
-extension KeyboardShortcut {
-    fileprivate static let moveUp = KeyboardShortcut(.upArrow, modifiers: [.control, .command])
-    fileprivate static let moveDown = KeyboardShortcut(.downArrow, modifiers: [.control, .command])
 }
