@@ -23,7 +23,7 @@
       "title": "Swift Engineer",
       "status": "QUEUED",
       "detail": "",
-      "error": "job #3 is QUEUED: requeue takes FAILED, GAP_PARTIAL, REVIEW_GEO, SKIPPED_TEXTAREAS, SKIPPED_LOW_CONFIDENCE and REJECTED jobs"
+      "error": "job #3 is QUEUED: requeue takes FAILED, GAP_PARTIAL, REVIEW_GEO, SKIPPED_TEXTAREAS, SKIPPED_LOW_CONFIDENCE, REJECTED and SKIPPED_RULES jobs"
     },
     {
       "id": 9,

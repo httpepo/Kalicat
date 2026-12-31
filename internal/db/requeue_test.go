@@ -139,10 +139,10 @@ func TestMigrationAddsReopensToExistingJobs(t *testing.T) {
 	}
 }
 
-// ReopenRejected only takes REJECTED jobs: they go back to matching (NEW)
+// MatchAgain only takes jobs still in the given status: they go back to matching (NEW)
 // without their old audit, with one reopen more and their FAILED requeues
 // untouched.
-func TestReopenRejectedOnlyMovesRejectedJobs(t *testing.T) {
+func TestMatchAgainOnlyMovesJobsStillInTheirStatus(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newStore(t)
 	add := func(id string, st job.Status) *job.Job {
@@ -155,7 +155,7 @@ func TestReopenRejectedOnlyMovesRejectedJobs(t *testing.T) {
 	}
 	rejected := add("rejected", job.StatusRejected)
 	for want := 1; want <= 2; want++ {
-		n, err := s.ReopenRejected(ctx, rejected.ID, Reopening{Reason: "reevaluated: why rejected"})
+		n, err := s.MatchAgain(ctx, rejected.ID, Reopening{From: job.StatusRejected, Reason: "reevaluated: why rejected"})
 		if err != nil || n != want {
 			t.Fatalf("reopen %d = %d, %v", want, n, err)
 		}
@@ -171,12 +171,12 @@ func TestReopenRejectedOnlyMovesRejectedJobs(t *testing.T) {
 			}
 		}
 	}
-	if _, err := s.ReopenRejected(ctx, rejected.ID, Reopening{Reason: "again"}); !errors.Is(err, ErrStatusChanged) {
+	if _, err := s.MatchAgain(ctx, rejected.ID, Reopening{From: job.StatusRejected, Reason: "again"}); !errors.Is(err, ErrStatusChanged) {
 		t.Errorf("reopening a NEW job = %v, want ErrStatusChanged", err)
 	}
 	for _, j := range []*job.Job{add("failed", job.StatusFailed), add("queued", job.StatusQueued)} {
-		if _, err := s.ReopenRejected(ctx, j.ID, Reopening{Reason: "x"}); !errors.Is(err, ErrStatusChanged) {
-			t.Errorf("%s: ReopenRejected = %v, want ErrStatusChanged", j.Status, err)
+		if _, err := s.MatchAgain(ctx, j.ID, Reopening{From: job.StatusRejected, Reason: "x"}); !errors.Is(err, ErrStatusChanged) {
+			t.Errorf("%s: MatchAgain = %v, want ErrStatusChanged", j.Status, err)
 		}
 		if got, _ := s.GetJob(ctx, j.ID); got.Status != j.Status || got.Reason != j.Reason || got.Reopens != 0 ||
 			got.AuditCategory != j.AuditCategory {

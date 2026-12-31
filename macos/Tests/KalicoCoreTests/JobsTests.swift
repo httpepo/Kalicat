@@ -157,6 +157,7 @@ struct JobStepTests {
         #expect(steps(.skippedTextareas) == [.open, .act(.requeue), .act(.markApplied)])
         #expect(steps(.skippedCaptcha) == [.open, .act(.markApplied)])
         #expect(steps(.queued) == [.act(.markApplied), .open])
+        #expect(steps(.skippedRules) == [.act(.requeue), .act(.markApplied), .open])
         #expect(steps(.gapPartial, .skippedCaptcha) == [.act(.requeue), .act(.markApplied), .open])
     }
 
@@ -169,6 +170,7 @@ struct JobStepTests {
         #expect(several(.reviewGeo, .skippedLogin).hint == "Só 1 dessas vagas pode ir para a fila.")
         #expect(several(.reviewGeo, .gapPartial, .skippedLogin).hint == "Só 2 dessas vagas podem ir para a fila.")
         #expect(several(.queued, .new).hint == "O que você fizer vale para todas.")
+        #expect(several(.skippedRules, .skippedClosed).hint == "Só 1 dessas vagas pode ser avaliada de novo.")
         let many = try JobsReport.decode(jobsData((1 ... 11).map { foundJob($0, "Empresa \($0)") })).jobs
         #expect(many.hint == "O que você fizer vale para todas. Para abrir, escolha até 10.")
     }
@@ -177,7 +179,7 @@ struct JobStepTests {
         let hints = try jobs().mapValues { $0.hint(nil) }
 
         #expect(hints.filter { $0.value == nil }.keys.sorted(by: { $0.rawValue < $1.rawValue })
-            == [.new, .skippedClosed, .skippedCooldown, .skippedRules])
+            == [.new, .skippedClosed, .skippedCooldown])
         #expect(hints.values.allSatisfy { $0?.hasSuffix(".") ?? true })
     }
 
@@ -198,6 +200,7 @@ struct JobCommandTextTests {
     }
 
     private let unfit: [String: Any] = ["group": "unfit", "status": "REJECTED"]
+    private let outside: [String: Any] = ["group": "out", "status": "SKIPPED_RULES"]
     private let mayHaveArrived: [String: Any] = ["group": "failed", "status": "FAILED", "after_submit": true]
 
     @Test func markingSaysHowLongTheCompanyIsLeftAlone() throws {
@@ -237,6 +240,7 @@ struct JobCommandTextTests {
         #expect(queue.progress == "Mandando Vela Robotics para a fila…")
         #expect(evaluate.title == "Avaliar de novo")
         #expect(evaluate.progress == "Mandando 2 vagas para avaliação…")
+        #expect(try command(.requeue, [foundJob(1, "Pebble Legal", outside)]).title == "Avaliar de novo")
     }
 
     @Test func whatWasDoneAgreesInNumber() throws {
@@ -247,6 +251,8 @@ struct JobCommandTextTests {
         #expect(try command(.requeue, [vela, cedar]).done == "2 vagas foram para a fila.")
         #expect(try command(.requeue, [atlas]).done == "Atlas Grocery vai ser avaliada de novo.")
         #expect(try command(.requeue, [atlas, hollow]).done == "2 vagas vão ser avaliadas de novo.")
+        #expect(try command(.requeue, [foundJob(5, "Pebble Legal", outside)]).done
+            == "Pebble Legal vai ser avaliada de novo.")
         #expect(try command(.markApplied, [vela]).done == "Vela Robotics saiu da lista.")
         #expect(try command(.markApplied, [vela, cedar]).done == "2 vagas saíram da lista.")
     }
@@ -263,7 +269,7 @@ struct JobCommandTextTests {
         #expect(failure.message.split(separator: "\n") == [
             "Kite Freight, iOS Engineer: A vaga não fala de nenhuma das suas tecnologias.",
             "Papaya Travel, iOS Engineer: job #3 is QUEUED: requeue takes FAILED, GAP_PARTIAL, REVIEW_GEO, "
-                + "SKIPPED_TEXTAREAS, SKIPPED_LOW_CONFIDENCE and REJECTED jobs",
+                + "SKIPPED_TEXTAREAS, SKIPPED_LOW_CONFIDENCE, REJECTED and SKIPPED_RULES jobs",
             "Opal Dental, iOS Engineer: job #9 not found",
         ])
         #expect(try JobsFailure(command(.requeue, [jobs[0]]), .success([results[0]]), phrasing()) == nil)

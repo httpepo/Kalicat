@@ -86,7 +86,8 @@ extension FoundJob {
         case .failed where afterSubmit: "Confira seu e-mail antes de mandar de novo."
         case .failed: "Na fila, o Kalicat tenta de novo."
         case .rejected: "Se você sabe, adicione ao currículo e mande avaliar de novo."
-        case .new, .skippedRules, .skippedCooldown, .skippedClosed: nil
+        case .skippedRules: "Se você mudou suas regras em Busca, mande avaliar de novo."
+        case .new, .skippedCooldown, .skippedClosed: nil
         }
     }
 }
@@ -109,8 +110,11 @@ extension [FoundJob] {
 
     public var hint: String {
         let accepting = count { $0.actions.contains(.requeue) }
+        let (one, many) = first?.group.isEvaluatedAgain == true
+            ? ("pode ser avaliada de novo", "podem ser avaliadas de novo")
+            : ("pode ir para a fila", "podem ir para a fila")
         let reach = accepting > 0 && accepting < count
-            ? "Só \(Phrasing.count(accepting, "dessas vagas pode", "dessas vagas podem")) ir para a fila."
+            ? "Só \(Phrasing.count(accepting, "dessas vagas \(one)", "dessas vagas \(many)"))."
             : "O que você fizer vale para todas."
         return count > Self.mostOpened ? "\(reach) Para abrir, escolha até \(Self.mostOpened)." : reach
     }
@@ -119,7 +123,7 @@ extension [FoundJob] {
 extension JobAction {
     public func title(in group: JobGroup) -> String {
         switch self {
-        case .requeue: group == .unfit ? "Avaliar de novo" : "Mandar para a fila"
+        case .requeue: group.isEvaluatedAgain ? "Avaliar de novo" : "Mandar para a fila"
         case .markApplied: "Já me candidatei"
         }
     }
@@ -127,7 +131,7 @@ extension JobAction {
 
 extension JobCommand {
     private var isReevaluation: Bool {
-        jobs.first?.group == .unfit
+        jobs.first?.group.isEvaluatedAgain == true
     }
 
     private var count: String {

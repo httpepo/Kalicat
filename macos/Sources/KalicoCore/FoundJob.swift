@@ -6,6 +6,10 @@ public enum JobGroup: String, CaseIterable, Decodable, Sendable {
     case failed
     case unfit
     case out
+
+    public var isEvaluatedAgain: Bool {
+        self == .unfit || self == .out
+    }
 }
 
 public enum JobStatus: String, CaseIterable, Decodable, Sendable {

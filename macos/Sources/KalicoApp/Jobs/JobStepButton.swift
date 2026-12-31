@@ -36,7 +36,7 @@ struct JobStepButton: View {
 extension JobAction {
     fileprivate func symbol(in group: JobGroup) -> String {
         switch self {
-        case .requeue: group == .unfit ? "arrow.clockwise" : "paperplane"
+        case .requeue: group.isEvaluatedAgain ? "arrow.clockwise" : "paperplane"
         case .markApplied: "checkmark.circle"
         }
     }

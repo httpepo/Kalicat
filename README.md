@@ -101,8 +101,9 @@ during a search, half closed while applications are paused, red after an error, 
 **Vagas** lists the jobs found in the last 30 days that did not get your resume, in five groups: those
 that need you, the queue, those that failed, those your resume does not fit and those outside your
 rules. Next to the list you read the posting, why it stopped, what your resume lacks and what it has.
-You can open it, send it to the queue again, or say that you applied to it yourself. Queued, failed
-and held jobs stay in the list however old they are.
+You can open it, send it to the queue, have it evaluated again after a change in your resume or your
+rules, or say that you applied to it yourself. Queued, failed and held jobs stay in the list however
+old they are.
 
 **Candidaturas** is a board of the applications sent. A card starts in Enviado, goes to Confirmado when
 the company's confirmation e-mail arrives, and to Entrevista, Proposta or Encerrado when the company
@@ -143,7 +144,7 @@ says when one of them is missing.
 ./bin/job-engine apply --dry-run         # fill the next form without submitting; screenshot in data/logs/
 ./bin/job-engine apply                   # one real application (or --job 42)
 ./bin/job-engine requeue 42              # after a fix: FAILED job 42 back in the queue (--failed: all of them);
-                                         # a REJECTED job 42 goes back to matching
+                                         # a REJECTED or SKIPPED_RULES job 42 goes back to matching
 ./bin/job-engine mark-applied 42         # you applied to job 42 by hand: SUBMITTED, company cooldown
 ./bin/job-engine status                  # quota, pipeline, queue, failed jobs, applications, sources, breakers
 ./bin/job-engine status --review         # jobs the auditor left for you (REVIEW_GEO, GAP_PARTIAL)
@@ -309,11 +310,12 @@ the board, unless you moved it yourself, and send an alert. Nothing in the mailb
 `SKIPPED_TEXTAREAS`, `SKIPPED_LOW_CONFIDENCE`, `SKIPPED_CLOSED`, `SKIPPED_FORMAT`, `FAILED`.
 `FAILED` goes back to `QUEUED` with `requeue` (below), `REJECTED` back to `NEW` when
 `master_cv.yaml` changes or with `requeue <id>`, and `mark-applied` turns any job you
-applied to by hand into `SUBMITTED`. `requeue <id>` also sends back to `QUEUED` a job you
-reviewed (`GAP_PARTIAL`, `REVIEW_GEO`) or whose missing answers you saved in
-`qa_memory.yaml` (`SKIPPED_TEXTAREAS`, `SKIPPED_LOW_CONFIDENCE`), with the same checks as a
-`FAILED` one. `status` shows the counters; the reason of each
-decision is stored with the job.
+applied to by hand into `SUBMITTED`. A job your rules refused goes back to `NEW` with
+`requeue <id>` once they accept it, whatever its age. `requeue <id>` also sends back to
+`QUEUED` a job you reviewed (`GAP_PARTIAL`, `REVIEW_GEO`) or whose missing answers you
+saved in `qa_memory.yaml` (`SKIPPED_TEXTAREAS`, `SKIPPED_LOW_CONFIDENCE`), with the same
+checks as a `FAILED` one. `status` shows the counters; the reason of each decision is
+stored with the job.
 
 ## Failed applications
 

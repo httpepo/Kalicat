@@ -209,19 +209,20 @@ func (s *Store) Requeue(ctx context.Context, id int64, r Requeueing) (int, error
 	return requeues, err
 }
 
-// Reopening is why a REJECTED job goes back to matching and the language and
-// region its new evaluation gave.
+// Reopening is the status a job leaves for matching, why it goes back and the
+// language and region its new evaluation gave.
 type Reopening struct {
+	From                     job.Status
 	Reason, Language, Region string
 }
 
-// ReopenRejected sends a job that is still REJECTED back to matching (NEW),
+// MatchAgain sends a job that is still in r.From back to matching (NEW),
 // without its old audit, and returns how many times it was reopened.
-func (s *Store) ReopenRejected(ctx context.Context, id int64, r Reopening) (int, error) {
+func (s *Store) MatchAgain(ctx context.Context, id int64, r Reopening) (int, error) {
 	var reopens int
 	err := s.db.QueryRowContext(ctx, `UPDATE jobs SET status = ?, reason = ?, language = ?, region = ?, audit_category = '',
 		audit_json = '', reopens = reopens + 1, updated_at = ? WHERE id = ? AND status = ? RETURNING reopens`,
-		string(job.StatusNew), r.Reason, r.Language, r.Region, s.Now().Unix(), id, string(job.StatusRejected)).Scan(&reopens)
+		string(job.StatusNew), r.Reason, r.Language, r.Region, s.Now().Unix(), id, string(r.From)).Scan(&reopens)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrStatusChanged
 	}

@@ -15,7 +15,7 @@ func newRequeueCmd(g *globals) *cobra.Command {
 	var failed, asJSON bool
 	cmd := &cobra.Command{
 		Use:   "requeue <job id>... | --failed",
-		Short: "Send FAILED, reviewed or answered jobs to the queue again, or REJECTED jobs back to matching",
+		Short: "Send FAILED, reviewed or answered jobs to the queue again, or refused ones back to matching",
 		Long: fmt.Sprintf(`Puts FAILED jobs back in the queue (QUEUED) once the cause is fixed. Each job
 is checked again against the current profile_rules.yaml and negative gate — all
 but the age, since a fix may take days — and turns SKIPPED_RULES when they
@@ -26,11 +26,11 @@ Requeued by id, the jobs held for you go back the same way: GAP_PARTIAL and
 REVIEW_GEO once you reviewed them, SKIPPED_TEXTAREAS and SKIPPED_LOW_CONFIDENCE
 once the answers they lacked are in qa_memory.yaml.
 
-A REJECTED job goes back to matching (NEW) instead, whoever rejected it: after
-the profile rules (age apart again), the next match runs the negative gate, the
-coverage, the auditor and the resume with the current master_cv.yaml. Each
-match does this by itself, once per master_cv.yaml content, for the jobs the
-gate or the coverage rejected.
+A REJECTED job, whoever rejected it, and a SKIPPED_RULES one go back to matching
+(NEW) instead: after the profile rules (age apart again), the next match runs the
+negative gate, the coverage, the auditor and the resume with the current
+master_cv.yaml. Each match does this by itself, once per master_cv.yaml content,
+for the jobs the gate or the coverage rejected.
 
 --failed takes every FAILED job except those already requeued %d times and the
 "unconfirmed after submit" ones, which may have reached the company: requeue

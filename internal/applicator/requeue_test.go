@@ -136,7 +136,7 @@ func TestRequeueRefusesJobsInOtherStatuses(t *testing.T) {
 	ctx := context.Background()
 	q, store, b := newRequeuer(t)
 	j := failedJob(t, q, "Senior iOS Engineer", "browser: chrome not found")
-	for _, st := range []job.Status{job.StatusQueued, job.StatusSubmitted, job.StatusSkippedRules, job.StatusSkippedCaptcha} {
+	for _, st := range []job.Status{job.StatusQueued, job.StatusSubmitted, job.StatusSkippedCaptcha} {
 		if err := store.SetStatus(ctx, j.ID, st, "as it was"); err != nil {
 			t.Fatal(err)
 		}
@@ -438,6 +438,26 @@ func TestRequeueSendsRejectedJobsBackToMatching(t *testing.T) {
 	}
 	if len(b.built) != 0 {
 		t.Errorf("resumes built for %v before any audit", b.built)
+	}
+}
+
+func TestRequeueEvaluatesAgainAJobTheRulesHadRefused(t *testing.T) {
+	ctx := context.Background()
+	q, store, _ := newRequeuer(t)
+	j := heldJob(t, q, "Senior iOS Engineer", job.StatusSkippedRules)
+	regions := q.Rules.Rules.WorkplaceRules.Remote.AllowedRegions
+	for _, off := range []bool{true, false} {
+		for i := range regions {
+			regions[i].Disabled = off
+		}
+		got := q.RequeueIDs(ctx, []int64{j.ID})[0]
+		after := stored(t, store, j.ID)
+		if off && (got.Err != nil || got.Status != job.StatusSkippedRules || !strings.HasPrefix(after.Reason, "remote:") || after.Reopens != 0) {
+			t.Errorf("with every place off: requeue = %+v; job is %s %q, reopens %d", got, after.Status, after.Reason, after.Reopens)
+		}
+		if !off && (got.Err != nil || after.Status != job.StatusNew || !strings.HasPrefix(after.Reason, "requeued after: remote:") || after.Reopens != 1) {
+			t.Errorf("with the places on: requeue = %+v; job is %s %q, reopens %d", got, after.Status, after.Reason, after.Reopens)
+		}
 	}
 }
 
@@ -796,7 +816,7 @@ func TestReopenedJobFailuresCountForTheBreaker(t *testing.T) {
 	if err := r.Store.SetStatus(ctx, j.ID, job.StatusRejected, "coverage 60% < 75% (missing XCTest); tversky 0.49"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Store.ReopenRejected(ctx, j.ID, db.Reopening{Reason: "reevaluated after master_cv.yaml changed"}); err != nil {
+	if _, err := r.Store.MatchAgain(ctx, j.ID, db.Reopening{From: job.StatusRejected, Reason: "reevaluated after master_cv.yaml changed"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Store.SetStatus(ctx, j.ID, job.StatusQueued, "approved by the auditor"); err != nil {
