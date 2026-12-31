@@ -113,7 +113,7 @@ Kalicat, which starts the company cooldown like any other.
 
 **Currículo** shows `master_cv.yaml` as the resume it becomes, and you edit it in place. Saving keeps your
 comments and the order of the file. It writes nothing when the file changed outside the app, or when
-the result would not be a valid resume, and the last 20 versions stay in `data/cv_history/`.
+the result would not be a valid resume. The first version and the last 19 stay in `data/cv_history/`.
 
 **Status** says whether Kalicat works, what needs your attention and what it did lately, with a line of the
 day that marks each application and each search. The switch turns the two agents below on and off. They
@@ -121,7 +121,8 @@ keep working after you close the app. **Pausar envios** finishes the application
 the next ones, while the search for jobs goes on.
 
 **Configurações** changes the limits, the alerts, the model, the mailbox and what jobs you look for. It
-writes `engine.yaml` and `profile_rules.yaml` and keeps your comments. The theme, the text size, more
+writes `engine.yaml` and `profile_rules.yaml` and keeps your comments. The first version of each file
+and the last 19 stay in `data/config_history/`. The theme, the text size, more
 contrast, less motion and how to update belong to the app and stay in its preferences.
 
 **Updates.** The app asks GitHub for a new version when it opens, every six hours and from Procurar

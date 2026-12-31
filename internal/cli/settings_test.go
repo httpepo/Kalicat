@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -163,6 +164,22 @@ func TestSettingsSetChangesAllOrNothing(t *testing.T) {
 	noSettingsDrafts(t, dir)
 }
 
+func TestSettingsSetKeepsTheFileOfBeforeTheFirstChange(t *testing.T) {
+	dir, engine := settingsProject(t)
+	for n := range keptCopies + 5 {
+		if _, _, err := runInput(t, dir, "", "settings", "set", fmt.Sprintf("application.max_per_day=%d", 1+n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	copies, _ := filepath.Glob(filepath.Join(dir, "data", "config_history", "engine-*.yaml"))
+	if len(copies) != keptCopies || cvText(t, copies[0]) != engine {
+		t.Fatalf("%d copies, want %d with the file of before first", len(copies), keptCopies)
+	}
+	if info, err := os.Stat(copies[0]); err != nil || info.Mode().Perm() != 0o640 {
+		t.Errorf("permissions of the copy = %v, %v; want 0640", info.Mode(), err)
+	}
+}
+
 func TestSettingsSetToTheSameValueWritesNothing(t *testing.T) {
 	dir, engine := settingsProject(t)
 	path := filepath.Join(dir, settingsFile)
@@ -215,6 +232,7 @@ func TestSettingsSetFollowsASymlink(t *testing.T) {
 
 func TestSettingsSetAtTheSameTimeKeepsEveryChange(t *testing.T) {
 	dir, _ := settingsProject(t)
+	t.Chdir(dir)
 	changes := []string{"application.max_per_day=31", "application.max_interval_minutes=41", "application.company_cooldown_days=131",
 		"application.keep_awake=false", "alerts.mac_notification=false", "alerts.email=false", "llm.chat_model=other", "llm.timeout_seconds=61"}
 	var all sync.WaitGroup

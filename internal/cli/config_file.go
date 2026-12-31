@@ -72,14 +72,26 @@ func editEngine(dir string, change func(*config.Engine) error) error {
 	if err != nil || bytes.Equal(edited, file.data) {
 		return err
 	}
-	return file.replace(edited, "")
+	history, err := configHistory(dir)
+	if err != nil {
+		return err
+	}
+	return file.replace(edited, history)
+}
+
+func configHistory(dir string) (string, error) {
+	eng, err := config.LoadEngine(filepath.Join(dir, config.EngineFile))
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(eng.Paths.DataDir, "config_history"), nil
 }
 
 func (f *configFile) replace(edited []byte, history string) error {
 	for _, interrupted := range filesIn(filepath.Dir(f.path), "."+filepath.Base(f.path)+".", ".tmp") {
 		os.Remove(interrupted)
 	}
-	if history != "" {
+	if len(f.data) > 0 {
 		if err := f.keepCopy(history); err != nil {
 			return err
 		}
@@ -117,8 +129,10 @@ func (f *configFile) keepCopy(history string) error {
 		return err
 	}
 	copies := filesIn(history, prefix, ".yaml")
-	for _, oldest := range copies[:max(0, len(copies)-keptCopies)] {
-		os.Remove(oldest)
+	if extra := len(copies) - keptCopies; extra > 0 {
+		for _, old := range copies[1 : 1+extra] {
+			os.Remove(old)
+		}
 	}
 	return nil
 }

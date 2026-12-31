@@ -62,7 +62,8 @@ comments, blank lines, key order and quotes of everything else stay.
 Prints {"saved": true} with the new version. Writes nothing and prints
 {"saved": false} when the file is not the version that was edited any more
 ("changed") or when the engine would refuse the result ("invalid", with the
-problems). The previous file is kept in data/cv_history, the last 20.`,
+problems). The previous file is kept in data/cv_history: the first one and the
+last 19.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			result, err := saveCV(g, cmd.InOrStdin())

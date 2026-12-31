@@ -95,7 +95,7 @@ is per month here and per year in the file, in salary_floor.remote, and in
 salary_floor.onsite too for a currency whose two floors were the same.
 
 What the engine would refuse is not written. The previous file is kept in
-data/config_history, the last 20.`,
+data/config_history: the first one and the last 19.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := saveRules(g, cmd.InOrStdin()); err != nil {
@@ -313,7 +313,7 @@ func saveRules(g *globals, in io.Reader) error {
 		return err
 	}
 	defer file.close()
-	history, err := rulesHistory(g.configDir)
+	history, err := configHistory(g.configDir)
 	if err != nil {
 		return err
 	}
@@ -386,14 +386,6 @@ func entriesFor[E any](key string, known []E, keyOf func(E) string, plain E) []E
 		return []E{plain}
 	}
 	return entries
-}
-
-func rulesHistory(dir string) (string, error) {
-	eng, err := config.LoadEngine(filepath.Join(dir, config.EngineFile))
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(eng.Paths.DataDir, "config_history"), nil
 }
 
 func setFloors(f *config.SalaryFloor, pay []monthlyPay) {

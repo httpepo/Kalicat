@@ -266,7 +266,7 @@ func TestCVSaveFollowsASymlink(t *testing.T) {
 	}
 }
 
-func TestCVSaveKeepsTheLast20Copies(t *testing.T) {
+func TestCVSaveKeepsTheFirstCopyAndTheLast19(t *testing.T) {
 	cvProject(t)
 	var contents []string
 	for i := range 23 {
@@ -282,8 +282,12 @@ func TestCVSaveKeepsTheLast20Copies(t *testing.T) {
 		t.Fatalf("%d copies, want 20", len(copies))
 	}
 	for i, path := range copies {
-		if cvText(t, path) != contents[3+i] {
-			t.Errorf("copy %d is not the resume before save %d", i, 3+i)
+		save := 3 + i
+		if i == 0 {
+			save = 0
+		}
+		if cvText(t, path) != contents[save] {
+			t.Errorf("copy %d is not the resume before save %d", i, save)
 		}
 	}
 }
