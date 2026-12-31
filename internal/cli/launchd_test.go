@@ -15,7 +15,18 @@ var errNotLoaded = errors.New("exit status 113")
 
 func TestMain(m *testing.M) {
 	launchctl = func(...string) (string, error) { return "", errNotLoaded }
-	os.Exit(m.Run())
+	security = func(string) error { return errors.New("a test tried to write to the Keychain") }
+	tools, err := os.MkdirTemp("", "kalico-tools-")
+	if err == nil {
+		err = os.WriteFile(filepath.Join(tools, "security"), []byte("#!/bin/sh\nexit 44\n"), 0o755)
+	}
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("PATH", tools+":"+os.Getenv("PATH"))
+	code := m.Run()
+	os.RemoveAll(tools)
+	os.Exit(code)
 }
 
 func launchctlSample(t *testing.T, state string) string {
