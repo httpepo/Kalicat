@@ -5,13 +5,14 @@ import Testing
 private struct FakeServers {
     private static let script = #"""
     #!/bin/sh
+    answer=$(cat "$1.json" 2>/dev/null)
     echo "$@" >> calls
     while [ -e "hold-$1" ]; do sleep 0.01; done
     if [ -e "refuse-$1" ]; then echo "Error: $(cat "refuse-$1")" >&2; exit 1; fi
     case "$1 $2" in
     "secret set" | "mail connect") cat > received ;;
     esac
-    if [ -e "$1.json" ]; then cat "$1.json"; fi
+    printf '%s' "$answer"
     """#
 
     let engine: EngineClient
@@ -109,9 +110,9 @@ struct ModelConnectionTests {
         await Task.yield()
         #expect(connection.isChecking)
 
+        try servers.listModels(["new"])
         try servers.remove("hold-models")
         await first.value
-        try servers.listModels(["new"])
         await second.value
 
         #expect(connection.list?.models == ["new"])
