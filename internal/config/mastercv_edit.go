@@ -46,27 +46,9 @@ func EditMasterCV(data []byte, want *MasterCV) (edited []byte, problems []string
 		return data, nil, nil
 	}
 
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	if edited, err = rewriteYAML(MasterCVFile, data, was, asked); err != nil {
 		return nil, nil, err
 	}
-	src, addedBreak := string(data), ""
-	if src != "" && !strings.HasSuffix(src, "\n") {
-		addedBreak = "\n"
-	}
-	e := newCVEditor(src + addedBreak)
-	if len(doc.Content) == 0 || doc.Content[0].Tag == "!!null" {
-		for _, f := range filled(asked) {
-			e.insert(len(e.src), "\n"+blockField(f.name, asked.Field(f.at), 0)+"\n")
-		}
-	} else {
-		e.value(doc.Content[0], was, asked, false)
-	}
-	if e.err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", MasterCVFile, e.err)
-	}
-
-	edited = []byte(strings.TrimSuffix(e.take(0, len(e.src)), addedBreak))
 	got, problems, err := ReadMasterCV(edited)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the edited resume cannot be read back: %w", err)
@@ -77,6 +59,29 @@ func EditMasterCV(data []byte, want *MasterCV) (edited []byte, problems []string
 		}
 	}
 	return edited, problems, nil
+}
+
+func rewriteYAML(file string, data []byte, was, want reflect.Value) ([]byte, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	src, addedBreak := string(data), ""
+	if src != "" && !strings.HasSuffix(src, "\n") {
+		addedBreak = "\n"
+	}
+	e := newCVEditor(src + addedBreak)
+	if len(doc.Content) == 0 || doc.Content[0].Tag == "!!null" {
+		for _, f := range filled(want) {
+			e.insert(len(e.src), "\n"+blockField(f.name, want.Field(f.at), 0)+"\n")
+		}
+	} else {
+		e.value(doc.Content[0], was, want, false)
+	}
+	if e.err != nil {
+		return nil, fmt.Errorf("%s: %w", file, e.err)
+	}
+	return []byte(strings.TrimSuffix(e.take(0, len(e.src)), addedBreak)), nil
 }
 
 type cvField struct {
