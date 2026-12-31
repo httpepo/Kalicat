@@ -2,10 +2,14 @@ import Foundation
 
 public struct OnboardingSummary: Equatable, Sendable {
     public struct Row: Equatable, Identifiable, Sendable {
-        public let id: String
+        public let name: String
         public let text: String
         public var advice: String?
         var stopsKalicat = false
+
+        public var id: String {
+            name
+        }
     }
 
     public let rows: [Row]
@@ -16,7 +20,7 @@ public struct OnboardingSummary: Equatable, Sendable {
     }
 
     public var needsResume: Bool {
-        rows.contains { $0.id == Row.resume && $0.stopsKalicat }
+        rows.contains { $0.name == Row.resume && $0.stopsKalicat }
     }
 }
 
@@ -47,11 +51,12 @@ extension OnboardingAnswers {
         let isIncomplete = problems.contains(.masterCV)
         return switch origin {
         case .examples:
-            Row(id: Row.resume, text: Row.examples, advice: "Preencha na tela Currículo.", stopsKalicat: isIncomplete)
+            Row(name: Row.resume, text: Row.examples, advice: "Preencha na tela Currículo.", stopsKalicat: isIncomplete)
         case let .folder(folder):
             Row(
-                id: Row.resume,
-                text: [owner, "copiado de \(folder.abbreviatedPath)"].compactMap(\.self).joined(separator: ", "),
+                name: Row.resume,
+                text: owner.map { "\($0), copiado de \(folder.abbreviatedPath)" }
+                    ?? "Copiado de \(folder.abbreviatedPath)",
                 advice: isIncomplete ? "Falta corrigir. Abra a tela Currículo." : nil, stopsKalicat: isIncomplete,
             )
         }
@@ -60,7 +65,7 @@ extension OnboardingAnswers {
     private func answersRow(_ problems: Set<SetupCheck.Subject>) -> Row? {
         guard problems.contains(.qaMemory) else { return nil }
         return Row(
-            id: "Respostas", text: origin == .examples ? Row.examples : "Falta preencher",
+            name: "Respostas", text: origin == .examples ? Row.examples : "Falta preencher",
             advice: "Elas preenchem os formulários. No Status, use Editar respostas.", stopsKalicat: true,
         )
     }
@@ -75,7 +80,7 @@ extension OnboardingAnswers {
         case (_, _, .looking): ("Procurando no oMLX…", nil)
         case (_, _, .missing): ("Falta o modelo", "Baixe no oMLX e confira em Configurações, Modelo de IA.")
         }
-        return Row(id: "IA", text: text, advice: advice, stopsKalicat: model != .ready)
+        return Row(name: "IA", text: text, advice: advice, stopsKalicat: model != .ready)
     }
 
     private var mailRow: Row {
@@ -87,7 +92,7 @@ extension OnboardingAnswers {
         }
         let isConnected = if case .connected = mailState { true } else { false }
         return Row(
-            id: "E-mail", text: text,
+            name: "E-mail", text: text,
             advice: isConnected
                 ? nil : "Sem ele, vagas do Greenhouse e por e-mail esperam. Termine em Configurações, Acessos.",
         )
@@ -96,7 +101,7 @@ extension OnboardingAnswers {
     private var searchRow: Row {
         let places = search.draft.places.filter(\.isOn)
         let place = places.count == 1 ? places[0].title : "\(places.count) lugares"
-        return Row(id: "Vagas", text: "\(search.draft.terms.joined(separator: ", ")). \(place)")
+        return Row(name: "Vagas", text: "\(search.draft.terms.joined(separator: ", ")). \(place)")
     }
 
     private func toolsRow(_ problems: Set<SetupCheck.Subject>) -> Row? {
@@ -105,7 +110,7 @@ extension OnboardingAnswers {
         let names = missing.map(\.0.rawValue).joined(separator: " e o ")
         let packages = missing.map(\.1).joined(separator: " ")
         return Row(
-            id: "Programas", text: "\(missing.count == 1 ? "Falta" : "Faltam") o \(names)",
+            name: "Programas", text: "\(missing.count == 1 ? "Falta" : "Faltam") o \(names)",
             advice: "Sem isso, não há PDF do currículo. No Terminal, use brew install \(packages).",
             stopsKalicat: true,
         )
@@ -113,13 +118,13 @@ extension OnboardingAnswers {
 
     private func filesRow(_ problems: Set<SetupCheck.Subject>) -> Row? {
         guard !problems.isDisjoint(with: [.engine, .profileRules, .data, .database]) else { return nil }
-        return Row(id: "Arquivos", text: "Um arquivo tem um erro", advice: "Veja qual no Status.", stopsKalicat: true)
+        return Row(name: "Arquivos", text: "Um arquivo tem um erro", advice: "Veja qual no Status.", stopsKalicat: true)
     }
 
     private func checksRow(_ checks: Checks) -> Row? {
         guard case let .failure(error) = checks else { return nil }
         return Row(
-            id: "Verificação", text: "Não foi possível verificar", advice: error.explanation, stopsKalicat: true,
+            name: "Verificação", text: "Não foi possível verificar", advice: error.explanation, stopsKalicat: true,
         )
     }
 }

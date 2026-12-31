@@ -4,16 +4,6 @@ import Observation
 @MainActor
 @Observable
 public final class OnboardingAnswers {
-    private struct KeyRefusal {
-        let key: String
-        let error: EngineError
-    }
-
-    private struct Login: Equatable {
-        let address: String
-        let password: String
-    }
-
     public typealias Checks = Result<[SetupCheck], EngineError>
 
     public enum Origin: Equatable, Sendable {
@@ -40,6 +30,16 @@ public final class OnboardingAnswers {
         case looking
         case ready
         case missing
+    }
+
+    private struct KeyRefusal {
+        let key: String
+        let error: EngineError
+    }
+
+    private struct Login: Equatable {
+        let address: String
+        let password: String
     }
 
     public let origin: Origin
@@ -166,6 +166,12 @@ public final class OnboardingAnswers {
         hasLookedForModel = true
     }
 
+    private func waitForModel() async {
+        for await isChecking in Observations({ [connection] in connection.isChecking }) where !isChecking {
+            return
+        }
+    }
+
     public var mailState: MailConnection.State {
         tested == Login(address: address, password: password) ? mail.state : .untested
     }
@@ -201,12 +207,6 @@ public final class OnboardingAnswers {
         search.draft.gap(adding: newTerm) != nil
     }
 
-    private func waitForModel() async {
-        for await isChecking in Observations({ [connection] in connection.isChecking }) where !isChecking {
-            return
-        }
-    }
-
     func undoSearchChanges() {
         search.discardChanges()
         applicationsPerDay = settings.application.maxPerDay
@@ -240,6 +240,7 @@ public final class OnboardingAnswers {
 
 extension Resume.Personal {
     fileprivate var ownName: String? {
-        name ?? [firstName, lastName].compactMap(\.self).joined(separator: " ")
+        let full = name ?? [firstName, lastName].compactMap(\.self).joined(separator: " ")
+        return full.isBlank ? nil : full
     }
 }

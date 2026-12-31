@@ -16,7 +16,7 @@ struct OnboardingAnswersTests {
     }
 
     private func rows(_ answers: OnboardingAnswers, _ checks: OnboardingAnswers.Checks) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: answers.summary(checks).rows.map { ($0.id, $0.text) })
+        Dictionary(uniqueKeysWithValues: answers.summary(checks).rows.map { ($0.name, $0.text) })
     }
 
     @Test func theAnswersStartWithWhatTheDataSays() async throws {
@@ -199,7 +199,7 @@ struct OnboardingAnswersTests {
         #expect(summary.canTurnOn)
         #expect(summary.promise == "Ele vai buscar vagas a cada hora e enviar até 21 currículos por dia, "
             + "mesmo com o app fechado.")
-        #expect(summary.rows.map(\.id) == ["Currículo", "IA", "E-mail", "Vagas"])
+        #expect(summary.rows.map(\.name) == ["Currículo", "IA", "E-mail", "Vagas"])
         #expect(summary.rows.map(\.text) == [
             "Ana Souza, copiado de /Users/ana/Projetos/kalicat", "gemma-4-12B, no oMLX", "ana@vagas.dev",
             "Swift, iOS. Remoto no Brasil",
@@ -210,6 +210,17 @@ struct OnboardingAnswersTests {
         #expect(rows(answers, .success([]))["Vagas"] == "Swift, iOS. 2 lugares")
     }
 
+    @Test func aResumeThatDoesNotOpenIsStillInTheSummary() async throws {
+        try fake.refuse("cv-show", "master_cv.yaml: line 3")
+        try fake.problems(.masterCV)
+        let answers = try await answers()
+        let summary = await answers.summary(answers.check())
+
+        #expect(summary.rows[0].text == "Copiado de /Users/ana/Projetos/kalicat")
+        #expect(summary.needsResume)
+        #expect(!summary.canTurnOn)
+    }
+
     @Test func theExamplesStillHaveToBeFilledIn() async throws {
         try fake.problems(.masterCV, .qaMemory, .visa, .mailbox)
         let answers = try await answers(from: .examples)
@@ -217,7 +228,7 @@ struct OnboardingAnswersTests {
 
         #expect(!summary.canTurnOn)
         #expect(summary.needsResume)
-        #expect(summary.rows.map(\.id) == ["Currículo", "Respostas", "IA", "E-mail", "Vagas"])
+        #expect(summary.rows.map(\.name) == ["Currículo", "Respostas", "IA", "E-mail", "Vagas"])
         #expect(summary.rows.prefix(2).map(\.text) == [
             "Com os exemplos, para preencher", "Com os exemplos, para preencher",
         ])

@@ -18,7 +18,7 @@ struct SummaryStep: View {
                 ForEach(summary.rows) { row in
                     Rule()
                     HStack(alignment: .top, spacing: 12) {
-                        Text(row.id)
+                        Text(row.name)
                             .lettering(.body)
                             .foregroundStyle(.textSecondary)
                             .frame(width: 96 * scale, alignment: .leading)
