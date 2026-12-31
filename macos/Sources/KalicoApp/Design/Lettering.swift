@@ -51,6 +51,17 @@ enum Lettering {
         }
     }
 
+    fileprivate var isDisplay: Bool {
+        switch self {
+        case .number, .phrase, .headline, .title, .column: true
+        case .reading, .long, .name, .body, .support, .detail: false
+        }
+    }
+
+    fileprivate var drop: CGFloat {
+        lineHeight / 2 - size * (isDisplay ? 0.66 : 0.622)
+    }
+
     fileprivate func font(scale: CGFloat, weight: Font.Weight?) -> Font {
         switch self {
         case .number, .phrase, .headline: .custom("Gabarito-ExtraBold", fixedSize: size * scale)
@@ -73,6 +84,8 @@ private struct LetteringModifier: ViewModifier {
             .font(isMonospaced ? font.monospaced() : font)
             .tracking(lettering.tracking * lettering.size * scale)
             .lineHeight(.exact(points: lettering.lineHeight * scale))
+            .baselineOffset(lettering.isDisplay ? 0 : -lettering.drop * scale)
+            .offset(y: lettering.isDisplay ? lettering.drop * scale : 0)
     }
 }
 
