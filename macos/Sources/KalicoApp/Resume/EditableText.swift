@@ -32,6 +32,9 @@ struct EditableText: NSViewRepresentable {
     }
 
     func updateNSView(_ view: EditableTextView, context: Context) {
+        if view.source?.prompt != prompt {
+            view.forgetPrompt()
+        }
         view.source = self
         view.style = style(in: context.environment)
         view.show(text.value)
@@ -196,6 +199,11 @@ final class EditableTextView: NSTextView, TabStop {
         source?.prompt ?? ""
     }
 
+    fileprivate func forgetPrompt() {
+        sizes = [:]
+        needsDisplay = true
+    }
+
     private func lay(_ text: String, _ style: Style?, within width: CGFloat) -> CGSize {
         guard let style, let textContainer, let layoutManager else { return .zero }
         self.style = style
@@ -280,6 +288,13 @@ final class EditableTextView: NSTextView, TabStop {
         }
     }
 
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        if isInUse {
+            source?.text.resume.focus = field
+        }
+    }
+
     override var acceptsFirstResponder: Bool {
         NSApplication.shared.currentEvent?.type != .rightMouseDown && super.acceptsFirstResponder
     }
@@ -287,7 +302,9 @@ final class EditableTextView: NSTextView, TabStop {
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
         needsDisplay = true
-        source?.text.resume.focus = field
+        if !isMouseGoingDown {
+            source?.text.resume.focus = field
+        }
         return true
     }
 
@@ -295,11 +312,27 @@ final class EditableTextView: NSTextView, TabStop {
         setSelectedRange(NSRange(location: selectedRange().location, length: 0))
         guard super.resignFirstResponder() else { return false }
         needsDisplay = true
-        if let source, source.text.resume.focus == source.field {
-            source.text.resume.focus = nil
+        if isMouseGoingDown {
+            DispatchQueue.main.async { [self] in
+                if !(window?.firstResponder is EditableTextView) {
+                    leaveField()
+                }
+            }
+        } else {
+            leaveField()
         }
         source.map { show($0.text.current) }
         return true
+    }
+
+    private var isMouseGoingDown: Bool {
+        NSApplication.shared.currentEvent?.type == .leftMouseDown
+    }
+
+    private func leaveField() {
+        if let source, source.text.resume.focus == source.field {
+            source.text.resume.focus = nil
+        }
     }
 
     override func didChangeText() {
