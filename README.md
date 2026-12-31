@@ -123,7 +123,9 @@ contrast, less motion and how to update belong to the app and stay in its prefer
 **Updates.** The app asks GitHub for a new version when it opens, every six hours and from Procurar
 atualizações… in its menu. Atualizar downloads it, checks that the same Developer ID signed it,
 replaces the app and opens it again. The agents restart by themselves with the new engine. A copy you
-build with `make app` updates itself only from a version tag and with a Developer ID.
+build with `make app` updates itself only from a version tag and with a Developer ID. An app installed
+with Homebrew only tells you about the new version and gives you the command,
+`brew upgrade --cask kalicat`. Configurações > Atualizações changes that, and turns the search off.
 
 oMLX and Chrome stay separate apps, and `typst` and `pdftotext` still come from Homebrew. Status
 says when one of them is missing.
@@ -428,6 +430,22 @@ gh release create v1.0.0 macos/build/Kalicat-1.0.0.dmg
 `make dmg` needs a Developer ID certificate and publishes nothing. The installed apps look for the
 latest release with a tag like `v1.0.0` and a file named `Kalicat-1.0.0.dmg`. They do not see a
 prerelease.
+
+`make dmg` also writes `macos/build/kalicat.rb`, the Homebrew cask of that version. To offer Kalicat
+through Homebrew, publish the release first. Then add the cask to the tap, once:
+
+```bash
+git clone https://github.com/httpepo/homebrew-tap
+cp macos/build/kalicat.rb homebrew-tap/Casks/
+cd homebrew-tap && git add Casks/kalicat.rb && git commit -m "feat(kalicat): add the cask" && git push
+```
+
+After that, the workflow of the tap reads each new release and updates the version and the checksum
+by itself. People install the app with `brew install --cask httpepo/tap/kalicat`.
+
+Turn Kalicat off in the app before `brew uninstall --cask kalicat`, because Homebrew does not remove its
+two LaunchAgents. With `--zap`, Homebrew also removes the preferences of the app. The resume, the
+settings and the history stay in `~/Library/Application Support/Kalico`.
 
 ## Decisions beyond the documentation
 

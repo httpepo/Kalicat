@@ -5,6 +5,7 @@ MACOS="${0:A:h:h}"
 ROOT="${MACOS:h}"
 TAG="$(git -C "$ROOT" describe --tags --always)"
 RELEASE="$MACOS/build/Kalicat-${TAG#v}.dmg"
+CASK="$MACOS/build/kalicat.rb"
 IDENTITIES="$(security find-identity -v -p codesigning)"
 IDENTITY="$(awk '/"Developer ID Application: / { print $2; exit }' <<< "$IDENTITIES")"
 PROFILE="${KALICO_NOTARY_PROFILE:-}"
@@ -41,7 +42,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$STAGING" "$MOUNT"
-rm -f "$RELEASE"
+rm -f "$RELEASE" "$CASK"
 
 "$MACOS/scripts/build-app.sh"
 
@@ -63,3 +64,26 @@ fi
 diskutil eject force "$MOUNT"
 mv "$DMG" "$RELEASE"
 echo "built $RELEASE"
+
+cat > "$CASK" <<EOF
+cask "kalicat" do
+  version "${TAG#v}"
+  sha256 "$(shasum -a 256 "$RELEASE" | cut -d ' ' -f 1)"
+
+  url "https://github.com/httpepo/kalico/releases/download/v#{version}/Kalicat-#{version}.dmg"
+  name "Kalicat"
+  desc "Finds jobs and sends a tailored resume to each one"
+  homepage "https://github.com/httpepo/kalico"
+
+  auto_updates true
+  depends_on arch: :arm64
+  depends_on macos: :tahoe
+
+  app "Kalicat.app"
+
+  uninstall quit: "com.jobengine.kalico"
+
+  zap trash: "~/Library/Preferences/com.jobengine.kalico.plist"
+end
+EOF
+echo "wrote $CASK"
