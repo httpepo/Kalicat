@@ -45,8 +45,13 @@ struct AddApplicationSheet: View {
             Button("Adicionar") { add() }
                 .buttonStyle(.pill(.primary))
                 .keyboardShortcut(.defaultAction)
-                .disabled(!application.isComplete || isAdding)
+                .disabled(!canAdd)
         }
+        .onSubmit(add)
+    }
+
+    private var canAdd: Bool {
+        application.isComplete && !isAdding
     }
 
     private var linkAndDay: some View {
@@ -83,6 +88,7 @@ struct AddApplicationSheet: View {
     }
 
     private func add() {
+        guard canAdd else { return }
         isAdding = true
         refusal = nil
         Task {
