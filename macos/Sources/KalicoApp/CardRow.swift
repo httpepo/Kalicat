@@ -35,28 +35,3 @@ struct CardRow<Note: View, Action: View>: View {
         }
     }
 }
-
-struct EngineMessage: View {
-    private let text: String
-
-    init(_ text: String) {
-        self.text = text
-    }
-
-    var body: some View {
-        Text(text)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(3)
-            .textSelection(.enabled)
-            .help(text)
-    }
-}
-
-extension View {
-    func readAsOneText() -> some View {
-        accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isStaticText)
-            .accessibilityHint("")
-    }
-}

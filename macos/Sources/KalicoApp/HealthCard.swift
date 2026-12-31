@@ -8,10 +8,8 @@ struct HealthCard: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: headline.symbol)
-                .font(.system(size: 38))
-                .foregroundStyle(headline.color)
-                .accessibilityHidden(true)
+            Eye(mood: headline.mood)
+                .frame(width: 38, height: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline.title)
                     .font(.title2.weight(.semibold))

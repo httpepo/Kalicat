@@ -94,6 +94,34 @@ struct HealthTests {
 
         #expect(health.isOn == (state != "off"))
     }
+
+    @Test(arguments: [
+        ("off", "off", "Nada é enviado"), ("failed", "running", "A busca parou"),
+        ("running", "failed", "Os envios pararam"), ("failed", "failed", "Tudo parou"),
+        ("restarting", "running", "Volta em alguns minutos"), ("running", "running", "7 de 20 envios hoje"),
+    ])
+    func theSidebarSaysInFewWordsWhatIsGoingOn(_ collect: String, _ apply: String, _ caption: String) throws {
+        let quota: [String: Any] = ["day": "2026-12-13", "submitted": 7, "max_per_day": 20]
+        let status = try quietStatus(["agents": [agent("collect", collect), agent("apply", apply)], "quota": quota])
+
+        #expect(Health(status, home: home).caption(status) == caption)
+    }
+
+    @Test func anotherFolderUsesOtherData() throws {
+        let status = try quietStatus(["agents": [agent("collect", "running", home: "/Users/ana/Developer/kalico")]])
+
+        #expect(Health(status, home: home).caption(status) == "Usa outros dados")
+    }
+
+    @Test func aSearchIsInProgressUntilItsCycleFinishes() throws {
+        let start = "2026-12-13T14:50:00-03:00"
+        let running: [String: Any] = ["started_at": start, "error": ""]
+        let finished = running.merging(["finished_at": "2026-12-13T14:52:00-03:00"]) { _, new in new }
+
+        #expect(try quietStatus(["cycle": running]).isSearching)
+        #expect(try !quietStatus(["cycle": finished]).isSearching)
+        #expect(try !quietStatus().isSearching)
+    }
 }
 
 struct HealthSummaryTests {

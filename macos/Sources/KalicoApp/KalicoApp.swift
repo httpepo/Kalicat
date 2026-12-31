@@ -1,9 +1,11 @@
+import KalicoCore
 import SwiftUI
 
 @main
 struct KalicoApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var model = KalicoModel()
+    @State private var preferences = Preferences()
 
     init() {
         #if DEBUG
@@ -16,12 +18,28 @@ struct KalicoApp: App {
             RootView(model: model)
                 .frame(minWidth: 900, minHeight: 480)
                 .followsUpdates(model)
+                .look(preferences)
         }
         .defaultSize(width: 1280, height: 760)
         .windowResizability(.contentMinSize)
+        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(after: .appInfo) {
                 UpdateCommand(updates: model.updates)
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Configurações…") { model.settingsPage = .general }
+                    .keyboardShortcut(",")
+                    .disabled(!model.isReady)
+            }
+            CommandGroup(before: .toolbar) {
+                ForEach(Array(Screen.allCases.enumerated()), id: \.element) { index, screen in
+                    Button(screen.title) { model.screen = screen }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                }
+                .disabled(!model.isReady)
+                Divider()
             }
         }
     }

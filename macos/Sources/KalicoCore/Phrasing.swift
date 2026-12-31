@@ -14,7 +14,9 @@ public struct Phrasing: Equatable, Sendable {
     private let locale: Locale
     private let calendar: Calendar
 
-    public init(now: Date = .now, locale: Locale = .current, calendar: Calendar = .current) {
+    public init(
+        now: Date = .now, locale: Locale = Locale(identifier: "pt_BR"), calendar: Calendar = .current,
+    ) {
         self.now = now
         self.locale = locale
         self.calendar = calendar

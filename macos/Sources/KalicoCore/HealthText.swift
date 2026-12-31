@@ -28,6 +28,21 @@ extension Health {
         }
     }
 
+    public func caption(_ status: EngineStatus) -> String {
+        switch self {
+        case .off: "Nada é enviado"
+        case .elsewhere: "Usa outros dados"
+        case let .failed(stopped):
+            switch stopped.map(\.name) {
+            case [.collect]: "A busca parou"
+            case [.apply]: "Os envios pararam"
+            default: "Tudo parou"
+            }
+        case .restarting: "Volta em alguns minutos"
+        case .paused, .running: status.quotaText
+        }
+    }
+
     public var engineMessage: String? {
         guard case let .failed(stopped) = self else { return nil }
         return stopped.compactMap(\.error).first { !$0.isEmpty }
@@ -54,6 +69,10 @@ extension Health {
 }
 
 extension EngineStatus {
+    public var isSearching: Bool {
+        cycle.map { $0.finishedAt == nil } ?? false
+    }
+
     public var quotaText: String {
         "\(quota.submitted) de \(Phrasing.count(quota.maxPerDay, "envio", "envios")) hoje"
     }
