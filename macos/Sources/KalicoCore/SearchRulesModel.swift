@@ -14,6 +14,7 @@ public final class SearchRulesModel {
 
     public var draft = SearchRules(terms: [], places: [], monthlySalary: [])
     public var newTerm = ""
+    public var payBeingTyped: SearchRules.Salary.ID?
     public private(set) var error: EngineError?
     public private(set) var refusal: Refusal?
     private var saved: SearchRules?
@@ -43,6 +44,18 @@ public final class SearchRulesModel {
         hasChanges || !newTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    public var isRefused: Bool {
+        refusal?.rules == ready
+    }
+
+    private var ready: SearchRules {
+        draft.keepingPay(payBeingTyped, of: saved)
+    }
+
+    private var hasReadyChanges: Bool {
+        saved.map { $0 != ready } ?? false
+    }
+
     public func refresh() async {
         await work.run(synchronize)
     }
@@ -56,6 +69,7 @@ public final class SearchRulesModel {
     }
 
     public func saveSoon() {
+        guard hasReadyChanges else { return }
         refusal = nil
         waiting?.cancel()
         waiting = Task { [calm] in
@@ -67,7 +81,7 @@ public final class SearchRulesModel {
 
     public func save() async {
         waiting?.cancel()
-        guard hasChanges, draft.gap == nil else {
+        guard hasReadyChanges, draft.gap == nil else {
             refusal = nil
             return
         }
@@ -76,6 +90,7 @@ public final class SearchRulesModel {
     }
 
     public func leave() async {
+        payBeingTyped = nil
         draft.add(newTerm)
         newTerm = ""
         await save()
@@ -83,7 +98,7 @@ public final class SearchRulesModel {
 
     public func discardChanges() {
         if let saved {
-            draft = saved
+            draft = saved.keepingPay(payBeingTyped, of: draft)
         }
     }
 
@@ -99,7 +114,7 @@ public final class SearchRulesModel {
     private func read() async {
         do throws(EngineError) {
             let fresh = try await engine.searchRules()
-            adopt(fresh, keepingChanges: hasChanges)
+            adopt(fresh, keepingChanges: hasReadyChanges)
             error = nil
         } catch {
             Self.log.error("rules show: \(error.kind, privacy: .public)")
@@ -108,11 +123,11 @@ public final class SearchRulesModel {
     }
 
     private func write() async {
-        guard hasChanges, draft.gap == nil else { return }
-        let sent = draft
+        guard hasReadyChanges, draft.gap == nil else { return }
+        let sent = ready
         do throws(EngineError) {
             let answer = try await engine.save(sent)
-            adopt(answer, keepingChanges: draft != sent)
+            adopt(answer, keepingChanges: ready != sent)
             refusal = nil
         } catch {
             Self.log.error("rules set: \(error.kind, privacy: .public)")
@@ -123,7 +138,7 @@ public final class SearchRulesModel {
     private func adopt(_ rules: SearchRules, keepingChanges: Bool) {
         saved = rules
         if !keepingChanges {
-            draft = rules
+            discardChanges()
         }
     }
 }

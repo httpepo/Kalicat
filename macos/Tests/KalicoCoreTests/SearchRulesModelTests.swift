@@ -164,6 +164,87 @@ struct SearchRulesModelTests {
         #expect(calls.count { $0 == "rules set --json" } == 1)
     }
 
+    private func sentRules() throws -> SearchRules {
+        try .decode(Data(contentsOf: file("rules.json")))
+    }
+
+    @Test func thePayBeingTypedWaitsAndTheRestIsSaved() async throws {
+        await model.refresh()
+        model.payBeingTyped = "BRL"
+        model.draft.monthlySalary[0].amount = 1
+        model.saveSoon()
+        await model.save()
+        #expect(calls == ["rules show --json"])
+
+        model.draft.places[1].isOn = true
+        model.draft.monthlySalary[1].amount = 6000
+        await model.save()
+        #expect(try sentRules().places.map(\.isOn) == [true, true])
+        #expect(try sentRules().monthlySalary.map(\.amount) == [13000, 6000])
+        #expect(model.draft.monthlySalary.map(\.amount) == [1, 6000])
+        #expect(model.hasUnsavedWork)
+
+        model.draft.monthlySalary[0].amount = 15000
+        model.payBeingTyped = nil
+        await model.save()
+        #expect(try sentRules().monthlySalary.map(\.amount) == [15000, 6000])
+        #expect(!model.hasUnsavedWork)
+    }
+
+    @Test func leavingSavesThePayStillBeingTyped() async throws {
+        await model.refresh()
+        model.payBeingTyped = "BRL"
+        model.draft.monthlySalary[0].amount = 15000
+        #expect(model.hasUnsavedWork)
+        await model.leave()
+
+        #expect(try sentRules().monthlySalary[0].amount == 15000)
+        #expect(!model.hasUnsavedWork)
+    }
+
+    @Test func aRefusedPlaceGoesBackWithoutThePayBeingTyped() async throws {
+        await model.refresh()
+        try write("profile_rules.yaml: read-only file", to: file("refuse-set"))
+        model.payBeingTyped = "BRL"
+        model.draft.monthlySalary[0].amount = 15
+        model.draft.places[1].isOn = true
+        await model.save()
+        #expect(model.isRefused)
+
+        model.discardChanges()
+        model.saveSoon()
+        #expect(model.draft.places.map(\.isOn) == [true, false])
+        #expect(model.draft.monthlySalary[0].amount == 15)
+        #expect(model.refusal?.rules.monthlySalary[0].amount == 13000)
+    }
+
+    @Test func aRefusedPayGoesBackWithoutTheRest() async throws {
+        await model.refresh()
+        model.payBeingTyped = "BRL"
+        model.draft.monthlySalary[0].amount = 0
+        model.draft.places[1].isOn = true
+        await model.save()
+
+        try write("salary_floor: BRL is required", to: file("refuse-set"))
+        model.payBeingTyped = nil
+        await model.save()
+        #expect(model.isRefused)
+        model.discardChanges()
+        #expect(model.draft.places.map(\.isOn) == [true, true])
+        #expect(model.draft.monthlySalary[0].amount == 13000)
+    }
+
+    @Test func aFileChangedOutsideKeepsThePayBeingTyped() async throws {
+        await model.refresh()
+        model.payBeingTyped = "BRL"
+        model.draft.monthlySalary[0].amount = 15000
+        try store(["Go"])
+        await model.refresh()
+
+        #expect(model.draft.terms == ["Go"])
+        #expect(model.draft.monthlySalary[0].amount == 15000)
+    }
+
     @Test func leavingSavesTheTermStillBeingTyped() async throws {
         await model.refresh()
         #expect(!model.hasUnsavedWork)

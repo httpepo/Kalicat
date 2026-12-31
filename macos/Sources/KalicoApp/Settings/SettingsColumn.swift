@@ -19,6 +19,8 @@ struct SettingsColumn<Content: View>: View {
             .padding(.bottom, 60)
             .frame(maxWidth: .infinity)
         }
+        .contentShape(.rect)
+        .onTapGesture { NSApplication.shared.mainAppWindow?.makeFirstResponder(nil) }
     }
 
     private var header: some View {

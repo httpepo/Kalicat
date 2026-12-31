@@ -55,6 +55,15 @@ extension SearchRules {
         return rules.gap
     }
 
+    func keepingPay(_ id: Salary.ID?, of other: SearchRules?) -> SearchRules {
+        guard let row = monthlySalary.firstIndex(where: { $0.id == id }),
+              let pay = other?.monthlySalary.first(where: { $0.id == id })
+        else { return self }
+        var rules = self
+        rules.monthlySalary[row] = pay
+        return rules
+    }
+
     public mutating func add(_ typed: String) {
         for term in typed.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) {
             let isKnown = terms.contains { $0.caseInsensitiveCompare(term) == .orderedSame }

@@ -4,7 +4,6 @@ import SwiftUI
 struct SearchPage: View {
     let model: KalicoModel
     @State private var search: SearchRulesModel
-    @State private var payInUse: String?
     @Environment(AppDelegate.self) private var appDelegate
     @Environment(Toaster.self) private var toaster
 
@@ -21,8 +20,8 @@ struct SearchPage: View {
                 }
             } else if search.isLoaded {
                 SearchRulesForm(
-                    look: .settings, rules: $search.draft, newTerm: $search.newTerm, payInUse: $payInUse,
-                    refusal: search.refusal,
+                    look: .settings, rules: $search.draft, newTerm: $search.newTerm,
+                    payBeingTyped: $search.payBeingTyped, refusal: search.refusal,
                 )
             } else {
                 SearchingLabel("Lendo os ajustes…")
@@ -31,21 +30,18 @@ struct SearchPage: View {
         }
         .task { await search.followFile() }
         .onAppear { appDelegate.search = search }
-        .onChange(of: search.draft) { saveSoon() }
-        .onChange(of: payInUse) { saveSoon() }
+        .onChange(of: search.draft) { search.saveSoon() }
+        .onChange(of: search.payBeingTyped) { search.saveSoon() }
         .onChange(of: search.refusal) {
-            if search.refusal?.rules == search.draft {
+            if search.isRefused {
                 search.discardChanges()
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            search.payBeingTyped = nil
+        }
         .onDisappear {
             Task { await finish() }
-        }
-    }
-
-    private func saveSoon() {
-        if search.hasChanges, payInUse == nil {
-            search.saveSoon()
         }
     }
 

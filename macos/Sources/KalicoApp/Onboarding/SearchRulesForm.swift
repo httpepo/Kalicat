@@ -10,7 +10,7 @@ struct SearchRulesForm<Aside: View>: View {
     let look: Look
     @Binding var rules: SearchRules
     @Binding var newTerm: String
-    var payInUse = Binding<String?>.constant(nil)
+    var payBeingTyped = Binding<SearchRules.Salary.ID?>.constant(nil)
     var refusal: SearchRulesModel.Refusal?
     var advance: () -> Void = {}
     @ViewBuilder let aside: Aside
@@ -51,17 +51,13 @@ struct SearchRulesForm<Aside: View>: View {
                 ForEach($rules.monthlySalary) { $salary in
                     VStack(alignment: .leading, spacing: 0) {
                         SettingRow(title: "Em \(salary.name)", detail: salary.note) {
-                            SalaryField(salary: $salary, height: 32) { isInUse in
-                                if isInUse {
-                                    payInUse.wrappedValue = salary.id
-                                } else if payInUse.wrappedValue == salary.id {
-                                    payInUse.wrappedValue = nil
-                                }
-                            }
-                            .frame(width: 150 * scale)
+                            SalaryField(salary: $salary, beingTyped: payBeingTyped, height: 32)
+                                .frame(width: 150 * scale)
                         }
-                        problem { $0.monthlySalary.first { $0.id == salary.id } }
-                            .underRowText()
+                        if payBeingTyped.wrappedValue != salary.id {
+                            problem { $0.monthlySalary.first { $0.id == salary.id } }
+                                .underRowText()
+                        }
                     }
                 }
             }
@@ -110,9 +106,11 @@ struct SearchRulesForm<Aside: View>: View {
 
 extension SearchRulesForm where Aside == EmptyView {
     init(
-        look: Look, rules: Binding<SearchRules>, newTerm: Binding<String>, payInUse: Binding<String?>,
-        refusal: SearchRulesModel.Refusal?,
+        look: Look, rules: Binding<SearchRules>, newTerm: Binding<String>,
+        payBeingTyped: Binding<SearchRules.Salary.ID?>, refusal: SearchRulesModel.Refusal?,
     ) {
-        self.init(look: look, rules: rules, newTerm: newTerm, payInUse: payInUse, refusal: refusal) { EmptyView() }
+        self.init(look: look, rules: rules, newTerm: newTerm, payBeingTyped: payBeingTyped, refusal: refusal) {
+            EmptyView()
+        }
     }
 }

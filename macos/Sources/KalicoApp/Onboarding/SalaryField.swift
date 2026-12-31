@@ -3,8 +3,8 @@ import SwiftUI
 
 struct SalaryField: View {
     @Binding var salary: SearchRules.Salary
+    var beingTyped = Binding<SearchRules.Salary.ID?>.constant(nil)
     var height: CGFloat = 40
-    var onEdit: (Bool) -> Void = { _ in }
     @State private var text = ""
     @State private var former = 0
     @FocusState private var isFocused: Bool
@@ -35,15 +35,26 @@ struct SalaryField: View {
                 text = old
                 return
             }
+            if isFocused, typed.amount != salary.amount {
+                beingTyped.wrappedValue = salary.id
+            }
             salary.amount = typed.amount
         }
         .onChange(of: salary.amount, initial: true) { showAmount() }
         .onChange(of: isFocused) {
             if isFocused {
                 former = salary.amount
+            } else {
+                leave()
             }
             showAmount()
-            onEdit(isFocused)
+        }
+        .onDisappear(perform: leave)
+    }
+
+    private func leave() {
+        if beingTyped.wrappedValue == salary.id {
+            beingTyped.wrappedValue = nil
         }
     }
 
