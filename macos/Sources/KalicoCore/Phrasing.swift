@@ -11,7 +11,7 @@ public struct Phrasing: Equatable, Sendable {
     ]
 
     let now: Date
-    private let locale: Locale
+    let locale: Locale
     private let calendar: Calendar
 
     public init(

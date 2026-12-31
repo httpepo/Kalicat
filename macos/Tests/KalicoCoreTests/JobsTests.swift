@@ -52,7 +52,8 @@ struct FoundJobTests {
         ])
         #expect(report.sections(of: .needsYou).map { $0.jobs.map(\.company) } == [
             ["Vela Robotics", "Cedar Bank", "Tidewater Maps"],
-            ["Tern Weather", "Harbor Lane", "Opal Dental", "Basil Kitchens", "Drift Cinema", "Paper Crane", "Juniper Fit"],
+            ["Tern Weather", "Harbor Lane", "Opal Dental", "Basil Kitchens", "Drift Cinema", "Paper Crane",
+             "Juniper Fit"],
         ])
         #expect(report[.queue].map(\.company) == ["Papaya Travel", "Meridian Rail"])
     }
