@@ -86,8 +86,7 @@ extension EngineStatus {
     }
 
     public var turnOnWarning: String {
-        let limit = Phrasing.count(quota.maxPerDay, "currículo", "currículos")
-        return "Ele vai buscar vagas a cada hora e enviar até \(limit) por dia, mesmo com o app fechado."
+        Health.turnOnWarning(applicationsPerDay: quota.maxPerDay)
     }
 
     func lastSearch(_ phrasing: Phrasing) -> String {
