@@ -89,7 +89,7 @@ public final class OnboardingModel {
         guard !isWorking else { return false }
         return switch step {
         case .hello, .source, .model, .mail: true
-        case let .search(answers): answers.searchGap == nil
+        case let .search(answers): !answers.hasSearchGap
         case let .summary(answers, checks): answers.summary(checks).canTurnOn
         case .running: false
         }

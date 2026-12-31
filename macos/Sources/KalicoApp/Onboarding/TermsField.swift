@@ -4,7 +4,7 @@ import SwiftUI
 struct TermsField: View {
     @Binding var rules: SearchRules
     @Binding var newTerm: String
-    var takesTheKeyboard = false
+    var startsFocused = false
     var advance: () -> Void = {}
     @FocusState private var isFocused: Bool
     @Environment(\.textScale) private var scale
@@ -43,17 +43,27 @@ struct TermsField: View {
         .overlay { shape.strokeBorder(isFocused ? .accentText : .lineStrong, lineWidth: isFocused ? 2 : 1) }
         .contentShape(shape)
         .onTapGesture { isFocused = true }
-        .onAppear { isFocused = takesTheKeyboard }
+        .revealed(when: isFocused)
+        .onChange(of: isFocused) {
+            if !isFocused {
+                addTerm()
+            }
+        }
+        .takesTheKeyboard { isFocused = startsFocused }
     }
 
     private func submit() {
         if newTerm.isEmpty {
             advance()
         } else {
-            rules.add(newTerm)
-            newTerm = ""
+            addTerm()
             isFocused = true
         }
+    }
+
+    private func addTerm() {
+        rules.add(newTerm)
+        newTerm = ""
     }
 
     private func remove(_ term: String) {

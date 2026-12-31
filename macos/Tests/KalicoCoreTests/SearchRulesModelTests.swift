@@ -135,6 +135,20 @@ struct SearchRulesModelTests {
         #expect(calls.count { $0 == "rules set --json" } == 2)
     }
 
+    @Test func aSeriesOfStepsIsSavedOnceWhenItStops() async throws {
+        await model.refresh()
+        for amount in [9000, 9500, 10000] {
+            model.draft.monthlySalary[0].amount = amount
+            model.saveSoon()
+        }
+        try await waitForCall("rules set --json")
+        await model.refresh()
+
+        #expect(model.draft.monthlySalary[0].amount == 10000)
+        #expect(!model.hasChanges)
+        #expect(calls.count { $0 == "rules set --json" } == 1)
+    }
+
     @Test func aFileChangedOutsideShowsUnlessThereAreChanges() async throws {
         await model.refresh()
         try store(["Go"])

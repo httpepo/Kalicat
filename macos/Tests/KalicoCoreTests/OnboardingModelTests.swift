@@ -230,7 +230,6 @@ struct OnboardingModelTests {
         let model = try await onboarding(at: 4)
         let answers = try answers(of: model)
         answers.search.draft.terms = []
-        #expect(answers.searchGap == .terms)
         #expect(!model.canAdvance)
 
         answers.newTerm = "visionOS"

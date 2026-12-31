@@ -195,15 +195,8 @@ public final class OnboardingAnswers {
         }
     }
 
-    public var searchGap: SearchRules.Gap? {
-        var rules = search.draft
-        rules.add(newTerm)
-        return rules.gap
-    }
-
-    public func addTerm() {
-        search.draft.add(newTerm)
-        newTerm = ""
+    var hasSearchGap: Bool {
+        search.draft.gap(adding: newTerm) != nil
     }
 
     func undoSearchChanges() {
@@ -213,7 +206,8 @@ public final class OnboardingAnswers {
     }
 
     func save() async throws(EngineError) {
-        addTerm()
+        search.draft.add(newTerm)
+        newTerm = ""
         await search.save()
         if let refusal = search.refusal {
             throw refusal

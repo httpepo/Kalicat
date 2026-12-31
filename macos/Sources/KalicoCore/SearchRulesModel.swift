@@ -14,12 +14,15 @@ public final class SearchRulesModel {
 
     @ObservationIgnored private let engine: EngineClient
     @ObservationIgnored private let home: KalicoHome
+    @ObservationIgnored private let calm: Duration
     @ObservationIgnored private let work = SerialRefresh()
+    @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var isSaveDue = false
 
-    public init(engine: EngineClient, home: KalicoHome) {
+    public init(engine: EngineClient, home: KalicoHome, calm: Duration = .milliseconds(400)) {
         self.engine = engine
         self.home = home
+        self.calm = calm
     }
 
     public var isLoaded: Bool {
@@ -42,7 +45,17 @@ public final class SearchRulesModel {
         }
     }
 
+    public func saveSoon() {
+        waiting?.cancel()
+        waiting = Task { [calm] in
+            if (try? await Task.sleep(for: calm)) != nil {
+                await save()
+            }
+        }
+    }
+
     public func save() async {
+        waiting?.cancel()
         guard hasChanges, draft.gap == nil else {
             refusal = nil
             return

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SalaryField: View {
     @Binding var salary: SearchRules.Salary
+    var height: CGFloat = 40
     @State private var text = ""
     @FocusState private var isFocused: Bool
     @Environment(\.textScale) private var scale
@@ -20,7 +21,8 @@ struct SalaryField: View {
                 .focused($isFocused)
                 .accessibilityLabel("Salário mínimo por mês em \(salary.name)")
         }
-        .fieldBox(height: 40)
+        .fieldBox(height: height)
+        .revealed(when: isFocused)
         .onChange(of: text) { old, new in
             guard let typed = MoneyText(new) else {
                 text = old

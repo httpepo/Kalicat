@@ -45,6 +45,12 @@ extension SearchRules {
         }
     }
 
+    public func gap(adding typed: String) -> Gap? {
+        var rules = self
+        rules.add(typed)
+        return rules.gap
+    }
+
     public mutating func add(_ typed: String) {
         for term in typed.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) {
             let isKnown = terms.contains { $0.caseInsensitiveCompare(term) == .orderedSame }

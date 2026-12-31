@@ -2,44 +2,81 @@ import KalicoCore
 import SwiftUI
 
 struct SearchRulesForm<Aside: View>: View {
+    enum Look {
+        case step
+        case settings
+    }
+
+    let look: Look
     @Binding var rules: SearchRules
     @Binding var newTerm: String
-    let gap: SearchRules.Gap?
-    let advance: () -> Void
+    var advance: () -> Void = {}
     @ViewBuilder let aside: Aside
+    @Environment(\.textScale) private var scale
 
     var body: some View {
-        LabeledBlock(title: "A vaga precisa falar de") {
-            TermsField(rules: $rules, newTerm: $newTerm, takesTheKeyboard: true, advance: advance)
-            if gap == .terms {
-                GapNote(gap: .terms)
-            }
+        let gap = rules.gap(adding: newTerm)
+        block("A vaga precisa falar de", note: "Uma dessas palavras já basta.") {
+            TermsField(rules: $rules, newTerm: $newTerm, startsFocused: look == .step, advance: advance)
+            gapNote(.terms, gap)
         }
-        LabeledBlock(title: "Onde") {
+        block("Onde") {
             PlacePills(places: $rules.places)
-            if gap == .places {
-                GapNote(gap: .places)
-            }
+                .padding(look == .step ? 0 : 16)
+            gapNote(.places, gap)
         }
-        HStack(alignment: .top, spacing: 20) {
-            LabeledBlock(title: "Salário mínimo por mês") {
-                LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: 2), spacing: 8) {
-                    ForEach($rules.monthlySalary) { $salary in
-                        SalaryField(salary: $salary)
+        switch look {
+        case .step:
+            HStack(alignment: .top, spacing: 20) {
+                LabeledBlock(title: "Salário mínimo por mês") {
+                    LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: 2), spacing: 8) {
+                        ForEach($rules.monthlySalary) { $salary in
+                            SalaryField(salary: $salary)
+                        }
+                    }
+                    .onSubmit(advance)
+                }
+                aside
+            }
+        case .settings:
+            SettingGroup(
+                title: "Salário mínimo por mês", note: "Uma vaga que não diz o salário não é descartada por isso.",
+            ) {
+                ForEach($rules.monthlySalary) { $salary in
+                    SettingRow(title: "Em \(salary.name)") {
+                        SalaryField(salary: $salary, height: 32)
+                            .frame(width: 150 * scale)
                     }
                 }
             }
-            aside
+        }
+    }
+
+    @ViewBuilder
+    private func block(_ title: String, note: String? = nil, @ViewBuilder content: () -> some View) -> some View {
+        switch look {
+        case .step:
+            LabeledBlock(title: title, content: content)
+        case .settings:
+            SettingGroup(title: title, note: note) {
+                VStack(alignment: .leading, spacing: 0, content: content)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func gapNote(_ kind: SearchRules.Gap, _ gap: SearchRules.Gap?) -> some View {
+        if kind == gap {
+            Text(kind.advice)
+                .lettering(.support)
+                .foregroundStyle(.danger)
+                .padding(look == .step ? EdgeInsets() : EdgeInsets(top: kind == .terms ? 10 : 0, leading: 16, bottom: 12, trailing: 16))
         }
     }
 }
 
-struct GapNote: View {
-    let gap: SearchRules.Gap
-
-    var body: some View {
-        Text(gap.advice)
-            .lettering(.support)
-            .foregroundStyle(.danger)
+extension SearchRulesForm where Aside == EmptyView {
+    init(look: Look, rules: Binding<SearchRules>, newTerm: Binding<String>) {
+        self.init(look: look, rules: rules, newTerm: newTerm) { EmptyView() }
     }
 }
