@@ -9,6 +9,11 @@ public final class OnboardingAnswers {
         let error: EngineError
     }
 
+    private struct Login: Equatable {
+        let address: String
+        let password: String
+    }
+
     public typealias Checks = Result<[SetupCheck], EngineError>
 
     public enum Origin: Equatable, Sendable {
@@ -39,17 +44,21 @@ public final class OnboardingAnswers {
 
     public let origin: Origin
     public let owner: String?
-    public let mail: MailConnection
     public let search: SearchRulesModel
     public var key = ""
+    public var address: String
+    public var password = ""
     public var newTerm = ""
     public var applicationsPerDay: Int
     private let connection: ModelConnection
+    private let mail: MailConnection
     private var settings: EngineSettings
     private var hasKey: Bool
     private var keyRefusal: KeyRefusal?
+    private var isStoringKey = false
     private var hasLookedForModel = false
     private var knownAddress: String?
+    private var tested: Login?
 
     @ObservationIgnored private let engine: EngineClient
 
@@ -72,22 +81,6 @@ public final class OnboardingAnswers {
         hasKey = settings.model.hasKey
         address = settings.mail.isConfigured ? settings.mail.address : ""
         knownAddress = settings.mail.isConfigured && settings.mail.hasPassword ? settings.mail.address : nil
-    }
-
-    public var address: String {
-        didSet {
-            if address != oldValue {
-                mail.forgetResult()
-            }
-        }
-    }
-
-    public var password = "" {
-        didSet {
-            if password != oldValue {
-                mail.forgetResult()
-            }
-        }
     }
 
     public var serverAddress: String {
@@ -121,12 +114,15 @@ public final class OnboardingAnswers {
     }
 
     public var canStoreKey: Bool {
-        !key.isBlank && !connection.isChecking
+        !key.isBlank && !isStoringKey
     }
 
     public func storeKey() async {
         guard canStoreKey else { return }
+        isStoringKey = true
+        defer { isStoringKey = false }
         let sent = key
+        await waitForModel()
         if await connection.store(key: sent) {
             hasKey = true
             keyRefusal = nil
@@ -160,6 +156,7 @@ public final class OnboardingAnswers {
     }
 
     public func checkModel() async {
+        await waitForModel()
         keyRefusal = nil
         await connection.check()
     }
@@ -167,6 +164,10 @@ public final class OnboardingAnswers {
     public func lookForModel() async {
         await checkModel()
         hasLookedForModel = true
+    }
+
+    public var mailState: MailConnection.State {
+        tested == Login(address: address, password: password) ? mail.state : .untested
     }
 
     public var hasKnownPassword: Bool {
@@ -179,6 +180,7 @@ public final class OnboardingAnswers {
 
     public func testMail() async {
         guard canTestMail else { return }
+        tested = Login(address: address, password: password)
         if password.isEmpty {
             await mail.check()
         } else {
@@ -190,13 +192,19 @@ public final class OnboardingAnswers {
     }
 
     public func testKnownMail() async {
-        if mail.state == .untested, password.isEmpty, hasKnownPassword {
+        if mailState == .untested, password.isEmpty, hasKnownPassword {
             await testMail()
         }
     }
 
     var hasSearchGap: Bool {
         search.draft.gap(adding: newTerm) != nil
+    }
+
+    private func waitForModel() async {
+        for await isChecking in Observations({ [connection] in connection.isChecking }) where !isChecking {
+            return
+        }
     }
 
     func undoSearchChanges() {

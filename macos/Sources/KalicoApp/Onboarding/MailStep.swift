@@ -44,7 +44,7 @@ struct MailStep: View {
                 }
                 result
                     .frame(maxWidth: .infinity, minHeight: 22 * scale, alignment: .topLeading)
-                    .revealed(by: focus == .password || answers.mail.state != .untested ? answers.mail.state : nil)
+                    .revealed(by: focus == .password || answers.mailState != .untested ? answers.mailState : nil)
             }
         }
         .task { await answers.testKnownMail() }
@@ -58,7 +58,7 @@ struct MailStep: View {
 
     @ViewBuilder
     private var result: some View {
-        switch answers.mail.state {
+        switch answers.mailState {
         case .untested:
             Text("Fica guardada nas Chaves do Mac, nunca em um arquivo.")
                 .lettering(.support)
@@ -85,7 +85,7 @@ struct MailStep: View {
     }
 
     private var news: String? {
-        switch answers.mail.state {
+        switch answers.mailState {
         case .untested, .testing: nil
         case .connected: Self.success
         case .failed: Self.failure
@@ -93,7 +93,7 @@ struct MailStep: View {
     }
 
     private var isConnected: Bool {
-        if case .connected = answers.mail.state { true } else { false }
+        if case .connected = answers.mailState { true } else { false }
     }
 
     private func submit() {

@@ -25,7 +25,7 @@ struct ModelStep: View {
         .announces(news)
         .task { await answers.checkModel() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if answers.model != .ready {
+            if answers.model == .missing {
                 check()
             }
         }

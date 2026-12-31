@@ -94,6 +94,29 @@ struct OnboardingAnswersTests {
         #expect(answers.server == .open)
     }
 
+    @Test func aKeyStoredDuringACheckIsNotLost() async throws {
+        try fake.settings(hasKey: false)
+        try fake.models(.unauthorized)
+        try fake.models(.ready, in: "models-with-key.json")
+        try write("", to: fake.file("hold-models"))
+        let answers = try await answers()
+        let check = Task { await answers.checkModel() }
+        while !fake.calls.contains("models --json") {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        answers.key = "omlx-key"
+        #expect(answers.canStoreKey)
+        let store = Task { await answers.storeKey() }
+        await Task.yield()
+        #expect(!answers.canStoreKey)
+        try FileManager.default.removeItem(at: fake.file("hold-models"))
+        await check.value
+        await store.value
+
+        #expect(try fake.text("secret") == "omlx-key")
+        #expect(answers.model == .ready)
+    }
+
     @Test func aModelIsMissingUntilItIsDownloaded() async throws {
         try fake.models(.ready, downloaded: ["Qwen3-14B-4bit"])
         let answers = try await answers()
@@ -121,14 +144,14 @@ struct OnboardingAnswersTests {
         await answers.testKnownMail()
 
         #expect(fake.calls.last == "mail check --json")
-        #expect(answers.mail.state == .connected(MailAccount(address: "ana@vagas.dev", imapHost: "", smtpHost: "")))
+        #expect(answers.mailState == .connected(MailAccount(address: "ana@vagas.dev", imapHost: "", smtpHost: "")))
 
         answers.address = "outra@vagas.dev"
-        #expect(answers.mail.state == .untested)
+        #expect(answers.mailState == .untested)
         #expect(!answers.canTestMail)
         await answers.testKnownMail()
         #expect(fake.calls.last == "mail check --json")
-        #expect(answers.mail.state == .untested)
+        #expect(answers.mailState == .untested)
     }
 
     @Test func aTypedPasswordGoesInThroughStandardInput() async throws {
@@ -147,6 +170,23 @@ struct OnboardingAnswersTests {
         #expect(fake.calls.last == "mail connect --json")
         #expect(try fake.text("login.json") == #"{"address":"ana@vagas.dev","password":"app password"}"#)
         #expect(answers.hasKnownPassword)
+    }
+
+    @Test func aResultIsOnlyOfTheLoginThatWasTested() async throws {
+        try write("", to: fake.file("hold-mail"))
+        let answers = try await answers()
+        let test = Task { await answers.testKnownMail() }
+        while !fake.calls.contains("mail check --json") {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(answers.mailState == .testing)
+        answers.address = "outra@vagas.dev"
+        try FileManager.default.removeItem(at: fake.file("hold-mail"))
+        await test.value
+        #expect(answers.mailState == .untested)
+
+        answers.address = "ana@vagas.dev"
+        #expect(answers.mailState == .connected(MailAccount(address: "ana@vagas.dev", imapHost: "", smtpHost: "")))
     }
 
     @Test func theSummarySaysWhatWasChosen() async throws {

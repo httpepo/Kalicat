@@ -79,13 +79,13 @@ extension OnboardingAnswers {
     }
 
     private var mailRow: Row {
-        let text = switch mail.state {
+        let text = switch mailState {
         case let .connected(account): account.address
         case .testing: "Testando a senha…"
         case .failed: "Não entrou na caixa de entrada"
         case .untested: address.isBlank ? "Falta o endereço" : "Falta testar a senha"
         }
-        let isConnected = if case .connected = mail.state { true } else { false }
+        let isConnected = if case .connected = mailState { true } else { false }
         return Row(
             id: "E-mail", text: text,
             advice: isConnected

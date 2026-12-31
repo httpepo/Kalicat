@@ -13,10 +13,20 @@ struct StepBar: View {
                         .buttonStyle(.pill(.quiet, .large))
                         .keyboardShortcut(.cancelAction)
                         .padding(.leading, -20)
+                } else if let work {
+                    SearchingLabel(work)
                 }
                 Spacer()
                 mainButton
             }
+        }
+    }
+
+    private var work: String? {
+        switch onboarding.step {
+        case .search: "Guardando e verificando…"
+        case .summary: "Ligando o Kalicat…"
+        case .hello, .source, .model, .mail, .running: nil
         }
     }
 
