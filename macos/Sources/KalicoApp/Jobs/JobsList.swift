@@ -122,7 +122,7 @@ private struct JobRow: View {
 
     var body: some View {
         Button(action: click) { Content(job: job, phrasing: phrasing) }
-            .buttonStyle(.row(radius: 10, isSelected: isSelected))
+            .buttonStyle(.row(radius: 10, isSelected: isSelected, takesDoubleClicks: true))
             .focusable(false)
             .overlay {
                 if showsFocus {

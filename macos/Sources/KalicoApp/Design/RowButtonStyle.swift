@@ -4,17 +4,20 @@ struct RowButtonStyle: PrimitiveButtonStyle {
     let radius: CGFloat
     var isSelected = false
     var hover: Ink = .card
+    var takesDoubleClicks = false
 
     func makeBody(configuration: Configuration) -> some View {
-        FirstClickButton(configuration: configuration)
+        FirstClickButton(configuration: configuration, takesDoubleClicks: takesDoubleClicks)
             .buttonStyle(RowLook(style: self))
             .focusRing(.rect(cornerRadius: radius))
     }
 }
 
 extension PrimitiveButtonStyle where Self == RowButtonStyle {
-    static func row(radius: CGFloat, isSelected: Bool = false, hover: Ink = .card) -> Self {
-        RowButtonStyle(radius: radius, isSelected: isSelected, hover: hover)
+    static func row(
+        radius: CGFloat, isSelected: Bool = false, hover: Ink = .card, takesDoubleClicks: Bool = false,
+    ) -> Self {
+        RowButtonStyle(radius: radius, isSelected: isSelected, hover: hover, takesDoubleClicks: takesDoubleClicks)
     }
 }
 

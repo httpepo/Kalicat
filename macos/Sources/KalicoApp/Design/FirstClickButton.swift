@@ -3,11 +3,12 @@ import SwiftUI
 
 struct FirstClickButton: View {
     let configuration: PrimitiveButtonStyleConfiguration
+    var takesDoubleClicks = false
     @Environment(\.buttonRepeatBehavior) private var repeats
 
     var body: some View {
         Button(role: configuration.role) {
-            if repeats == .enabled || !NSApplication.shared.isSecondClick {
+            if takesDoubleClicks || repeats == .enabled || !NSApplication.shared.isSecondClick {
                 configuration.trigger()
             }
         } label: {
