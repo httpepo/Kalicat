@@ -88,6 +88,18 @@ struct BoardTests {
         #expect(confirmed.place == "Remote")
     }
 
+    @Test func theCardThatChangedColumnIsFound() throws {
+        let sent = try board(["id": 1]).applications
+        let interview = try board(["id": 2, "column": "interview"]).applications
+        let offer = try board(["id": 2, "column": "offer"]).applications
+        let noted = try board(["id": 1, "note": "Quinta, 14h"]).applications
+
+        #expect((sent + offer).firstMoved(since: sent + interview)?.id == 2)
+        #expect((noted + interview).firstMoved(since: sent + interview) == nil)
+        #expect((sent + interview).firstMoved(since: sent) == nil)
+        #expect(sent.firstMoved(since: sent + interview) == nil)
+    }
+
     @Test func aColumnIsReadWithItsCount() {
         #expect(Board.Column.sent.spokenTitle(0) == "Enviado, 0 candidaturas")
         #expect(Board.Column.offer.spokenTitle(1) == "Proposta, 1 candidatura")

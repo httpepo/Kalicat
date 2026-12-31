@@ -27,6 +27,9 @@ struct CardDetails: View {
                     if let reply = card.reply {
                         BoardField(title: "Resposta da empresa", spacing: 8) {
                             CompanyReply(reply: reply, phrasing: phrasing)
+                            Text("A mensagem está no e-mail do Kalicat. Se ele entendeu errado, mude a etapa.")
+                                .lettering(.support)
+                                .foregroundStyle(.textMuted)
                         }
                     }
                     BoardField(title: "Anotação", spacing: 8) {
@@ -166,8 +169,5 @@ private struct CompanyReply: View {
         .background(.raised, in: .rect(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Resposta da empresa")
-        Text("A mensagem está no e-mail do Kalicat. Se ele entendeu errado, mude a etapa.")
-            .lettering(.support)
-            .foregroundStyle(.textMuted)
     }
 }

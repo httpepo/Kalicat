@@ -51,10 +51,7 @@ struct BoardColumns: View {
                 .focusEffectDisabled()
                 .onMoveCommand { direction in board.selectNext(.init(direction)) }
                 .onChange(of: board.cards) { before, after in
-                    let moved = after.first { card in
-                        before.contains { $0.id == card.id && $0.column != card.column }
-                    }
-                    guard let moved else { return }
+                    guard let moved = after.firstMoved(since: before) else { return }
                     traveler = moved.id
                     if dragged == moved.id {
                         dragged = nil
@@ -141,9 +138,8 @@ private struct BoardColumn: View {
                             }
                     }
                 }
-                .padding(1)
-                .padding(.bottom, 15)
             }
+            .contentMargins(.all, EdgeInsets(top: 1, leading: 1, bottom: 16, trailing: 1), for: .scrollContent)
             .scrollIndicators(.never)
             .scrollClipDisabled()
             .mask { Rectangle().padding(.horizontal, -Self.reach) }
