@@ -11,12 +11,13 @@ struct Signal: View {
 
     let kind: Kind
     let symbol: String
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         Image(systemName: symbol)
             .symbolSize(13, .semibold)
             .foregroundStyle(ink)
-            .frame(width: 30, height: 30)
+            .frame(width: 30 * scale, height: 30 * scale)
             .background { Circle().fill(fill) }
             .overlay { Circle().strokeBorder(kind == .news ? AnyShapeStyle(.glowEdge) : AnyShapeStyle(.clear)) }
             .accessibilityHidden(true)
