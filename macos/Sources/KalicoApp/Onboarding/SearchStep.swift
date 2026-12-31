@@ -2,8 +2,6 @@ import KalicoCore
 import SwiftUI
 
 struct SearchStep: View {
-    private static let mostPerDay = 40
-
     let onboarding: OnboardingModel
     @Bindable var answers: OnboardingAnswers
 
@@ -17,9 +15,9 @@ struct SearchStep: View {
             ) {
                 LabeledBlock(title: "Envios por dia") {
                     QuantityStepper(
-                        title: "Envios por dia", text: answers.applicationsPerDay.formatted(), width: 30, isLarge: true,
-                        lower: perDay > 1 ? { answers.applicationsPerDay -= 1 } : nil,
-                        raise: perDay < Self.mostPerDay ? { answers.applicationsPerDay += 1 } : nil,
+                        title: "Envios por dia", text: "\(answers.applicationsPerDay)", width: 30, isLarge: true,
+                        lower: answers.perDay.lower.map { fewer in { answers.applicationsPerDay = fewer } },
+                        raise: answers.perDay.higher.map { more in { answers.applicationsPerDay = more } },
                     )
                 }
             }
@@ -29,9 +27,5 @@ struct SearchStep: View {
                 }
             }
         }
-    }
-
-    private var perDay: Int {
-        answers.applicationsPerDay
     }
 }

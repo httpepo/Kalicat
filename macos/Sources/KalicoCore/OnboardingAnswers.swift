@@ -83,8 +83,14 @@ public final class OnboardingAnswers {
         knownAddress = settings.mail.isConfigured && settings.mail.hasPassword ? settings.mail.address : nil
     }
 
+    public var perDay: Quantity {
+        var application = settings.application
+        application.maxPerDay = applicationsPerDay
+        return application.perDay
+    }
+
     public var serverAddress: String {
-        settings.model.baseUrl.replacing(/^https?:\/\//, with: "")
+        settings.model.place
     }
 
     public var server: Server {

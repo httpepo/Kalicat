@@ -3,9 +3,6 @@ import KalicoCore
 import SwiftUI
 
 struct ModelStep: View {
-    private static let modelApp = "app.omlx"
-    private static let modelAppSite = "https://github.com/jundot/omlx"
-
     let onboarding: OnboardingModel
     @Bindable var answers: OnboardingAnswers
     @FocusState private var isKeyFocused: Bool
@@ -44,7 +41,7 @@ struct ModelStep: View {
                 mark: .missing("power"),
             ) {
                 HStack(spacing: 8) {
-                    openModelApp
+                    ModelAppButton()
                     Button("Verificar de novo", action: check)
                 }
                 .buttonStyle(.pill(.secondary, .small))
@@ -57,15 +54,6 @@ struct ModelStep: View {
                 Button("Verificar de novo", action: check)
                     .buttonStyle(.pill(.secondary, .small))
             }
-        }
-    }
-
-    @ViewBuilder
-    private var openModelApp: some View {
-        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.modelApp) {
-            Button("Abrir o oMLX") { NSWorkspace.shared.open(app) }
-        } else if let site = URL(string: Self.modelAppSite) {
-            Button("Baixar o oMLX") { NSWorkspace.shared.open(site) }
         }
     }
 

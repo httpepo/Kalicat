@@ -31,10 +31,8 @@ extension OnboardingAnswers {
             resumeRow(problems), answersRow(problems), modelRow, mailRow, searchRow, toolsRow(problems),
             filesRow(problems), checksRow(checks),
         ]
-        let limit = Phrasing.count(applicationsPerDay, "currículo", "currículos")
         return OnboardingSummary(
-            rows: rows.compactMap(\.self),
-            promise: "Ele vai buscar vagas a cada hora e enviar até \(limit) por dia, mesmo com o app fechado.",
+            rows: rows.compactMap(\.self), promise: Health.turnOnWarning(applicationsPerDay: applicationsPerDay),
         )
     }
 }

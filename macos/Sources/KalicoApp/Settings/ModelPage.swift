@@ -129,7 +129,7 @@ private struct ServerCard: View {
     }
 }
 
-private struct ModelAppButton: View {
+struct ModelAppButton: View {
     private static let identifier = "app.omlx"
     private static let site = URL(string: "https://github.com/jundot/omlx")
 
