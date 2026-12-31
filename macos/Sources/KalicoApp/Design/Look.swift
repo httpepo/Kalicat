@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension View {
@@ -8,11 +9,12 @@ extension View {
 
 private struct Look: ViewModifier {
     let preferences: Preferences
+    @State private var isVisible = true
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let isStill = preferences.hasLessMotion || reduceMotion
+        let isStill = preferences.hasLessMotion || reduceMotion || !isVisible
         content
             .environment(\.hasMoreContrast, preferences.hasMoreContrast || contrast == .increased)
             .environment(\.isStill, isStill)
@@ -20,6 +22,9 @@ private struct Look: ViewModifier {
             .environment(preferences)
             .environment(\.locale, Locale(identifier: "pt_BR"))
             .tint(Ink.accentText)
+            .onReceive(
+                NotificationCenter.default.publisher(for: NSApplication.didChangeOcclusionStateNotification),
+            ) { _ in isVisible = NSApplication.shared.occlusionState.contains(.visible) }
             .transaction { change in
                 if isStill {
                     change.animation = nil
