@@ -72,6 +72,7 @@ struct CardDetails: View {
             Button("Fechar detalhes", systemImage: "xmark") { board.select(nil) }
                 .symbolSize(11)
                 .buttonStyle(.icon(size: 28))
+                .keyboardShortcut(.cancelAction)
         }
     }
 

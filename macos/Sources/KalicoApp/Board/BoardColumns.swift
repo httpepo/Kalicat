@@ -13,6 +13,10 @@ struct BoardColumns: View {
     let board: BoardModel
     let phrasing: Phrasing
     @FocusState private var isFocused: Bool
+    @State private var dragged: Board.Card.ID?
+    @State private var traveler: Board.Card.ID?
+    @Namespace private var places
+    @Environment(\.isStill) private var isStill
     @Environment(\.textScale) private var scale
 
     var body: some View {
@@ -24,10 +28,16 @@ struct BoardColumns: View {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: Metrics.spacing) {
                         ForEach(Board.Column.allCases) { column in
-                            BoardColumn(column: column, cards: cards[column] ?? [], board: board, phrasing: phrasing)
-                                .frame(width: columnWidth(in: space.size.width))
+                            let cards = cards[column] ?? []
+                            BoardColumn(
+                                column: column, cards: cards, board: board, phrasing: phrasing, places: places,
+                                traveler: traveler, dragged: $dragged,
+                            )
+                            .frame(width: columnWidth(in: space.size.width))
+                            .zIndex(cards.contains { $0.id == traveler } ? 1 : 0)
                         }
                     }
+                    .animation(isStill ? nil : .smooth(duration: 0.4), value: board.cards)
                     .padding(.leading, Metrics.leading)
                     .padding(.trailing, Metrics.trailing)
                 }
@@ -40,29 +50,47 @@ struct BoardColumns: View {
                 .focused($isFocused)
                 .focusEffectDisabled()
                 .onMoveCommand { direction in board.selectNext(.init(direction)) }
+                .onChange(of: board.cards) { before, after in
+                    let moved = after.first { card in
+                        before.contains { $0.id == card.id && $0.column != card.column }
+                    }
+                    guard let moved else { return }
+                    traveler = moved.id
+                    if dragged == moved.id {
+                        dragged = nil
+                    }
+                }
                 .onChange(of: board.selection) {
                     isFocused = true
                     reveal(board.selectedCard, scroller)
                 }
                 .onChange(of: openCard?.column) { reveal(board.selectedCard, scroller) }
-                .onChange(of: space.size.width) { reveal(board.selectedCard, scroller) }
+                .onChange(of: space.size.width, initial: true) { reveal(board.selectedCard, scroller) }
+                .onAppear { isFocused = true }
             }
             .overlay(alignment: .trailing) {
                 if let openCard {
                     CardDetails(card: openCard, board: board, phrasing: phrasing)
                         .frame(width: details)
                         .padding([.bottom, .trailing], Metrics.trailing)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .onExitCommand { board.select(nil) }
+            .animation(slide, value: openCard == nil)
         }
     }
 
     private func reveal(_ card: Board.Card?, _ scroller: ScrollViewProxy) {
         if let card {
-            scroller.scrollTo(card.column)
-            scroller.scrollTo(card.id)
+            withAnimation(slide) {
+                scroller.scrollTo(card.column)
+                scroller.scrollTo(card.id)
+            }
         }
+    }
+
+    private var slide: Animation? {
+        isStill ? nil : .lid(0.4)
     }
 
     private func columnWidth(in width: CGFloat) -> CGFloat {
@@ -77,10 +105,15 @@ struct BoardColumns: View {
 }
 
 private struct BoardColumn: View {
+    private static let reach: CGFloat = 4000
+
     let column: Board.Column
     let cards: [Board.Card]
     let board: BoardModel
     let phrasing: Phrasing
+    let places: Namespace.ID
+    let traveler: Board.Card.ID?
+    @Binding var dragged: Board.Card.ID?
     @State private var isTargeted = false
     @Environment(\.textScale) private var scale
 
@@ -92,9 +125,14 @@ private struct BoardColumn: View {
                 LazyVStack(spacing: 8) {
                     ForEach(cards) { card in
                         BoardCard(card: card, isOpen: board.selection == card.id, phrasing: phrasing)
+                            .opacity(dragged == card.id ? 0.4 : 1)
+                            .matchedGeometryEffect(id: card.id, in: places)
+                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                            .zIndex(card.id == traveler ? 1 : 0)
                             .onTapGesture { toggle(card) }
                             .draggable(DraggedCard(card))
                             .dragConfiguration(DragConfiguration(allowMove: true))
+                            .onDragSessionUpdated { session in follow(session, of: card) }
                             .accessibilityAction { toggle(card) }
                             .accessibilityActions {
                                 ForEach(Board.Column.allCases.filter { $0 != card.column }) { target in
@@ -107,6 +145,8 @@ private struct BoardColumn: View {
                 .padding(.bottom, 15)
             }
             .scrollIndicators(.never)
+            .scrollClipDisabled()
+            .mask { Rectangle().padding(.horizontal, -Self.reach) }
             .padding(-1)
         }
         .padding(.horizontal, 4)
@@ -117,8 +157,10 @@ private struct BoardColumn: View {
                 shape.strokeBorder(.accentLine, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
             }
         }
-        .dropDestination(for: DraggedCard.self) { dragged, _ in
-            board.drop(dragged, on: column)
+        .dropDestination(for: DraggedCard.self) { cards, _ in
+            var alreadyThere = Transaction()
+            alreadyThere.disablesAnimations = true
+            return withTransaction(alreadyThere) { board.drop(cards, on: column) }
         } isTargeted: { isTargeted = $0 }
         .dropConfiguration { _ in DropConfiguration(operation: .move) }
         .accessibilityElement(children: .contain)
@@ -145,6 +187,18 @@ private struct BoardColumn: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(board.isLoaded ? column.spokenTitle(cards.count) : column.title)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private func follow(_ session: DragSession, of card: Board.Card) {
+        switch session.phase {
+        case .initial, .active:
+            if dragged != card.id {
+                dragged = card.id
+                board.select(nil)
+            }
+        default:
+            dragged = nil
+        }
     }
 
     private func toggle(_ card: Board.Card) {
