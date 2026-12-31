@@ -1,0 +1,70 @@
+import Foundation
+@testable import KalicoCore
+import Testing
+
+struct SearchRulesTests {
+    private func place(_ kind: SearchRules.Place.Kind, _ name: String, isOn: Bool = true) -> SearchRules.Place {
+        SearchRules.Place(id: "\(kind.rawValue):\(name)", kind: kind, name: name, isOn: isOn)
+    }
+
+    private func rules(_ terms: [String], _ places: [SearchRules.Place]? = nil) -> SearchRules {
+        SearchRules(terms: terms, places: places ?? [place(.remote, "Brazil")], monthlySalary: [])
+    }
+
+    @Test(arguments: [
+        (SearchRules.Place.Kind.remote, "Brazil", "Remoto no Brasil"),
+        (.remote, "Worldwide", "Remoto no mundo"),
+        (.remote, "Europe", "Remoto na Europa"),
+        (.remote, "United States", "Remoto nos EUA"),
+        (.remote, "Portugal", "Remoto em Portugal"),
+        (.onsite, "Curitiba", "Presencial em Curitiba"),
+        (.onsite, "Brazil", "Presencial no Brasil"),
+    ])
+    func aPlaceIsNamedInPortuguese(_ kind: SearchRules.Place.Kind, _ name: String, _ title: String) {
+        #expect(place(kind, name).title == title)
+    }
+
+    @Test(arguments: [
+        ("BRL", "R$", "reais"), ("USD", "US$", "dólares"), ("EUR", "€", "euros"), ("CHF", "CHF", "CHF"),
+    ])
+    func aSalaryShowsItsCurrency(_ currency: String, _ symbol: String, _ name: String) {
+        let salary = SearchRules.Salary(currency: currency, amount: 5000)
+
+        #expect(salary.symbol == symbol)
+        #expect(salary.name == name)
+    }
+
+    @Test func aNewTermIsKeptOnceAndWithoutSpaces() {
+        var rules = rules(["Swift"])
+        rules.add("  visionOS ")
+        rules.add("swift")
+        rules.add(" ")
+        #expect(rules.terms == ["Swift", "visionOS"])
+
+        rules.add("iOS, macOS,, ios")
+        #expect(rules.terms == ["Swift", "visionOS", "iOS", "macOS"])
+    }
+
+    @Test func aSearchNeedsATermAndAPlace() {
+        #expect(rules(["Swift"]).gap == nil)
+        #expect(rules([]).gap == .terms)
+        #expect(rules(["Swift"], [place(.remote, "Brazil", isOn: false)]).gap == .places)
+        #expect(rules(["Swift"], []).gap == .places)
+    }
+
+    @Test(arguments: [
+        ("10.000", 10000), ("10000", 10000), ("5.0", 50), ("", 0), ("0", 0),
+    ])
+    func aTypedSalaryIsRead(_ typed: String, _ amount: Int) {
+        #expect(MoneyText(typed)?.amount == amount)
+    }
+
+    @Test(arguments: ["10,5", "R$ 10", "-1", "123456789012"])
+    func whatIsNotASalaryIsRefused(_ typed: String) {
+        #expect(MoneyText(typed) == nil)
+    }
+
+    @Test func aSalaryIsWrittenLikeInBrazil() {
+        #expect([0, 900, 5000, 13000, 1_250_000].map(MoneyText.text) == ["", "900", "5.000", "13.000", "1.250.000"])
+    }
+}

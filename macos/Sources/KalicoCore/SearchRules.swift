@@ -31,6 +31,30 @@ public struct SearchRules: Codable, Equatable, Sendable {
     }
 }
 
+extension SearchRules {
+    public enum Gap: Equatable, Sendable {
+        case terms
+        case places
+    }
+
+    public var gap: Gap? {
+        if terms.isEmpty {
+            .terms
+        } else {
+            places.contains(where: \.isOn) ? nil : .places
+        }
+    }
+
+    public mutating func add(_ typed: String) {
+        for term in typed.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) {
+            let isKnown = terms.contains { $0.caseInsensitiveCompare(term) == .orderedSame }
+            if !term.isEmpty, !isKnown {
+                terms.append(term)
+            }
+        }
+    }
+}
+
 extension EngineClient {
     public func searchRules() async throws(EngineError) -> SearchRules {
         try await .decode(run(["rules", "show", "--json"], timeout: timeout))
