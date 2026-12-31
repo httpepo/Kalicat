@@ -18,20 +18,14 @@ struct QuantityStepper: View {
                 .frame(minWidth: width * scale)
             button("Aumentar", "plus", raise)
         }
-        .padding(.horizontal, 3)
+        .padding(.horizontal, 4)
         .frame(minHeight: 32 * scale)
         .background { Capsule().fill(.panel) }
         .overlay { Capsule().strokeBorder(.lineStrong) }
         .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue(text)
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: raise?()
-            case .decrement: lower?()
-            @unknown default: break
-            }
+        .accessibilityRepresentation {
+            Stepper(title, onIncrement: raise, onDecrement: lower)
+                .accessibilityValue(text)
         }
     }
 

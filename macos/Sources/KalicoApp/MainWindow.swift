@@ -51,7 +51,7 @@ struct MainWindow: View {
         HStack(spacing: 0) {
             if let page = model.settingsPage {
                 settingsSidebar(page)
-                SettingsView(page: page)
+                SettingsView(page: page, model: model)
             } else {
                 sidebar
                 screen

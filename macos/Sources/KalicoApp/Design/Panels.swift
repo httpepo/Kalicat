@@ -25,6 +25,7 @@ struct CardPanel<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(1)
         .card(radius: radius)
     }
 }

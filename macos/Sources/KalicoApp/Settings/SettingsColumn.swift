@@ -1,0 +1,102 @@
+import KalicoCore
+import SwiftUI
+
+struct SettingsColumn<Content: View>: View {
+    let page: SettingsPage
+    var lead: String?
+    var width: CGFloat = 652
+    @ViewBuilder let content: Content
+    @Environment(\.textScale) private var scale
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                header
+                content
+            }
+            .frame(maxWidth: width * scale)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 60)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(page.title)
+                .lettering(.headline)
+                .foregroundStyle(.title)
+                .accessibilityAddTraits(.isHeader)
+            if let lead {
+                Text(lead)
+                    .lettering(.long)
+                    .foregroundStyle(.textSecondary)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 47)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            Color.clear
+                .contentShape(.rect)
+                .gesture(WindowDragGesture())
+        }
+    }
+}
+
+struct WithSettings<Content: View>: View {
+    let home: KalicoHome
+    @ViewBuilder let content: (EngineSettings) -> Content
+    @Environment(SettingsModel.self) private var settings
+
+    var body: some View {
+        if let error = settings.readError {
+            UnreadableSettings(file: home.url(of: .engine), error: error) {
+                Task { await settings.refresh() }
+            }
+        } else if let current = settings.settings {
+            content(current)
+        } else {
+            SearchingLabel("Lendo os ajustes…")
+                .padding(.horizontal, 4)
+        }
+    }
+}
+
+private struct UnreadableSettings: View {
+    let file: URL
+    let error: EngineError
+    let tryAgain: () -> Void
+
+    var body: some View {
+        CardPanel {
+            NoticeRow(kind: .problem, symbol: "exclamationmark.triangle", title: "Os ajustes não abriram", detail: detail) {
+                if isBroken {
+                    EngineMessage(error.explanation)
+                }
+            } action: {
+                if isBroken {
+                    Button("Abrir o arquivo") { NSWorkspace.shared.openOrReveal(file) }
+                } else {
+                    Button("Tentar de novo", action: tryAgain)
+                }
+            }
+        }
+    }
+
+    private var isBroken: Bool {
+        if case .failed = error { true } else { false }
+    }
+
+    private var detail: String {
+        isBroken ? "O arquivo engine.yaml tem um erro. Corrija para voltar a mudar os ajustes aqui." : error.explanation
+    }
+}
+
+extension NSWorkspace {
+    func openOrReveal(_ file: URL) {
+        if !open(file) {
+            activateFileViewerSelecting([file])
+        }
+    }
+}
