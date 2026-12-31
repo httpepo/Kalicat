@@ -232,29 +232,3 @@ private struct ReloadDialog: View {
         Task { await resume.reload() }
     }
 }
-
-extension View {
-    func savesResumeBeforeClosing(_ resume: ResumeModel, model: KalicoModel) -> some View {
-        dismissalConfirmationDialog("Salvar as alterações do currículo?", shouldPresent: resume.hasChanges) {
-            Button("Salvar", role: .cancel) {
-                Task {
-                    await resume.save()
-                    if resume.hasChanges {
-                        model.screen = .resume
-                    } else {
-                        NSApplication.shared.terminateOutsideTheCurrentTask()
-                    }
-                }
-            }
-            .keyboardShortcut(.defaultAction)
-            Button("Descartar", role: .cancel) {
-                resume.discardChanges()
-                NSApplication.shared.terminateOutsideTheCurrentTask()
-            }
-            .keyboardShortcut("d")
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Se você descartar, elas se perdem.")
-        }
-    }
-}
