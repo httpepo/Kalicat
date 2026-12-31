@@ -15,4 +15,33 @@ extension ResumeModel {
                 + "busca, avalia de novo as vagas recusadas por falta de habilidades."
             : "Currículo salvo. Na próxima busca, o Kalicat avalia de novo as vagas recusadas por falta de habilidades."
     }
+
+    public static func removedText(_ name: String) -> String {
+        let words = name.count > longestName ? "\(name.prefix(longestName))…" : name
+        return "Você removeu \(words)\(words.last.map(".…!?".contains) == true ? "" : ".")"
+    }
+
+    private static var longestName: Int { 60 }
+}
+
+extension Resume {
+    public static func period(from start: String?, to end: String?) -> String? {
+        switch (start, end) {
+        case (nil, nil): nil
+        case let (nil, end?): end
+        case let (start?, end): "\(start) to \(end ?? "present")"
+        }
+    }
+}
+
+extension Resume.Skill {
+    public var yearsPhrase: String? {
+        years.map { "\(YearsText.text($0)) \($0 < 2 ? "ano" : "anos")" }
+    }
+}
+
+extension EngineStatus.MissingSkill {
+    public var jobsText: String {
+        Phrasing.count(jobs, "vaga", "vagas")
+    }
 }
