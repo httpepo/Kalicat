@@ -166,6 +166,7 @@ func TestStatusText(t *testing.T) {
 func TestStatusJSON(t *testing.T) {
 	a := statusFixture(t)
 	fakeLaunchctl(t, "running", "failed", "Error: qa_memory.yaml: answers[0] has no patterns", app.OnboardHint)
+	executable = func() (string, error) { return "/Applications/Kalicat.app/Contents/Helpers/job-engine", nil }
 	started := statusNow.Add(-20 * time.Minute)
 	saveCycleAndNext(t, a, db.Cycle{StartedAt: started, FinishedAt: started.Add(6 * time.Minute), NextAt: started.Add(time.Hour)},
 		statusNow.Add(20*time.Minute))

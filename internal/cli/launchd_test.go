@@ -32,6 +32,8 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+const programOfTheAgents = "/Applications/Kalico.app/Contents/Helpers/job-engine"
+
 func launchctlSample(t *testing.T, state string) string {
 	t.Helper()
 	printed, err := os.ReadFile(filepath.Join(packageDir, "testdata", "launchctl-print-"+state+".txt"))
@@ -45,9 +47,10 @@ func fakeLaunchctl(t *testing.T, collect, apply string, applyLog ...string) {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "apply.log")
 	writeFile(t, log, strings.Join(applyLog, "\n"), 0o600)
-	oldLaunchctl, oldHasLaunchd := launchctl, hasLaunchd
-	t.Cleanup(func() { launchctl, hasLaunchd = oldLaunchctl, oldHasLaunchd })
+	oldLaunchctl, oldHasLaunchd, oldExecutable := launchctl, hasLaunchd, executable
+	t.Cleanup(func() { launchctl, hasLaunchd, executable = oldLaunchctl, oldHasLaunchd, oldExecutable })
 	hasLaunchd = true
+	executable = func() (string, error) { return programOfTheAgents, nil }
 	launchctl = func(args ...string) (string, error) {
 		if len(args) != 2 || args[0] != "print" {
 			t.Errorf("status ran launchctl %v, want only print", args)
@@ -97,9 +100,40 @@ func TestLaunchAgentsReportEachState(t *testing.T) {
 
 func TestAnAgentThatNeverExitedIsRestarting(t *testing.T) {
 	waiting := strings.Replace(launchctlSample(t, "running"), "\tstate = running\n", "\tstate = spawn scheduled\n", 1)
-	got := parseAgent("collect", waiting, func(string) string { return "Error: from an older run" })
+	ours := func(string) bool { return true }
+	got := parseAgent("collect", waiting, ours, func(string) string { return "Error: from an older run" })
 	if got.State != agentRestarting || got.Error != "" {
 		t.Errorf("agent = %+v, want it restarting without an error", got)
+	}
+}
+
+func TestAgentsOfAnotherProgramAreNamed(t *testing.T) {
+	fakeLaunchctl(t, "running", "failed")
+	executable = func() (string, error) { return "/Applications/Kalicat.app/Contents/Helpers/job-engine", nil }
+	for _, a := range launchAgents() {
+		if a.OtherProgram != programOfTheAgents {
+			t.Errorf("%s: other program = %q, want %q", a.Name, a.OtherProgram, programOfTheAgents)
+		}
+	}
+}
+
+func TestALinkToTheSameProgramIsTheSameProgram(t *testing.T) {
+	folder := t.TempDir()
+	program, link := filepath.Join(folder, "job-engine"), filepath.Join(folder, "link")
+	writeFile(t, program, "", 0o755)
+	if err := os.Symlink(program, link); err != nil {
+		t.Fatal(err)
+	}
+	old := executable
+	defer func() { executable = old }()
+	for this, agent := range map[string]string{program: link, link: program} {
+		executable = func() (string, error) { return this, nil }
+		if !isThisProgram(agent) {
+			t.Errorf("%s runs %s, want the same program", this, agent)
+		}
+	}
+	if isThisProgram(filepath.Join(folder, "deleted")) {
+		t.Error("a program that is gone counts as this one")
 	}
 }
 

@@ -187,7 +187,7 @@ extension Health {
         switch self {
         case .off: .asleep
         case .paused: .paused
-        case .elsewhere, .failed, .restarting, .running: .working
+        case .elsewhere, .inAnotherApp, .failed, .restarting, .running: .working
         }
     }
 }

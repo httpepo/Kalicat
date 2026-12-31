@@ -5,6 +5,7 @@ extension Health {
         switch self {
         case .off: "O Kalicat está desligado"
         case .elsewhere: "O Kalicat está ligado em outra pasta"
+        case .inAnotherApp: "O Kalicat está ligado em outro app"
         case let .failed(stopped):
             switch stopped.map(\.name) {
             case [.collect]: "A busca de vagas parou"
@@ -21,6 +22,7 @@ extension Health {
         switch self {
         case .off: "Desligado"
         case .elsewhere: "Em outra pasta"
+        case .inAnotherApp: "Em outro app"
         case .failed: "Com erro"
         case .restarting: "Reiniciando"
         case .paused: "Envios pausados"
@@ -32,13 +34,14 @@ extension Health {
         switch self {
         case .off: "Nada é enviado"
         case .elsewhere: "Usa outros dados"
+        case .inAnotherApp: "Desligue e religue"
         case let .failed(stopped):
             switch stopped.map(\.name) {
             case [.collect]: "A busca parou"
             case [.apply]: "Os envios pararam"
             default: "Tudo parou"
             }
-        case .restarting: "Volta em alguns minutos"
+        case .restarting: "Volta em minutos"
         case .paused, .running: status.quotaText
         }
     }
@@ -54,6 +57,8 @@ extension Health {
             "Ligue para buscar vagas e enviar currículos."
         case let .elsewhere(home):
             "Ele usa os dados de \(home.abbreviatedPath). Desligue e ligue de novo para usar os dados deste app."
+        case let .inAnotherApp(app):
+            "Quem busca e envia é \(app.abbreviatedPath). Desligue e ligue de novo para este app assumir."
         case let .failed(stopped):
             stopped.contains { $0.state == .off }
                 ? "Desligue e ligue o Kalicat de novo."

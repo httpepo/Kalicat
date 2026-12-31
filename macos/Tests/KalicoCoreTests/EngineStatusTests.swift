@@ -9,9 +9,9 @@ struct EngineStatusTests {
         #expect(try status.generatedAt == date("2026-12-13T18:00:00Z"))
         #expect(status.timezone == "America/Sao_Paulo")
         #expect(status.agents == [
-            .init(name: .collect, state: .running, home: anaHome, error: nil),
+            .init(name: .collect, state: .running, home: anaHome, otherProgram: formerEngine, error: nil),
             .init(
-                name: .apply, state: .failed, home: anaHome,
+                name: .apply, state: .failed, home: anaHome, otherProgram: formerEngine,
                 error: "Error: qa_memory.yaml: answers[0] has no patterns",
             ),
         ])

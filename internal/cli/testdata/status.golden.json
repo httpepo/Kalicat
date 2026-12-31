@@ -6,12 +6,14 @@
     {
       "name": "collect",
       "state": "running",
-      "home": "/Users/ana/Library/Application Support/Kalico"
+      "home": "/Users/ana/Library/Application Support/Kalico",
+      "other_program": "/Applications/Kalico.app/Contents/Helpers/job-engine"
     },
     {
       "name": "apply",
       "state": "failed",
       "home": "/Users/ana/Library/Application Support/Kalico",
+      "other_program": "/Applications/Kalico.app/Contents/Helpers/job-engine",
       "error": "Error: qa_memory.yaml: answers[0] has no patterns"
     }
   ],

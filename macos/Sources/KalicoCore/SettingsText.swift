@@ -8,7 +8,7 @@ extension Health {
         case .running:
             "Busca vagas a cada hora e envia até \(Self.resumes(applicationsPerDay)) por dia, mesmo com o app fechado."
         case .paused: "A busca de vagas continua. Ligue “Enviar currículos” para voltar a enviar."
-        case .off, .elsewhere, .failed, .restarting: summary(status, phrasing)
+        case .off, .elsewhere, .inAnotherApp, .failed, .restarting: summary(status, phrasing)
         }
     }
 

@@ -87,6 +87,10 @@ engine from the place where you turned it on. The app keeps its own `config/` an
 `~/Library/Application Support/Kalico`, the folder it had before it was called Kalicat. From then on
 only that copy counts: editing `config/` here no longer changes what the app does.
 
+**If you used the app when it was called Kalico**, move `Kalicat.app` to `/Applications` and open it.
+Your data is already there. If Kalico was on, its two agents still run the engine inside `Kalico.app`,
+and Status says so: turn Kalicat off and on again there, and only then delete `Kalico.app`.
+
 **The first launch** asks, in five steps, where your resume is, for the oMLX key and model, for the
 engine's mailbox, what jobs you look for and whether to turn it on. It copies the data from this
 folder, from another one, or starts from the examples, and never changes the folder it copied from.

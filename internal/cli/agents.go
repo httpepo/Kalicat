@@ -23,10 +23,11 @@ const (
 )
 
 type statusAgent struct {
-	Name  string     `json:"name"`
-	State agentState `json:"state"`
-	Home  string     `json:"home,omitempty"`
-	Error string     `json:"error,omitempty"`
+	Name         string     `json:"name"`
+	State        agentState `json:"state"`
+	Home         string     `json:"home,omitempty"`
+	OtherProgram string     `json:"other_program,omitempty"`
+	Error        string     `json:"error,omitempty"`
 }
 
 var hasLaunchd = runtime.GOOS == "darwin"
@@ -42,12 +43,17 @@ func launchAgents() []statusAgent {
 			agents = append(agents, statusAgent{Name: a.name, State: agentOff})
 			continue
 		}
-		agents = append(agents, parseAgent(a.name, printed, lastLogLine))
+		agents = append(agents, parseAgent(a.name, printed, isThisProgram, lastLogLine))
 	}
 	return agents
 }
 
-func parseAgent(name, printed string, lastLine func(log string) string) statusAgent {
+func isThisProgram(path string) bool {
+	this, err := thisProgram()
+	return err != nil || this == resolved(path)
+}
+
+func parseAgent(name, printed string, isOurs func(program string) bool, lastLine func(log string) string) statusAgent {
 	service := map[string]string{}
 	for line := range strings.Lines(printed) {
 		key, value, found := strings.Cut(strings.TrimSpace(line), " = ")
@@ -56,6 +62,9 @@ func parseAgent(name, printed string, lastLine func(log string) string) statusAg
 		}
 	}
 	a := statusAgent{Name: name, State: agentRunning, Home: service["working directory"]}
+	if program := service["program"]; program != "" && !isOurs(program) {
+		a.OtherProgram = program
+	}
 	if service["state"] == "running" {
 		return a
 	}

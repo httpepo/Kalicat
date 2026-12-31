@@ -48,6 +48,7 @@ extension EngineStatus {
         public let name: Name
         public let state: State
         public let home: String?
+        public let otherProgram: String?
         public let error: String?
     }
 

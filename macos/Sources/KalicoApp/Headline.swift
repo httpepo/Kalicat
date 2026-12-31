@@ -38,7 +38,7 @@ extension Health {
     fileprivate var mood: EyeMood {
         switch self {
         case .off: .asleep
-        case .elsewhere: .elsewhere
+        case .elsewhere, .inAnotherApp: .elsewhere
         case .failed: .failed
         case .restarting: .restarting
         case .paused: .paused

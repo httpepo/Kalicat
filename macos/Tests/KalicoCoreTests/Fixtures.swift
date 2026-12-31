@@ -28,8 +28,13 @@ func phrasing(at iso: String = "2026-12-13T18:00:00Z") throws -> Phrasing {
     return try Phrasing(now: date(iso), locale: Locale(identifier: "pt_BR"), calendar: calendar)
 }
 
-func agent(_ name: String, _ state: String, home: String? = anaHome, error: String? = nil) -> [String: Any] {
-    ["name": name, "state": state, "home": home, "error": error].compactMapValues(\.self)
+let formerEngine = "/Applications/Kalico.app/Contents/Helpers/job-engine"
+
+func agent(
+    _ name: String, _ state: String, home: String? = anaHome, otherProgram: String? = nil, error: String? = nil,
+) -> [String: Any] {
+    ["name": name, "state": state, "home": home, "other_program": otherProgram, "error": error]
+        .compactMapValues(\.self)
 }
 
 var bothOff: [[String: Any]] {

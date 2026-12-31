@@ -32,7 +32,7 @@ struct HealthTests {
         let health = try health([agent("collect", "restarting"), agent("apply", "failed", error: "Error: no template")])
 
         #expect(health == .failed(stopped: [
-            .init(name: .apply, state: .failed, home: anaHome, error: "Error: no template"),
+            .init(name: .apply, state: .failed, home: anaHome, otherProgram: nil, error: "Error: no template"),
         ]))
         #expect(health.title == "Os envios pararam")
         #expect(health.engineMessage == "Error: no template")
@@ -41,7 +41,9 @@ struct HealthTests {
     @Test func oneOffWhileTheOtherIsOnIsAFailure() throws {
         let health = try health([agent("collect", "off", home: nil), agent("apply", "running")], paused: true)
 
-        #expect(health == .failed(stopped: [.init(name: .collect, state: .off, home: nil, error: nil)]))
+        #expect(health == .failed(stopped: [
+            .init(name: .collect, state: .off, home: nil, otherProgram: nil, error: nil),
+        ]))
         #expect(health.title == "A busca de vagas parou")
         #expect(health.engineMessage == nil)
     }
@@ -62,6 +64,29 @@ struct HealthTests {
             == .elsewhere(home: URL(filePath: other, directoryHint: .isDirectory)))
         #expect(try health([agent("collect", "running"), agent("apply", "running", home: other)], paused: true)
             == .elsewhere(home: URL(filePath: other, directoryHint: .isDirectory)))
+    }
+
+    @Test(arguments: ["running", "restarting", "failed"])
+    func theAppFromBeforeTheNewNameIsToldApart(_ state: String) throws {
+        let agents = [
+            agent("collect", state, otherProgram: formerEngine), agent("apply", state, otherProgram: formerEngine),
+        ]
+        let status = try quietStatus(["agents": agents])
+        let health = Health(status, home: home)
+
+        #expect(health == .inAnotherApp(URL(filePath: "/Applications/Kalico.app", directoryHint: .isDirectory)))
+        #expect(health.isOn)
+        #expect(health.canPause)
+        #expect(health.engineMessage == nil)
+        #expect(try health.summary(status, phrasing())
+            == "Quem busca e envia é /Applications/Kalico.app. Desligue e ligue de novo para este app assumir.")
+    }
+
+    @Test func anEngineOutsideAnAppIsNamedByItsPath() throws {
+        let program = "/Users/ana/kalico/bin/job-engine"
+
+        #expect(try health([agent("collect", "running", otherProgram: program), agent("apply", "off", home: nil)])
+            == .inAnotherApp(URL(filePath: program, directoryHint: .notDirectory)))
     }
 
     @Test func aLinkToTheSameFolderIsTheSameFolder() throws {
@@ -96,7 +121,7 @@ struct HealthTests {
     @Test(arguments: [
         ("off", "off", "Nada é enviado"), ("failed", "running", "A busca parou"),
         ("running", "failed", "Os envios pararam"), ("failed", "failed", "Tudo parou"),
-        ("restarting", "running", "Volta em alguns minutos"), ("running", "running", "7 de 20 envios hoje"),
+        ("restarting", "running", "Volta em minutos"), ("running", "running", "7 de 20 envios hoje"),
     ])
     func theSidebarSaysInFewWordsWhatIsGoingOn(_ collect: String, _ apply: String, _ caption: String) throws {
         let quota: [String: Any] = ["day": "2026-12-13", "submitted": 7, "max_per_day": 20]
