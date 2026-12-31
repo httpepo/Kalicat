@@ -218,7 +218,7 @@ public final class OnboardingAnswers {
         newTerm = ""
         await search.save()
         if let refusal = search.refusal {
-            throw refusal
+            throw refusal.error
         }
         if applicationsPerDay != settings.application.maxPerDay {
             settings = try await engine.change(.applicationsPerDay(applicationsPerDay))

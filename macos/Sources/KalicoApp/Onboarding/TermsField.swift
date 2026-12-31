@@ -5,6 +5,7 @@ struct TermsField: View {
     @Binding var rules: SearchRules
     @Binding var newTerm: String
     var startsFocused = false
+    var hasEdge = true
     var advance: () -> Void = {}
     @FocusState private var isFocused: Bool
     @Environment(\.textScale) private var scale
@@ -40,7 +41,11 @@ struct TermsField: View {
         .padding(.vertical, 8)
         .frame(minHeight: 44 * scale)
         .background(.card, in: shape)
-        .overlay { shape.strokeBorder(isFocused ? .accentText : .lineStrong, lineWidth: isFocused ? 2 : 1) }
+        .overlay {
+            if isFocused || hasEdge {
+                shape.strokeBorder(isFocused ? .accentText : .lineStrong, lineWidth: isFocused ? 2 : 1)
+            }
+        }
         .contentShape(shape)
         .onTapGesture { isFocused = true }
         .revealed(when: isFocused)

@@ -99,18 +99,27 @@ struct SearchRulesModelTests {
         #expect(model.draft.terms == ["Swift"])
     }
 
-    @Test func aRefusedChangeStaysUntilItIsDiscarded() async throws {
+    @Test func aRefusedChangeStaysUntilItIsDiscardedAndTheReasonUntilTheNextOne() async throws {
         await model.refresh()
         try write("profile_rules.yaml: read-only file", to: file("refuse-set"))
         model.draft.terms = ["Kotlin"]
         await model.save()
 
-        #expect(model.refusal == .failed(exitCode: 1, output: "Error: profile_rules.yaml: read-only file"))
+        let error = EngineError.failed(exitCode: 1, output: "Error: profile_rules.yaml: read-only file")
+        #expect(model.refusal == SearchRulesModel.Refusal(rules: model.draft, error: error))
         #expect(model.draft.terms == ["Kotlin"])
 
         model.discardChanges()
-        #expect(model.refusal == nil)
+        #expect(model.refusal?.rules.terms == ["Kotlin"])
         #expect(model.draft.terms == ["Swift", "iOS"])
+        #expect(!model.hasChanges)
+
+        try FileManager.default.removeItem(at: file("refuse-set"))
+        model.draft.add("visionOS")
+        model.saveSoon()
+        #expect(model.refusal == nil)
+        await model.save()
+        #expect(model.draft.terms == ["Swift", "iOS", "visionOS"])
         #expect(!model.hasChanges)
     }
 

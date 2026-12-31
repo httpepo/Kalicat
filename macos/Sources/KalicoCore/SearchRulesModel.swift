@@ -5,11 +5,16 @@ import os
 @MainActor
 @Observable
 public final class SearchRulesModel {
+    public struct Refusal: Equatable, Sendable {
+        public let rules: SearchRules
+        public let error: EngineError
+    }
+
     private nonisolated static let log = Logger(subsystem: "com.jobengine.kalico", category: "engine")
 
     public var draft = SearchRules(terms: [], places: [], monthlySalary: [])
     public private(set) var error: EngineError?
-    public private(set) var refusal: EngineError?
+    public private(set) var refusal: Refusal?
     private var saved: SearchRules?
 
     @ObservationIgnored private let engine: EngineClient
@@ -46,6 +51,7 @@ public final class SearchRulesModel {
     }
 
     public func saveSoon() {
+        refusal = nil
         waiting?.cancel()
         waiting = Task { [calm] in
             if (try? await Task.sleep(for: calm)) != nil {
@@ -68,7 +74,6 @@ public final class SearchRulesModel {
         if let saved {
             draft = saved
         }
-        refusal = nil
     }
 
     private func synchronize() async {
@@ -100,7 +105,7 @@ public final class SearchRulesModel {
             refusal = nil
         } catch {
             Self.log.error("rules set: \(error.kind, privacy: .public)")
-            refusal = error
+            refusal = Refusal(rules: sent, error: error)
         }
     }
 

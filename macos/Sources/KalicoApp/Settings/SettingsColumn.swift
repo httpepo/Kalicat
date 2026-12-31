@@ -2,7 +2,7 @@ import KalicoCore
 import SwiftUI
 
 struct SettingsColumn<Content: View>: View {
-    let page: SettingsPage
+    let title: String
     var lead: String?
     var width: CGFloat = 652
     @ViewBuilder let content: Content
@@ -23,7 +23,7 @@ struct SettingsColumn<Content: View>: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(page.title)
+            Text(title)
                 .lettering(.headline)
                 .foregroundStyle(.title)
                 .accessibilityAddTraits(.isHeader)
@@ -41,6 +41,12 @@ struct SettingsColumn<Content: View>: View {
                 .contentShape(.rect)
                 .gesture(WindowDragGesture())
         }
+    }
+}
+
+extension SettingsColumn {
+    init(page: SettingsPage, lead: String? = nil, width: CGFloat = 652, @ViewBuilder content: () -> Content) {
+        self.init(title: page.title, lead: lead, width: width, content: content)
     }
 }
 
@@ -63,7 +69,7 @@ struct WithSettings<Content: View>: View {
     }
 }
 
-private struct UnreadableSettings: View {
+struct UnreadableSettings: View {
     let file: URL
     let error: EngineError
     let tryAgain: () -> Void
@@ -91,7 +97,9 @@ private struct UnreadableSettings: View {
     }
 
     private var detail: String {
-        isBroken ? "O arquivo engine.yaml tem um erro. Corrija para voltar a mudar os ajustes aqui." : error.explanation
+        isBroken
+            ? "O arquivo \(file.lastPathComponent) tem um erro. Corrija para voltar a mudar os ajustes aqui."
+            : error.explanation
     }
 
     private func open() {

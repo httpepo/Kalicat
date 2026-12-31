@@ -10,20 +10,25 @@ struct SearchRulesForm<Aside: View>: View {
     let look: Look
     @Binding var rules: SearchRules
     @Binding var newTerm: String
+    var refusal: SearchRulesModel.Refusal?
     var advance: () -> Void = {}
     @ViewBuilder let aside: Aside
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        let gap = rules.gap(adding: newTerm)
         block("A vaga precisa falar de", note: "Uma dessas palavras já basta.") {
-            TermsField(rules: $rules, newTerm: $newTerm, startsFocused: look == .step, advance: advance)
-            gapNote(.terms, gap)
+            TermsField(
+                rules: $rules, newTerm: $newTerm, startsFocused: look == .step, hasEdge: look == .step,
+                advance: advance,
+            )
+            problem(.terms, \.terms)
+                .padding(look == .step ? EdgeInsets() : EdgeInsets(top: 10, leading: 16, bottom: 12, trailing: 16))
         }
         block("Onde") {
             PlacePills(places: $rules.places)
                 .padding(look == .step ? 0 : 16)
-            gapNote(.places, gap)
+            problem(.places, \.places)
+                .padding(look == .step ? EdgeInsets() : EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
         }
         switch look {
         case .step:
@@ -42,9 +47,13 @@ struct SearchRulesForm<Aside: View>: View {
                 title: "Salário mínimo por mês", note: "Uma vaga que não diz o salário não é descartada por isso.",
             ) {
                 ForEach($rules.monthlySalary) { $salary in
-                    SettingRow(title: "Em \(salary.name)") {
-                        SalaryField(salary: $salary, height: 32)
-                            .frame(width: 150 * scale)
+                    VStack(alignment: .leading, spacing: 0) {
+                        SettingRow(title: "Em \(salary.name)") {
+                            SalaryField(salary: $salary, height: 32)
+                                .frame(width: 150 * scale)
+                        }
+                        problem { $0.monthlySalary.first { $0.id == salary.id } }
+                            .underRowText()
                     }
                 }
             }
@@ -80,18 +89,21 @@ struct SearchRulesForm<Aside: View>: View {
     }
 
     @ViewBuilder
-    private func gapNote(_ kind: SearchRules.Gap, _ gap: SearchRules.Gap?) -> some View {
-        if kind == gap {
-            Text(kind.advice)
-                .lettering(.support)
-                .foregroundStyle(.danger)
-                .padding(look == .step ? EdgeInsets() : EdgeInsets(top: kind == .terms ? 10 : 0, leading: 16, bottom: 12, trailing: 16))
+    private func problem<Value: Equatable>(
+        _ gap: SearchRules.Gap? = nil, _ part: (SearchRules) -> Value,
+    ) -> some View {
+        if let gap, gap == rules.gap(adding: newTerm) {
+            ProblemNote(title: gap.advice)
+        } else if let refusal, part(refusal.rules) != part(rules) {
+            ProblemNote(title: "A mudança não foi salva.", reason: refusal.error.explanation)
         }
     }
 }
 
 extension SearchRulesForm where Aside == EmptyView {
-    init(look: Look, rules: Binding<SearchRules>, newTerm: Binding<String>) {
-        self.init(look: look, rules: rules, newTerm: newTerm) { EmptyView() }
+    init(
+        look: Look, rules: Binding<SearchRules>, newTerm: Binding<String>, refusal: SearchRulesModel.Refusal?,
+    ) {
+        self.init(look: look, rules: rules, newTerm: newTerm, refusal: refusal) { EmptyView() }
     }
 }

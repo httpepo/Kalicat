@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var board: BoardModel?
     var resume: ResumeModel?
     var settings: SettingsModel?
+    var search: SearchRulesModel?
 
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         if let resume, resume.hasChanges, let window = application.mainAppWindow {
@@ -16,9 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.performClose(nil)
             return .terminateCancel
         }
-        guard board?.hasUnsavedWork == true || settings?.hasUnsavedWork == true else { return .terminateNow }
+        guard board?.hasUnsavedWork == true || settings?.hasUnsavedWork == true || search?.hasChanges == true
+        else { return .terminateNow }
         Task {
             await settings?.finish()
+            await search?.save()
             let isSaved = await board?.finish() ?? true
             application.reply(toApplicationShouldTerminate: isSaved || board.map(quitsWithoutSaving) ?? true)
         }
