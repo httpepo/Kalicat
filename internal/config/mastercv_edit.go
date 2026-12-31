@@ -81,7 +81,11 @@ func rewriteYAML(file string, data []byte, was, want reflect.Value) ([]byte, err
 	if e.err != nil {
 		return nil, fmt.Errorf("%s: %w", file, e.err)
 	}
-	return []byte(strings.TrimSuffix(e.take(0, len(e.src)), addedBreak)), nil
+	edited := strings.TrimSuffix(e.take(0, len(e.src)), addedBreak)
+	if src == "" {
+		edited = strings.TrimPrefix(edited, "\n")
+	}
+	return []byte(edited), nil
 }
 
 type cvField struct {
@@ -121,6 +125,8 @@ func fillLists(v reflect.Value) {
 
 func same(a, b reflect.Value) bool {
 	switch a.Kind() {
+	case reflect.Pointer:
+		return a.IsNil() == b.IsNil() && (a.IsNil() || same(a.Elem(), b.Elem()))
 	case reflect.Struct:
 		for _, f := range cvFields(a.Type()) {
 			if !same(a.Field(f.at), b.Field(f.at)) {
@@ -149,6 +155,8 @@ func inline(v reflect.Value) string {
 	switch v.Kind() {
 	case reflect.String:
 		return strconv.Quote(v.String())
+	case reflect.Pointer:
+		return inline(v.Elem())
 	case reflect.Slice:
 		for i := range v.Len() {
 			parts = append(parts, inline(v.Index(i)))

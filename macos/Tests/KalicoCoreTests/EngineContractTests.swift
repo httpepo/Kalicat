@@ -1,0 +1,36 @@
+import Foundation
+@testable import KalicoCore
+import Testing
+
+struct EngineContractTests {
+    @Test func decodesTheSettings() throws {
+        let settings = try EngineSettings.decode(Golden.data("settings"))
+        let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+        #expect(settings.application == .init(
+            maxPerDay: 20, minIntervalMinutes: 20, maxIntervalMinutes: 40, companyCooldownDays: 120, keepAwake: true,
+        ))
+        #expect(settings.alerts == .init(macNotification: true, email: true))
+        #expect(settings.model == .init(
+            baseUrl: "http://127.0.0.1:9", chatModel: "gemma-4-12B-it-oQ4e-mtp", timeoutSeconds: 300, rerankerUrl: "",
+            hasKey: true,
+        ))
+        #expect(settings.browser == .init(chromePath: chrome, found: chrome))
+        #expect(settings.mail == .init(address: "ana.vagas@example.org", isConfigured: true, hasPassword: true))
+    }
+
+    @Test(arguments: [
+        SettingChange.applicationsPerDay(30), .minutesBetweenApplications(20 ... 40), .companyCooldownDays(120),
+        .keepsTheMacAwake(false), .macAlerts(false), .emailAlerts(false), .modelAddress("http://127.0.0.1:8000"),
+        .model("other"), .answerTimeout(seconds: 60), .rerankerAddress(""), .chrome(path: ""),
+    ])
+    func changesOnlySettingsThatTheEngineHas(_ change: SettingChange) throws {
+        let shown = try #require(JSONSerialization.jsonObject(with: Golden.data("settings")) as? [String: Any])
+
+        for pair in change.pairs {
+            let path = pair.prefix { $0 != "=" }.split(separator: ".").map(String.init)
+            let section = try #require(shown[path[0]] as? [String: Any])
+            #expect(section[path[1]] != nil, "\(pair)")
+        }
+    }
+}

@@ -644,8 +644,8 @@ experience:
 `; filled != want {
 		t.Errorf("sections without a value:\n%s\nwant:\n%s", filled, want)
 	}
-	for _, blank := range []string{"", "# Only a comment.\n", "---\n"} {
-		if got := edited(t, blank, func(cv *MasterCV) { cv.Awards = []string{"First"} }); got != blank+"\nawards:\n  - \"First\"\n" {
+	for blank, gap := range map[string]string{"": "", "# Only a comment.\n": "\n", "---\n": "\n"} {
+		if got := edited(t, blank, func(cv *MasterCV) { cv.Awards = []string{"First"} }); got != blank+gap+"awards:\n  - \"First\"\n" {
 			t.Errorf("from %q: %q", blank, got)
 		}
 	}

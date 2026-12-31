@@ -343,8 +343,16 @@ func DefaultEngine() *Engine {
 
 // LoadEngine reads engine.yaml; a missing file yields the defaults.
 func LoadEngine(path string) (*Engine, error) {
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	return parseEngine(path, data)
+}
+
+func parseEngine(path string, data []byte) (*Engine, error) {
 	e := &Engine{}
-	if err := decodeStrict(path, e); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := decodeStrictData(path, data, e); err != nil {
 		return nil, err
 	}
 	e.applyDefaults()

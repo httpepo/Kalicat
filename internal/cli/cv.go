@@ -91,6 +91,7 @@ func saveCV(g *globals, in io.Reader) (*cvSaved, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer file.close()
 
 	changed := &cvSaved{Schema: cvSchema, Reason: "changed", Problems: []string{}}
 	if config.MasterCVVersion(file.data) != edit.Version {
@@ -108,12 +109,12 @@ func saveCV(g *globals, in io.Reader) (*cvSaved, error) {
 		if err != nil {
 			return nil, err
 		}
-		written, err := file.replace(edited, filepath.Join(eng.Paths.DataDir, "cv_history"))
+		err = file.replace(edited, filepath.Join(eng.Paths.DataDir, "cv_history"))
+		if errors.Is(err, errFileChanged) {
+			return changed, nil
+		}
 		if err != nil {
 			return nil, err
-		}
-		if !written {
-			return changed, nil
 		}
 	}
 	return &cvSaved{Schema: cvSchema, Saved: true, Version: config.MasterCVVersion(edited)}, nil

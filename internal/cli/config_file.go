@@ -3,65 +3,100 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
+
+	"github.com/httpepo/kalico/internal/config"
 )
 
 const keptCopies = 20
 
-var renameFile = os.Rename
+var (
+	renameFile     = os.Rename
+	errFileChanged = errors.New("changed while it was being saved: try again")
+)
 
 type configFile struct {
-	name string
-	path string
-	data []byte
-	perm fs.FileMode
+	name   string
+	path   string
+	data   []byte
+	perm   fs.FileMode
+	locked *os.File
 }
 
 func openConfigFile(dir, name string) (*configFile, error) {
-	path, err := filepath.EvalSymlinks(filepath.Join(dir, name))
+	folder, err := os.Open(dir)
 	if err != nil {
 		return nil, err
+	}
+	f := &configFile{name: name, path: filepath.Join(dir, name), perm: 0o600, locked: folder}
+	err = syscall.Flock(int(folder.Fd()), syscall.LOCK_EX)
+	if err == nil {
+		err = f.read()
+	}
+	if err != nil && !(name == config.EngineFile && errors.Is(err, fs.ErrNotExist)) {
+		f.close()
+		return nil, err
+	}
+	return f, nil
+}
+
+func (f *configFile) read() error {
+	path, err := filepath.EvalSymlinks(f.path)
+	if err != nil {
+		return err
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	return &configFile{name: name, path: path, data: data, perm: info.Mode().Perm()}, nil
+	f.path, f.perm = path, info.Mode().Perm()
+	f.data, err = os.ReadFile(path)
+	return err
 }
 
-func (f *configFile) replace(edited []byte, history string) (written bool, err error) {
+func (f *configFile) close() { f.locked.Close() }
+
+func editEngine(dir string, change func(*config.Engine) error) error {
+	file, err := openConfigFile(dir, config.EngineFile)
+	if err != nil {
+		return err
+	}
+	defer file.close()
+	edited, err := config.EditEngine(file.data, change)
+	if err != nil || bytes.Equal(edited, file.data) {
+		return err
+	}
+	return file.replace(edited, "")
+}
+
+func (f *configFile) replace(edited []byte, history string) error {
 	for _, interrupted := range filesIn(filepath.Dir(f.path), "."+filepath.Base(f.path)+".", ".tmp") {
 		os.Remove(interrupted)
 	}
 	if history != "" {
 		if err := f.keepCopy(history); err != nil {
-			return false, err
+			return err
 		}
 	}
 	draft, err := writeDraft(f.path, edited, f.perm)
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer os.Remove(draft)
 	now, err := os.ReadFile(f.path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return false, err
+		return err
 	}
 	if !bytes.Equal(now, f.data) {
-		return false, nil
+		return fmt.Errorf("%s %w", f.name, errFileChanged)
 	}
-	if err := renameFile(draft, f.path); err != nil {
-		return false, err
-	}
-	return true, nil
+	return renameFile(draft, f.path)
 }
 
 func (f *configFile) keepCopy(history string) error {
