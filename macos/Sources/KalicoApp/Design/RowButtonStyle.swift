@@ -6,7 +6,7 @@ struct RowButtonStyle: PrimitiveButtonStyle {
     var hover: Ink = .card
 
     func makeBody(configuration: Configuration) -> some View {
-        Button(configuration)
+        FirstClickButton(configuration: configuration)
             .buttonStyle(RowLook(style: self))
             .focusRing(.rect(cornerRadius: radius))
     }

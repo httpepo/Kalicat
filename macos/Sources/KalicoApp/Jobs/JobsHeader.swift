@@ -86,6 +86,7 @@ struct JobSteps: View {
                 step("Próxima vaga", symbol: "chevron.down", by: 1)
                     .disabled(jobs.position == count - 1)
             }
+            .buttonRepeatBehavior(.enabled)
             .padding(3)
             .background { Capsule().fill(.card) }
             .overlay { Capsule().strokeBorder(.line) }

@@ -155,11 +155,18 @@ private struct PlusMark: View {
     }
 }
 
-private struct ChipButtonStyle: ButtonStyle {
+private struct ChipButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        FirstClickButton(configuration: configuration)
+            .buttonStyle(ChipLook())
+            .focusRing(.capsule)
+    }
+}
+
+private struct ChipLook: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(.capsule)
-            .focusRing(.capsule)
     }
 }
