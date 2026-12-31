@@ -87,7 +87,7 @@ extension FoundJob {
         case .failed: "Na fila, o Kalicat tenta de novo."
         case .rejected: "Se você sabe, adicione ao currículo e mande avaliar de novo."
         case .skippedRules where actions.contains(.requeue):
-            "Ela já estava na fila. Se suas regras voltaram a aceitar, mande de novo."
+            "Se suas regras agora aceitam esta vaga, mande para a fila."
         case .new, .skippedRules, .skippedCooldown, .skippedClosed: nil
         }
     }
