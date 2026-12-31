@@ -47,7 +47,7 @@ struct HealthHero: View {
                 if status.isPaused {
                     Button("Retomar envios", systemImage: "play") { perform(.resume) }
                         .buttonStyle(.pill(.primary))
-                        .help(health.pauseText(phrasing))
+                        .help(status.pauseText(phrasing))
                 } else {
                     Button("Pausar envios", systemImage: "pause") { perform(.pause) }
                         .buttonStyle(.pill())

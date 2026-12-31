@@ -66,11 +66,6 @@ extension Health {
             "\(status.lastSearch(phrasing)) \(status.nextApplication(phrasing))"
         }
     }
-
-    public func pauseText(_ phrasing: Phrasing) -> String {
-        guard case let .paused(since) = self else { return "" }
-        return "Pausados \(phrasing.ago(since))"
-    }
 }
 
 extension EngineStatus {
@@ -84,6 +79,10 @@ extension EngineStatus {
 
     public var quotaLimitText: String {
         "de \(Phrasing.count(quota.maxPerDay, "envio", "envios")) hoje"
+    }
+
+    public func pauseText(_ phrasing: Phrasing) -> String {
+        pausedSince.map { "Pausados \(phrasing.ago($0))" } ?? ""
     }
 
     public var turnOnWarning: String {

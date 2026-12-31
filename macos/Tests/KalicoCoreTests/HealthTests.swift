@@ -165,11 +165,11 @@ struct HealthSummaryTests {
 
     @Test func pausedTellsWhatStopsAndSinceWhen() throws {
         let status = try quietStatus(["paused_since": "2026-12-13T13:00:00-03:00"])
-        let health = Health(status, home: home)
 
-        #expect(try health.summary(status, phrasing())
+        #expect(try Health(status, home: home).summary(status, phrasing())
             == "A busca de vagas continua. Nada é enviado até você retomar.")
-        #expect(try health.pauseText(phrasing()) == "Pausados há 2 h")
+        #expect(try status.pauseText(phrasing()) == "Pausados há 2 h")
+        #expect(try quietStatus().pauseText(phrasing()).isEmpty)
     }
 
     @Test func offTellsWhatTurningOnDoes() throws {
