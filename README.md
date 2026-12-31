@@ -23,7 +23,6 @@ you can also use it alone, in a terminal.
 ## What you need
 
 - A Mac with Apple Silicon and macOS 26 or later.
-- Xcode 26 and Go 1.26, to build the app. No version has been published yet.
 - `brew install typst poppler`. The first writes the PDF, and the second reads it back.
 - Google Chrome. Without it, the engine downloads a Chromium of its own on first use.
 - [oMLX](https://github.com/jundot/omlx) with a chat model. The examples use `gemma-4-12B-it-oQ4e-mtp`, which
@@ -37,10 +36,14 @@ Status says when `typst`, `pdftotext`, oMLX or the mailbox is missing.
 
 ## Install the app
 
-1. Build it with `make app`. The result is `macos/build/Kalicat.app`.
-2. Move `Kalicat.app` to `/Applications`. Do it before you turn Kalicat on, because macOS keeps running the
-   engine from the place where you turned it on.
-3. Open it.
+1. Download the disk image from the [latest release](https://github.com/httpepo/kalico/releases/latest), and
+   open it.
+2. Drag Kalicat to Applications. Do it before you turn Kalicat on, because macOS keeps running the engine from
+   the place where you turned it on.
+3. Open it. Apple notarized the app, so macOS opens it without a warning.
+
+To build it yourself, you need Xcode 26 and Go 1.26. Run `make app`, and move `macos/build/Kalicat.app` to
+`/Applications`.
 
 The app keeps its files in `~/Library/Application Support/Kalico`. From then on only that folder counts. A
 change to `config/` in this repository does nothing to the app.
@@ -264,15 +267,25 @@ rules that the code keeps, and where to change what.
 
 ## Publish a version
 
-Give the version its section in [CHANGELOG.md](CHANGELOG.md) first. You need a Developer ID certificate.
+You need a Developer ID certificate, and a notary profile saved with `xcrun notarytool store-credentials`. One
+profile serves all the apps of the same developer account.
 
-```bash
-xcrun notarytool store-credentials kalico-notary --apple-id <apple-id> --team-id <team-id>  # once
-git tag v1.0.0
-KALICO_NOTARY_PROFILE=kalico-notary make dmg    # macos/build/Kalicat-1.0.0.dmg, signed and notarized
-git push origin v1.0.0
-gh release create v1.0.0 macos/build/Kalicat-1.0.0.dmg
-```
+1. In [CHANGELOG.md](CHANGELOG.md), move what is under Unreleased to a section for the version, and add its link
+   at the bottom. Commit it to `main`.
+2. Tag that commit and build the disk image. The result is `macos/build/Kalicat-1.0.0.dmg`, signed and
+   notarized.
+
+   ```bash
+   git tag -a v1.0.0 -m "Kalicat 1.0.0"
+   KALICO_NOTARY_PROFILE=<profile> make dmg
+   ```
+
+3. Publish it. The notes are the section of the changelog and how to install.
+
+   ```bash
+   git push origin v1.0.0
+   gh release create v1.0.0 macos/build/Kalicat-1.0.0.dmg --title "Kalicat 1.0.0" --notes-file <notes> --verify-tag
+   ```
 
 `make dmg` publishes nothing. The installed apps look for the latest release with a tag like `v1.0.0` and a file
 named `Kalicat-1.0.0.dmg`, and they skip prereleases. They ask GitHub without a login, so the repository must be

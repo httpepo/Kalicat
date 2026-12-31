@@ -1,17 +1,90 @@
 # Changelog
 
-What changed in Kalicat, newest first. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to Kalicat are documented in this file.
 
-No version has been published yet. **Unreleased** holds what comes after the last dated section. Each dated
-section is the day on which the changes reached `main`. When you tag a version, give Unreleased the number and
-the date of that version.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Kalicat follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [Unreleased]
 
-The app is now called Kalicat and has a new look.
+## [1.0.0] - 2026-12-31
+
+The first version, with everything that Kalicat does today.
 
 ### Added
+
+#### Finding jobs
+
+- A search every hour in eight services where companies receive applications: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Personio and Teamtailor.
+- The same search in eight job boards: Himalayas, RemoteOK, Jobicy, Arbeitnow, Working Nomads, We Work Remotely, Remotive and the Hacker News thread "Who is hiring?".
+- New companies found without your help, through the Common Crawl index, the links in the postings and the names of the companies.
+- The form of the company behind the "Apply" link of a job board, or the e-mail address when the posting asks for one.
+- A limit for each site, a wait between searches, and a pause of hours after a site refuses.
+
+#### Choosing them
+
+- Your rules, checked when a job is found and again right before your resume goes out: how recent, on site or remote, where, in which languages, for which titles and terms, at which companies, with or without a visa, and for how much in each currency.
+- One entry for each job, even when several sites list it.
+- A comparison with your skills, your degrees and your certifications, which says what you have and what is missing.
+- An AI model on your Mac that reads the best jobs and explains its decision. When only the place or the visa is in doubt, the job waits for you, unless your rules say to send it.
+- A second chance for a job that was refused for a missing skill, when you add the skill to your resume.
+
+#### Writing the resume
+
+- A PDF for each job, made from your own resume: the title, a summary of two lines, the skills that the job asks for, your experience reworded for the job, and the projects closest to it.
+- A check of each new line against your resume. A line that adds something is left out, and your own words take its place.
+- A short letter signed with your contacts, in the e-mail, in the form or as a PDF.
+- A Word copy for the forms that refuse PDF, when `pandoc` is installed.
+
+#### Applying
+
+- By e-mail, or in your Chrome on the forms of Greenhouse, Lever, Ashby, Workable, Recruitee, Personio and Teamtailor.
+- Your saved answers in the forms, in English or in Portuguese, pay based on your minimum, and diversity questions declined when the form allows it. The AI model answers the required questions that are left, only when it is sure.
+- The security codes of Greenhouse, read from the mailbox.
+- Your pace: 20 applications a day, one every 20 to 40 minutes, and 120 days before the same company again. You can change all of them.
+- A stop at a CAPTCHA, an account, a phone check, a video or a test. The job goes to your list, with the reason.
+- After a failure, the resume and a picture of the form are kept, and you can send the job again. A site that fails three times in a row waits 24 hours.
+- A rehearsal that fills the next form and sends nothing, with `job-engine apply --dry-run`.
+- An e-mail to you after each application, with the resume that was sent, a summary of the job and of the company, the scores, and what your resume lacked. macOS shows a notification too.
+
+#### Following the answers
+
+- The confirmations and the answers of the companies, read from the mailbox of Kalicat. An interview, an offer or a refusal moves the card and sends you an alert.
+- **Candidaturas**, a board with five columns: Enviado, Confirmado, Entrevista, Proposta and Encerrado. You can drag a card, write a note on it, and add an application that you made elsewhere.
+- Applications without news for a month close by themselves, and open again when the company writes.
+
+#### The app
+
+- `Kalicat.app`, in Portuguese, with a dark theme in the yellow and orange of the cat's eye, and a light theme. Kalicat keeps working after you close it.
+- A welcome in five steps, which can bring the data of another folder.
+- **Vagas**, with the jobs that did not get your resume in five groups, the text of the posting, the reason in plain words, and actions for one job or for many.
+- **Currículo**, your resume edited in the document itself, with its problems pointed out and an undo for what you remove.
+- **Status**, with the switch, the pause, what needs your attention, the latest activity, and the day as a line.
+- **Configurações**, with seven pages: the limits and the alerts, what to look for, the theme, the AI model, the accounts and permissions, accessibility, and updates.
+- Text from 90% to 150%, more contrast, less motion, keyboard shortcuts, and a name for VoiceOver on every control.
+- Edits that keep the comments of your files, and a history with the first version of each file and the last 19.
+- Updates from the releases on GitHub, installed only when the same developer signed them.
+
+#### The terminal
+
+- `job-engine`, the same engine without the app. It has 21 commands, reports in JSON, and two macOS agents that keep it running. It runs on Linux too.
+
+#### Your data
+
+- The jobs and the history stay in a SQLite file on your Mac, the AI runs in oMLX, and the passwords stay in the Keychain. Kalicat has no account to create and uses no paid service.
+
+### Known gaps
+
+- In four rare cases the same application can go out twice, and a form can get a wrong answer to some questions, such as the permit to work in the country of the job. [ARCHITECTURE.md](ARCHITECTURE.md#known-gaps) lists them. Check your saved answers before you turn Kalicat on.
+
+## Before 1.0.0
+
+There was no version before 1.0.0. Each section below is a day on which a part of it reached `main`.
+
+### 2026-12-31
+
+The new name and the new look.
+
+#### Added
 
 - A dark theme with the yellow-to-orange light of the cat's eye, a light theme, a new icon and an opening.
 - **Configurações**, with seven pages: Geral, Busca, Aparência, Modelo de IA, Acessos, Acessibilidade and
@@ -29,7 +102,7 @@ The app is now called Kalicat and has a new look.
   that updates it.
 - [ARCHITECTURE.md](ARCHITECTURE.md) and this changelog.
 
-### Changed
+#### Changed
 
 - Kalico is now Kalicat on every screen and in every message. The data folder, the bundle identifier, the
   LaunchAgents and the repository keep the old name, so nothing moves.
@@ -41,7 +114,7 @@ The app is now called Kalicat and has a new look.
   `excluded_companies` was.
 - Status says when the agents still run the engine of another app, such as `Kalico.app`.
 
-### Fixed
+#### Fixed
 
 - A change in the settings no longer sends the next application at once. The daemon keeps the time of the next
   one across a restart.
@@ -51,11 +124,11 @@ The app is now called Kalicat and has a new look.
 - `onboard` and Status no longer ask for the data of the USCIS when a place only looks for a refusal
   (`visa_check_mode: jd_refusal`).
 
-## 2026-12-30
+### 2026-12-30
 
 The Mac app and new rules for jobs, in eleven pull requests.
 
-### Added
+#### Added
 
 - `Kalico.app`, with the engine inside, a Status screen and a switch for the agents. The commands `pause`,
   `resume` and `import`, and `--json` in `status` and `onboard`
@@ -79,7 +152,7 @@ The Mac app and new rules for jobs, in eleven pull requests.
 - `salary_floor.required_for` keeps the floor only for the currencies you list
   ([#24](https://github.com/httpepo/kalico/pull/24)).
 
-### Fixed
+#### Fixed
 
 - Letters are signed with your own contacts. The model used to make up an e-mail and a LinkedIn address
   ([#21](https://github.com/httpepo/kalico/pull/21)).
@@ -88,41 +161,41 @@ The Mac app and new rules for jobs, in eleven pull requests.
 - A language without a level and a course without a degree are printed without stray signs
   ([#19](https://github.com/httpepo/kalico/pull/19)).
 
-## 2026-12-29
+### 2026-12-29
 
-### Added
+#### Added
 
 - The resume rewords its bullets and its summary for each job. Code drops a text that adds something to
   `master_cv.yaml`.
 - The pay range that Greenhouse publishes is read, so `salary_floor` applies to those jobs.
 
-### Changed
+#### Changed
 
 - The AI runs on oMLX with Gemma, no longer on Ollama. `engine.yaml` does not accept `embedding_model`,
   `num_ctx`, `keep_alive` or `memory_budget_gb` any more, and `onboard --pull-models` is gone.
 - `salary_floor` is compared with the top of a posted range, not with its start.
 
-### Fixed
+#### Fixed
 
 - Ordinary words are no longer read as skills. "Dental and vision insurance" counted as the Vision framework.
 
-## 2026-11-30
+### 2026-11-30
 
-### Added
+#### Added
 
 - `requeue <id>` also takes the jobs that wait for a review or for an answer
   ([#10](https://github.com/httpepo/kalico/pull/10)).
 - An answer in `qa_memory.yaml` can belong to one company, with `companies`
   ([#10](https://github.com/httpepo/kalico/pull/10)).
 
-### Fixed
+#### Fixed
 
 - No application goes out with a resume compiled from another `master_cv.yaml`
   ([#11](https://github.com/httpepo/kalico/pull/11)).
 
-## 2026-11-29
+### 2026-11-29
 
-### Added
+#### Added
 
 - Forms of Recruitee, Personio and Teamtailor, salaries read from postings, and checks for degrees and
   certifications.
@@ -134,7 +207,7 @@ The Mac app and new rules for jobs, in eleven pull requests.
   ([#4](https://github.com/httpepo/kalico/pull/4)).
 - Cover letters as PDF, and salary answers from `salary_floor` ([#8](https://github.com/httpepo/kalico/pull/8)).
 
-### Changed
+#### Changed
 
 - Each ATS waits between runs, and a source that answers 429 is left alone for hours, also after a restart
   ([#2](https://github.com/httpepo/kalico/pull/2)).
@@ -145,7 +218,7 @@ The Mac app and new rules for jobs, in eleven pull requests.
 - `make build` signs the engine, so macOS keeps its permissions from one build to the next
   ([#5](https://github.com/httpepo/kalico/pull/5)).
 
-### Fixed
+#### Fixed
 
 - The security code of Greenhouse is read in Portuguese too, and a field that the page changed is typed again
   ([#3](https://github.com/httpepo/kalico/pull/3)).
@@ -156,14 +229,17 @@ The Mac app and new rules for jobs, in eleven pull requests.
 - The questions of Workable show their text in the warnings, not a code
   ([#9](https://github.com/httpepo/kalico/pull/9)).
 
-## 2026-11-28
+### 2026-11-28
 
-### Added
+#### Added
 
 - The first engine: it collects jobs from ATS and job boards, ranks and audits them, writes a resume for each
   one, and applies on Greenhouse, Lever, Ashby and Workable. `cycle`, the apply daemon, `launchd` and `status`
   ([#1](https://github.com/httpepo/kalico/pull/1)).
 
-### Security
+#### Security
 
 - The collector refuses links to addresses that are not public, redirects included.
+
+[Unreleased]: https://github.com/httpepo/kalico/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/httpepo/kalico/releases/tag/v1.0.0
