@@ -107,6 +107,7 @@ final class EditableTextView: NSTextView, TabStop {
         }
     }
 
+    private static let margin: CGFloat = 16
     private static let leastWidth: CGFloat = 24
     private static let noLimit: CGFloat = 100_000
     private static let ruler = make()
@@ -117,6 +118,7 @@ final class EditableTextView: NSTextView, TabStop {
         rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self,
     )
     private var sizes: [CGFloat: CGSize] = [:]
+    private var isResizing = false
     private var isHovered = false {
         didSet { needsDisplay = true }
     }
@@ -230,6 +232,20 @@ final class EditableTextView: NSTextView, TabStop {
         }
     }
 
+    override func setFrameSize(_ size: NSSize) {
+        let old = frame.size
+        isResizing = true
+        super.setFrameSize(size)
+        isResizing = false
+        if isInUse, frame.size != old {
+            scrollRangeToVisible(selectedRange())
+        }
+    }
+
+    override func scrollToVisible(_ rect: NSRect) -> Bool {
+        isInUse && !isResizing && super.scrollToVisible(rect.insetBy(dx: 0, dy: -Self.margin))
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         guard !trackingAreas.contains(hoverArea) else { return }
@@ -258,6 +274,7 @@ final class EditableTextView: NSTextView, TabStop {
     func placeCaret() {
         if field?.place == .properties {
             selectAll(nil)
+            _ = scrollToVisible(bounds)
         } else {
             setSelectedRange(NSRange(location: (string as NSString).length, length: 0))
         }

@@ -7,7 +7,7 @@ final class DocumentPlaces {
     var mark = SectionMark()
     var keepsInPlace: (CGFloat) -> Void = { _ in }
     private(set) var scroll = ResumeScroll()
-    private var held: (target: ResumeTarget, height: CGFloat)?
+    private var held: ResumeTarget?
     private var frames: [ResumeTarget: CGRect] = [:]
 
     subscript(target: ResumeTarget) -> CGRect? {
@@ -22,10 +22,12 @@ final class DocumentPlaces {
     }
 
     func put(_ target: ResumeTarget, at frame: CGRect) {
+        let shift = frame.minY - (frames[target]?.minY ?? frame.minY)
         frames[target] = frame
-        if let held, held.target == target {
-            self.held = nil
-            scroll.offset = scroll.offset(startingAt: frame.minY - held.height)
+        guard held == target else { return }
+        held = nil
+        if shift != 0 {
+            scroll.offset = scroll.offset(startingAt: scroll.offset + shift)
             keepsInPlace(scroll.offset)
         }
     }
@@ -35,7 +37,7 @@ final class DocumentPlaces {
     }
 
     func hold(_ target: ResumeTarget) {
-        held = frames[target].map { (target, $0.minY - scroll.offset) }
+        held = target
     }
 
     func follow(_ scroll: ResumeScroll) {

@@ -38,9 +38,13 @@ struct ResumeIndex: View {
 
     private func move(_ direction: MoveCommandDirection) {
         let sections = ResumeSection.allCases
-        guard direction == .up || direction == .down, let place = sections.firstIndex(of: resume.section) else { return }
-        let next = place + (direction == .down ? 1 : -1)
-        if sections.indices.contains(next) {
+        guard let place = sections.firstIndex(of: resume.section) else { return }
+        let next = switch direction {
+        case .up: place - 1
+        case .down: place + 1
+        default: place
+        }
+        if next != place, sections.indices.contains(next) {
             resume.go(to: sections[next])
         }
     }
