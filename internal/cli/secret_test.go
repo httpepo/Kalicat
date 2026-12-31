@@ -14,6 +14,7 @@ type fakeKeychain struct {
 	folder   string
 	commands []string
 	fails    error
+	forgets  bool
 }
 
 func newFakeKeychain(t *testing.T) *fakeKeychain {
@@ -40,7 +41,7 @@ echo
 	t.Cleanup(func() { security = old })
 	security = func(command string) error {
 		k.commands = append(k.commands, command)
-		if k.fails != nil {
+		if k.fails != nil || k.forgets {
 			return k.fails
 		}
 		words := splitAsSecurity(command)
@@ -207,6 +208,17 @@ func TestSecretSetRefusesAndTellsNothing(t *testing.T) {
 		if _, _, err := runInput(t, t.TempDir(), testKey, args...); err == nil {
 			t.Errorf("%q did not fail", args)
 		}
+	}
+}
+
+func TestSecretSetChecksThatTheKeychainGivesTheKeyBack(t *testing.T) {
+	keychain := newFakeKeychain(t)
+	keychain.forgets = true
+	const engine = "llm:\n  api_key_command: \"echo other-key\"\n"
+	dir, path := secretProject(t, engine)
+	_, errOut, err := runInput(t, dir, testKey, "secret", "set", "omlx")
+	if err == nil || !strings.Contains(errOut, "give it back") || strings.Contains(errOut, testKey) || cvText(t, path) != engine {
+		t.Errorf("err %v, printed %q, engine.yaml:\n%s", err, errOut, cvText(t, path))
 	}
 }
 

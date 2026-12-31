@@ -117,11 +117,10 @@ func connectMail(ctx context.Context, g *globals, address, password string) (con
 	if err := logIn(ctx, m, password); err != nil {
 		return m, err
 	}
-	if err := mailPassword.store(password); err != nil {
+	if err := mailPassword.store(ctx, password); err != nil {
 		return m, err
 	}
-	given, err := config.Mail{PasswordCommand: m.PasswordCommand}.Password(ctx)
-	readsIt := err == nil && given == password
+	readsIt := gives(ctx, m.PasswordCommand, password)
 	if err := editEngine(g.configDir, func(e *config.Engine) error {
 		useMailbox(&e.Mail, address)
 		if !readsIt {

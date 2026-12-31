@@ -66,10 +66,10 @@ func setModelKey(ctx context.Context, g *globals, key string) error {
 	if err != nil {
 		return err
 	}
-	if err := omlxKey.store(key); err != nil {
+	if err := omlxKey.store(ctx, key); err != nil {
 		return err
 	}
-	if given, err := (config.LLM{APIKeyCommand: eng.LLM.APIKeyCommand}).APIKey(ctx); err == nil && given == key {
+	if gives(ctx, eng.LLM.APIKeyCommand, key) {
 		return nil
 	}
 	return editEngine(g.configDir, func(e *config.Engine) error {
@@ -97,10 +97,18 @@ func (k keychainItem) command() string {
 	return fmt.Sprintf("security find-generic-password -s %s -a %s -w", k.service, k.account)
 }
 
-func (k keychainItem) store(secret string) error {
+func gives(ctx context.Context, command, secret string) bool {
+	given, err := config.LLM{APIKeyCommand: command}.APIKey(ctx)
+	return err == nil && given == secret
+}
+
+func (k keychainItem) store(ctx context.Context, secret string) error {
 	quoted := `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(secret) + `"`
 	if err := security(fmt.Sprintf("add-generic-password -U -s %s -a %s -w %s\n", k.service, k.account, quoted)); err != nil {
 		return fmt.Errorf("the Keychain did not store it: %s", hide(secret, err.Error()))
+	}
+	if !gives(ctx, k.command(), secret) {
+		return errors.New("the Keychain stored it but did not give it back")
 	}
 	return nil
 }
