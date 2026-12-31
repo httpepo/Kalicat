@@ -112,15 +112,17 @@ func rewriteYAML(file string, data []byte, was, want reflect.Value) ([]byte, err
 }
 
 type cvField struct {
-	at   int
-	name string
+	at        int
+	name      string
+	omitEmpty bool
 }
 
 func cvFields(t reflect.Type) []cvField {
 	var fields []cvField
 	for i := range t.NumField() {
-		if name := t.Field(i).Tag.Get("yaml"); name != "-" && t.Field(i).IsExported() {
-			fields = append(fields, cvField{i, name})
+		name, option, _ := strings.Cut(t.Field(i).Tag.Get("yaml"), ",")
+		if name != "-" && t.Field(i).IsExported() {
+			fields = append(fields, cvField{i, name, option == "omitempty"})
 		}
 	}
 	return fields
@@ -470,9 +472,11 @@ func (e *cvEditor) mapping(n *yaml.Node, was, want reflect.Value) {
 	indent := n.Content[0].Column - 1
 	changed := slices.DeleteFunc(fieldsOf(want), func(f cvField) bool { return same(f.of(was), f.of(want)) })
 	for _, f := range changed {
-		if key, value := lookup(n, f.name); key != nil {
-			e.field(key, value, f.of(was), f.of(want), flow)
+		key, value := lookup(n, f.name)
+		if key == nil || f.omitEmpty && empty(f.of(want)) && e.drop(key, value) {
+			continue
 		}
+		e.field(key, value, f.of(was), f.of(want), flow)
 	}
 	above := n.Content[len(n.Content)-1]
 	for _, f := range fieldsOf(want) {
@@ -491,6 +495,21 @@ func (e *cvEditor) mapping(n *yaml.Node, was, want reflect.Value) {
 			e.insert(e.lineEnd(e.lastLine(above, indent)), added)
 		}
 	}
+}
+
+func (e *cvEditor) drop(key, value *yaml.Node) bool {
+	from, to := e.start(key), e.end(value)
+	line := e.line(from)
+	if strings.TrimSpace(e.lineText(line)) == e.src[from:to] {
+		e.splice(e.lines[line], e.lines[line+1], "")
+		return true
+	}
+	before := strings.TrimRight(e.src[e.lines[line]:from], " ")
+	if strings.HasSuffix(before, ",") {
+		e.splice(e.lines[line]+len(before)-1, to, "")
+		return true
+	}
+	return false
 }
 
 func lookup(mapping *yaml.Node, name string) (key, value *yaml.Node) {

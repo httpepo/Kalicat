@@ -258,8 +258,8 @@ func TestRulesSetKeepsTheEntryOfAPlaceTurnedOff(t *testing.T) {
 		if _, err := setRules(t, dir, r); err != nil {
 			t.Fatal(err)
 		}
-		want := fmt.Sprintf("%s        disabled: %v\n", mine, !on)
-		if got := cvText(t, filepath.Join(dir, rulesFile)); !strings.Contains(got, want) {
+		got := cvText(t, filepath.Join(dir, rulesFile))
+		if !strings.Contains(got, mine) || strings.Contains(got, mine+"        disabled: true\n") == on || strings.Contains(got, "disabled: false") {
 			t.Errorf("Brazil turned on %v:\n%s", on, got)
 		}
 	}
@@ -292,7 +292,7 @@ func TestRulesEveryPlaceSurvivesBeingTurnedOffAndOn(t *testing.T) {
 		slices.SortFunc(*citiesOf(r), func(a, b config.OnsiteCity) int { return strings.Compare(a.Label(), b.Label()) })
 		return r
 	}
-	before := load()
+	before, text := load(), cvText(t, filepath.Join(dir, rulesFile))
 	for _, p := range showRules(t, dir).Places {
 		if !p.IsOn {
 			continue
@@ -313,6 +313,9 @@ func TestRulesEveryPlaceSurvivesBeingTurnedOffAndOn(t *testing.T) {
 		}
 		if after := load(); !reflect.DeepEqual(after, before) {
 			t.Errorf("after %s went off and on the rules are\n%+v\nwant\n%+v", p.ID, after, before)
+		}
+		if got := cvText(t, filepath.Join(dir, rulesFile)); got != text {
+			t.Errorf("after %s went off and on the file changed:\n%s", p.ID, changedLines(text, got))
 		}
 	}
 }

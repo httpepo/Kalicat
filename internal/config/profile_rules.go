@@ -107,7 +107,7 @@ type OnsiteCity struct {
 	// BlockTerms reject the job ("US Citizen Only", "Security Clearance")
 	// unless its description offers visa sponsorship.
 	BlockTerms []string `yaml:"block_terms"`
-	Disabled   bool     `yaml:"disabled"`
+	Disabled   bool     `yaml:"disabled,omitempty"`
 }
 
 // Names returns the city and its aliases.
@@ -140,7 +140,7 @@ type RemoteRegion struct {
 	OnlyLargeCompanies    bool     `yaml:"only_large_companies"`
 	LargeCompanyWhitelist []string `yaml:"large_company_whitelist"`
 	VisaCheckMode         string   `yaml:"visa_check_mode"`
-	Disabled              bool     `yaml:"disabled"`
+	Disabled              bool     `yaml:"disabled,omitempty"`
 }
 
 // Label is "region:Europe" or "country:Portugal".

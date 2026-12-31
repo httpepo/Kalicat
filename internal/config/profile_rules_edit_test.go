@@ -118,6 +118,25 @@ func TestEditProfileRulesChangesOnlyTheLinesOfTheEdit(t *testing.T) {
 	}
 }
 
+func TestEditProfileRulesTakesTheMarkOutOfAPlaceTurnedOn(t *testing.T) {
+	const head = "freshness: {same_day_only: true}\nstack_rules: {must_have_any: [Swift]}\nworkplace_rules:\n  remote:\n    allowed_regions:\n"
+	for name, c := range map[string]struct{ off, on string }{
+		"its own line":            {"      - country: Brazil\n        disabled: true\n        block_terms: [PJ]\n", "      - country: Brazil\n        block_terms: [PJ]\n"},
+		"the last line":           {"      - country: Brazil\n        disabled: true", "      - country: Brazil"},
+		"with a comment":          {"      - country: Brazil\n        disabled: true   # until June\n", "      - country: Brazil\n        disabled: false   # until June\n"},
+		"next to the dash":        {"      - disabled: true\n        country: Brazil\n", "      - disabled: false\n        country: Brazil\n"},
+		"in braces":               {"      - {country: Brazil, disabled: true}\n", "      - {country: Brazil}\n"},
+		"in the middle of braces": {"      - {country: Brazil, disabled: true, block_terms: [PJ]}\n", "      - {country: Brazil, block_terms: [PJ]}\n"},
+		"first in braces":         {"      - {disabled: true, country: Brazil}\n", "      - {disabled: false, country: Brazil}\n"},
+		"braces over lines":       {"      - {\n        country: Brazil,\n        disabled: true\n        }\n", "      - {\n        country: Brazil,\n        }\n"},
+	} {
+		got, err := editRules(head+c.off, func(r *ProfileRules) { r.WorkplaceRules.Remote.AllowedRegions[0].Disabled = false })
+		if err != nil || got != head+c.on {
+			t.Errorf("%s: %v\n%s\nwant\n%s", name, err, strings.TrimPrefix(got, head), c.on)
+		}
+	}
+}
+
 func TestEditProfileRulesAddsMissingSections(t *testing.T) {
 	const small = `freshness: {same_day_only: true}   # today only
 stack_rules:
