@@ -44,16 +44,18 @@ public final class ModelConnection {
     public private(set) var isChecking = false
 
     @ObservationIgnored private let engine: EngineClient
+    @ObservationIgnored private let work = SerialRefresh()
 
     public init(engine: EngineClient) {
         self.engine = engine
     }
 
     public func check() async {
-        guard !isChecking else { return }
-        isChecking = true
-        await read()
-        isChecking = false
+        await work.run { [self] in
+            isChecking = true
+            await read()
+            isChecking = false
+        }
     }
 
     @discardableResult
