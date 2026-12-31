@@ -925,7 +925,12 @@ func (r *Runner) Daemon(ctx context.Context) (err error) {
 	}()
 	excluded := map[int64]bool{}
 	day := r.now().In(r.loc()).YearDay()
-	r.saveNextApplication(ctx, r.now())
+	if at, ok := r.plannedApplication(ctx); ok {
+		r.log().Info("next application", "at", at.Format(time.Kitchen))
+		r.wait(ctx, at.Sub(r.now()))
+	} else {
+		r.saveNextApplication(ctx, r.now())
+	}
 	for ctx.Err() == nil {
 		if r.changed() {
 			r.log().Info("binary or configuration changed: restarting the daemon")
@@ -996,6 +1001,12 @@ func (r *Runner) Daemon(ctx context.Context) (err error) {
 var ErrRestart = errors.New("binary or configuration changed: exiting so launchd restarts the daemon")
 
 func (r *Runner) changed() bool { return r.Changed != nil && r.Changed() }
+
+func (r *Runner) plannedApplication(ctx context.Context) (at time.Time, ok bool) {
+	at, saved, err := r.Store.NextApplication(ctx)
+	latest := r.now().Add(time.Duration(r.App.MaxIntervalMinutes) * time.Minute)
+	return at, err == nil && saved && at.After(r.now()) && !at.After(latest)
+}
 
 func (r *Runner) saveNextApplication(ctx context.Context, at time.Time) {
 	if err := r.Store.SetNextApplication(ctx, at); err != nil {

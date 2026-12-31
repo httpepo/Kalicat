@@ -126,9 +126,29 @@ func TestDaemonSavesWhenTheDailyCapEnds(t *testing.T) {
 	}
 }
 
-func TestRestartedDaemonDropsTheTimeOfTheOneBefore(t *testing.T) {
+func TestRestartedDaemonKeepsTheTimeOfTheOneBefore(t *testing.T) {
+	ctx := context.Background()
 	r := emailRunner(t, t.TempDir(), &fakeMailbox{})
-	if err := r.Store.SetNextApplication(context.Background(), time.Now().Add(30*time.Minute)); err != nil {
+	j := queuedJob(t, r, job.Posting{ExternalID: "no-channel", Company: "Acme", URL: "https://jobs.example.com/acme"}, "")
+	planned := time.Now().Add(30 * time.Minute).Truncate(time.Second)
+	if err := r.Store.SetNextApplication(ctx, planned); err != nil {
+		t.Fatal(err)
+	}
+	stop := startDaemon(t, r)
+	time.Sleep(200 * time.Millisecond)
+	stop()
+	if at := savedNextApplication(t, r.Store); !at.Equal(planned) {
+		t.Errorf("next application at %v, want %v as before the restart", at, planned)
+	}
+	if got := stored(t, r.Store, j.ID); got.Status != job.StatusQueued {
+		t.Errorf("the restarted daemon took the job at once: %s", got.Status)
+	}
+}
+
+func TestRestartedDaemonDropsATimeBeyondTheInterval(t *testing.T) {
+	r := emailRunner(t, t.TempDir(), &fakeMailbox{})
+	tomorrow := time.Now().Add(time.Duration(r.App.MaxIntervalMinutes)*time.Minute + time.Hour)
+	if err := r.Store.SetNextApplication(context.Background(), tomorrow); err != nil {
 		t.Fatal(err)
 	}
 	startDaemon(t, r)
