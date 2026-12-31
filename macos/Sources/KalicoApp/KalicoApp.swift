@@ -49,10 +49,21 @@ private struct RootView: View {
     let model: KalicoModel
 
     var body: some View {
-        if model.isReady {
-            MainWindow(model: model)
-        } else {
-            WelcomeView(model: model)
+        Group {
+            if model.isReady {
+                MainWindow(model: model)
+            } else {
+                WelcomeView(model: model)
+            }
         }
+        .accessibilityHidden(model.isOpening)
+        .overlay {
+            if model.isOpening {
+                OpeningView(isReady: !model.isReady || model.hasFirstAnswer) { model.isOpening = false }
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.35), value: model.isOpening)
     }
 }

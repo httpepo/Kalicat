@@ -40,6 +40,7 @@ final class KalicoModel {
     }
 
     var settingsPage: SettingsPage?
+    var isOpening = true
     private(set) var isReady: Bool
     private(set) var status: EngineStatus?
     private(set) var statusError: EngineError?
@@ -66,11 +67,16 @@ final class KalicoModel {
         #if DEBUG
         screen = environment["KALICO_SCREEN"].flatMap(Screen.init) ?? screen
         settingsPage = environment["KALICO_SETTINGS"].flatMap(SettingsPage.init)
+        isOpening = environment["KALICO_SCREEN"] == nil && settingsPage == nil
         #endif
     }
 
     var health: Health? {
         status.map { Health($0, home: home.folder) }
+    }
+
+    var hasFirstAnswer: Bool {
+        status != nil || statusError != nil
     }
 
     var isUpToDate: Bool {
