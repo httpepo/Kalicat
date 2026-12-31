@@ -24,6 +24,7 @@ public struct Attention: Equatable, Identifiable, Sendable {
 
     public enum Fix: Equatable, Sendable {
         case edit(ConfigFile)
+        case openAccess
         case openModelApp
         case openJobs(JobGroup)
         case openBoard(Board.Card.ID)
@@ -100,7 +101,7 @@ extension Attention {
         case .mailbox:
             ("O e-mail do Kalicat não está pronto",
              "Ele envia candidaturas por e-mail e recebe os códigos dos formulários e as respostas das empresas.",
-             .edit(.engine))
+             .openAccess)
         case .typst:
             ("Falta o typst", "Ele monta o PDF do currículo. No Terminal, use brew install typst.", nil)
         case .pdftotext:

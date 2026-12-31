@@ -49,6 +49,8 @@ private struct FixButton: View {
         switch fix {
         case let .edit(file):
             Button(file.editTitle) { open(model.home.url(of: file)) }
+        case .openAccess:
+            Button("Abrir Acessos") { model.settingsPage = .access }
         case .openModelApp:
             if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.modelApp) {
                 Button("Abrir oMLX") { open(app) }

@@ -85,6 +85,12 @@ struct AttentionTests {
         #expect(try items(nil, setup: .success(checks)).map(\.fix) == [.openModelApp])
     }
 
+    @Test func aMailboxThatIsNotReadyOpensItsSettings() throws {
+        let checks = [SetupCheck(subject: .mailbox, state: .problem, detail: "mail.address is not set")]
+
+        #expect(try items(nil, setup: .success(checks)).map(\.fix) == [.openAccess])
+    }
+
     @Test func twoProblemsInTheSameFileAreOneItem() throws {
         let checks = [
             SetupCheck(subject: .masterCV, state: .problem, detail: "master_cv.yaml is missing"),
