@@ -79,7 +79,8 @@ struct SkillChip: View {
 
     var body: some View {
         if part.isSpare, !part.isChosen {
-            AddChip(title: "habilidade") { part.resume.fillIn(part.id) }
+            let name = ResumeField(.text, of: part.id, in: .properties)
+            AddChip(title: "habilidade", field: name, resume: part.resume)
         } else {
             let skill = part.item.value
             Button(action: part.choose) {
@@ -111,12 +112,15 @@ struct SkillChip: View {
 
 struct AddChip: View {
     let title: String
-    let add: () -> Void
+    let field: ResumeField
+    let resume: ResumeModel
     @State private var isHovered = false
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        Button(action: add) {
+        Button {
+            resume.focus = field
+        } label: {
             HStack(spacing: 6) {
                 PlusMark()
                 Text(title)
@@ -130,6 +134,7 @@ struct AddChip: View {
         }
         .buttonStyle(ChipButtonStyle())
         .onHover { isHovered = $0 }
+        .takesTab(toFill: field, in: resume)
         .accessibilityLabel("Adicionar \(title)")
     }
 }

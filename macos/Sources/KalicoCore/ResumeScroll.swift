@@ -3,7 +3,7 @@ import CoreGraphics
 public struct ResumeScroll: Equatable, Sendable {
     private static let margin: CGFloat = 40
 
-    public let offset: CGFloat
+    public var offset: CGFloat
     private let viewport: CGFloat
     private let content: CGFloat
 

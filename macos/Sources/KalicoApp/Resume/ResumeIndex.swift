@@ -3,21 +3,46 @@ import SwiftUI
 
 struct ResumeIndex: View {
     let resume: ResumeModel
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         ScrollView {
             VStack(spacing: 2) {
                 ForEach(ResumeSection.allCases) { section in
-                    SectionRow(
-                        title: section.title, count: resume.count(in: section), isCurrent: section == resume.section,
-                    ) { resume.go(to: section) }
+                    let isCurrent = section == resume.section
+                    SectionRow(title: section.title, count: resume.count(in: section), isCurrent: isCurrent) {
+                        resume.go(to: section)
+                    }
+                    .overlay {
+                        if isCurrent, isFocused {
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(.accentText, lineWidth: 2)
+                        }
+                    }
                 }
+            }
+            .background {
+                Color.clear
+                    .focusable()
+                    .focused($isFocused)
+                    .focusEffectDisabled()
+                    .onMoveCommand(perform: move)
+                    .accessibilityHidden(true)
             }
             .padding(EdgeInsets(top: 4, leading: 14, bottom: 16, trailing: 0))
         }
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Seções do currículo")
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        let sections = ResumeSection.allCases
+        guard direction == .up || direction == .down, let place = sections.firstIndex(of: resume.section) else { return }
+        let next = place + (direction == .down ? 1 : -1)
+        if sections.indices.contains(next) {
+            resume.go(to: sections[next])
+        }
     }
 }
 

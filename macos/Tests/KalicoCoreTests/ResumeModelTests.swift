@@ -539,7 +539,7 @@ struct ResumeModelTests {
     @Test func returnInASkillGoesOnToANewOne() async throws {
         await model.refresh()
         let skills = model.draft.skills
-        model.fillIn(skills[7].id)
+        model.focus = ResumeField(.text, of: skills[7].id, in: .properties)
         model.continueAfter(ResumeField(.text, of: skills[7].id, in: .properties))
 
         #expect(model.focus == ResumeField(.text, of: skills[8].id, in: .properties))

@@ -5,9 +5,9 @@ import SwiftUI
 struct EditableText: NSViewRepresentable {
     struct Halo: Equatable {
         static let ring: CGFloat = 2
+        static let radius: CGFloat = 6
 
         let margins: CGSize
-        var radius: CGFloat = 6
 
         var inset: CGSize {
             CGSize(width: margins.width + Self.ring, height: margins.height + Self.ring)
@@ -83,7 +83,7 @@ extension NSView {
     }
 }
 
-final class EditableTextView: NSTextView {
+final class EditableTextView: NSTextView, TabStop {
     struct Style: Equatable {
         let font: NSFont
         let lineHeight: CGFloat
@@ -215,14 +215,14 @@ final class EditableTextView: NSTextView {
     }
 
     private func drawHalo() {
-        guard let style, let halo = style.halo, isInUse || isHovered else { return }
-        let ring = EditableText.Halo.ring
+        guard let style, style.halo != nil, isInUse || isHovered else { return }
+        let (ring, radius) = (EditableText.Halo.ring, EditableText.Halo.radius)
         style.light.setFill()
-        NSBezierPath(roundedRect: bounds.insetBy(dx: ring, dy: ring), xRadius: halo.radius, yRadius: halo.radius).fill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: ring, dy: ring), xRadius: radius, yRadius: radius).fill()
         if isInUse {
-            let radius = halo.radius + ring / 2
             let edge = NSBezierPath(
-                roundedRect: bounds.insetBy(dx: ring / 2, dy: ring / 2), xRadius: radius, yRadius: radius,
+                roundedRect: bounds.insetBy(dx: ring / 2, dy: ring / 2), xRadius: radius + ring / 2,
+                yRadius: radius + ring / 2,
             )
             edge.lineWidth = ring
             style.accent.setStroke()
@@ -255,7 +255,7 @@ final class EditableTextView: NSTextView {
         placeCaret()
     }
 
-    private func placeCaret() {
+    func placeCaret() {
         if field?.place == .properties {
             selectAll(nil)
         } else {
@@ -300,13 +300,11 @@ final class EditableTextView: NSTextView {
     }
 
     override func insertTab(_: Any?) {
-        window?.selectNextKeyView(self)
-        (window?.firstResponder as? EditableTextView)?.placeCaret()
+        moveOn(by: 1)
     }
 
     override func insertBacktab(_: Any?) {
-        window?.selectPreviousKeyView(self)
-        (window?.firstResponder as? EditableTextView)?.placeCaret()
+        moveOn(by: -1)
     }
 
     override func cancelOperation(_: Any?) {

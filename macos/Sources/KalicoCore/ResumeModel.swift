@@ -141,7 +141,7 @@ public final class ResumeModel {
 
     public func show(_ section: ResumeSection) {
         if section == .skills, let spare = edited.skills.last {
-            fillIn(spare.id)
+            focus = ResumeField(.text, of: spare.id, in: .properties)
         } else {
             go(to: section)
         }
@@ -172,10 +172,6 @@ public final class ResumeModel {
         if let place = edited.place(of: item) {
             follow(place)
         }
-    }
-
-    public func fillIn(_ item: ItemID) {
-        focus = ResumeField(.text, of: item, in: .properties)
     }
 
     public func addSkill(_ name: String) {
@@ -278,10 +274,6 @@ public final class ResumeModel {
         case (_, .properties):
             return nil
         }
-    }
-
-    public func dismissNotice() {
-        notice = nil
     }
 
     private var currentItem: ItemID? {

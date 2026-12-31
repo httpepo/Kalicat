@@ -12,7 +12,8 @@ struct EntryBlock<Value: ItemValue, Content: View>: View {
 
     var body: some View {
         if part.isSpare, !part.isChosen {
-            AddButton(new: new, isAlone: part.isAlone) { part.resume.fillIn(part.id) }
+            let name = ResumeField(.text, of: part.id, in: .properties)
+            AddButton(new: new, isAlone: part.isAlone, field: name, resume: part.resume)
                 .padding(.top, part.isAlone ? padding : 2)
         } else {
             let shape = RoundedRectangle(cornerRadius: 14)
@@ -39,14 +40,16 @@ struct EntryBlock<Value: ItemValue, Content: View>: View {
 private struct AddButton: View {
     let new: String
     let isAlone: Bool
-    let add: () -> Void
+    let field: ResumeField
+    let resume: ResumeModel
 
     var body: some View {
         if isAlone {
-            AddChip(title: new, add: add)
+            AddChip(title: new, field: field, resume: resume)
         } else {
-            Button("Adicionar \(new)", systemImage: "plus", action: add)
+            Button("Adicionar \(new)", systemImage: "plus") { resume.focus = field }
                 .buttonStyle(.pill(.quiet, .small))
+                .takesTab(toFill: field, in: resume)
                 .padding(.leading, -11)
         }
     }
@@ -137,6 +140,7 @@ struct BulletRow: View {
         if part.isSpare, !isInUse {
             Button("Adicionar item", systemImage: "plus") { part.resume.focus = field }
                 .buttonStyle(.pill(.quiet, .small))
+                .takesTab(toFill: field, in: part.resume)
                 .padding(.leading, 10)
                 .padding(.top, -2)
         } else {
@@ -183,7 +187,7 @@ struct LineRow: View {
         let field = ResumeField(.text, of: part.id)
         let isInUse = part.resume.focus == field
         if part.isSpare, !isInUse {
-            AddButton(new: new, isAlone: part.isAlone) { part.resume.focus = field }
+            AddButton(new: new, isAlone: part.isAlone, field: field, resume: part.resume)
         } else {
             HStack(alignment: .top, spacing: 10) {
                 DocumentText(

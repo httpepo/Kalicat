@@ -25,7 +25,8 @@ final class DocumentPlaces {
         frames[target] = frame
         if let held, held.target == target {
             self.held = nil
-            keepsInPlace(scroll.offset(startingAt: frame.minY - held.height))
+            scroll.offset = scroll.offset(startingAt: frame.minY - held.height)
+            keepsInPlace(scroll.offset)
         }
     }
 
