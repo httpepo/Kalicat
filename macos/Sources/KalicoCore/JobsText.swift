@@ -109,13 +109,10 @@ extension [FoundJob] {
 
     public var hint: String {
         let accepting = count { $0.actions.contains(.requeue) }
-        return if accepting > 0, accepting < count {
-            "Só \(Phrasing.count(accepting, "dessas vagas pode", "dessas vagas podem")) ir para a fila."
-        } else if count > Self.mostOpened {
-            "O que você fizer vale para todas. Para abrir, escolha até \(Self.mostOpened)."
-        } else {
-            "O que você fizer vale para todas."
-        }
+        let reach = accepting > 0 && accepting < count
+            ? "Só \(Phrasing.count(accepting, "dessas vagas pode", "dessas vagas podem")) ir para a fila."
+            : "O que você fizer vale para todas."
+        return count > Self.mostOpened ? "\(reach) Para abrir, escolha até \(Self.mostOpened)." : reach
     }
 }
 

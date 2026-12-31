@@ -30,7 +30,6 @@ public final class JobsModel {
     }
 
     private nonisolated static let log = Logger(subsystem: "com.jobengine.kalico", category: "engine")
-    private static let pauseBeforeReading = Duration.milliseconds(120)
 
     public var group = JobGroup.needsYou {
         didSet {
@@ -51,11 +50,16 @@ public final class JobsModel {
 
     @ObservationIgnored private let engine: EngineClient
     @ObservationIgnored private let home: KalicoHome
+    @ObservationIgnored private let pauseBeforeReading: @MainActor () async -> Void
     @ObservationIgnored private let reportRefresh = SerialRefresh()
 
-    public init(engine: EngineClient, home: KalicoHome) {
+    public init(
+        engine: EngineClient, home: KalicoHome,
+        pauseBeforeReading: @escaping @MainActor () async -> Void = { try? await Task.sleep(for: .milliseconds(120)) },
+    ) {
         self.engine = engine
         self.home = home
+        self.pauseBeforeReading = pauseBeforeReading
     }
 
     public var rows: [FoundJob] {
@@ -187,7 +191,7 @@ public final class JobsModel {
     }
 
     public var detailsRequest: some Equatable {
-        DetailsRequest(job: selected.count == 1 ? selected.first?.id : nil, database: databaseStamp)
+        DetailsRequest(job: selection.ids.count == 1 ? selection.ids.first : nil, database: databaseStamp)
     }
 
     public func details(of job: FoundJob.ID) -> Result<JobDetails, EngineError>? {
@@ -195,9 +199,8 @@ public final class JobsModel {
     }
 
     public func readDetails() async {
-        guard selected.count == 1, let position, (try? await Task.sleep(for: Self.pauseBeforeReading)) != nil else {
-            return
-        }
+        await pauseBeforeReading()
+        guard !Task.isCancelled, selection.ids.count == 1, let position else { return }
         let ids = rows.map(\.id)
         await read(ids[position])
         for neighbor in [position + 1, position - 1] where ids.indices.contains(neighbor) && !Task.isCancelled {

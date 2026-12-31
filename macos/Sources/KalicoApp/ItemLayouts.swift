@@ -30,7 +30,8 @@ struct RowLayout: Layout {
 }
 
 struct FlowLayout: Layout {
-    private let spacing: CGFloat = 6
+    var spacing: CGFloat = 6
+    var lineSpacing: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let frames = frames(of: subviews, within: proposal.width ?? .infinity)
@@ -59,7 +60,7 @@ struct FlowLayout: Layout {
                 ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
                 : ideal
             if origin.x > 0, origin.x + size.width > width {
-                origin = CGPoint(x: 0, y: origin.y + lineHeight + spacing)
+                origin = CGPoint(x: 0, y: origin.y + lineHeight + lineSpacing)
                 lineHeight = 0
             }
             defer {

@@ -5,11 +5,12 @@ import Testing
 @MainActor
 struct JobsModelTests {
     private let folder: TemporaryFolder
+    private let engine: EngineClient
     private let model: JobsModel
 
     init() throws {
         folder = try TemporaryFolder()
-        let engine = folder.url.appending(path: "job-engine")
+        let script = folder.url.appending(path: "job-engine")
         try write("""
         #!/bin/sh
         echo "$*" >> calls.log
@@ -18,11 +19,10 @@ struct JobsModelTests {
         if [ -f "fail-$name" ]; then cat "fail-$name" >&2; exit 1; fi
         cat "$name.json"
         if [ -f "after-$name" ]; then . "./after-$name"; fi
-        """, to: engine)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: engine.path)
-        model = JobsModel(
-            engine: EngineClient(executable: engine, home: folder.url), home: KalicoHome(folder: folder.url),
-        )
+        """, to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        engine = EngineClient(executable: script, home: folder.url)
+        model = JobsModel(engine: engine, home: KalicoHome(folder: folder.url), pauseBeforeReading: {})
     }
 
     private func answer(_ command: String, _ data: Data) throws {
@@ -44,10 +44,18 @@ struct JobsModelTests {
     private let queued: [String: Any] = ["status": "QUEUED", "group": "queue", "actions": ["mark_applied"]]
     private let mayHaveArrived: [String: Any] = ["status": "FAILED", "group": "failed", "after_submit": true]
 
-    private func listMany() async throws {
+    private func listMany(in model: JobsModel? = nil) async throws {
         let companies = ["Ana", "Bento", "Çoral", "Dado", "Brisa", "Eco"]
         try answer("jobs", jobsData(zip(1..., companies).map { foundJob($0, $1) }))
-        await model.refresh()
+        await (model ?? self.model).refresh()
+    }
+
+    private func modelThatWaits() -> (model: JobsModel, goOn: () -> Void) {
+        let (signals, signal) = AsyncStream<Void>.makeStream()
+        let model = JobsModel(engine: engine, home: KalicoHome(folder: folder.url)) {
+            for await _ in signals {}
+        }
+        return (model, { signal.finish() })
     }
 
     private func describe(_ job: FoundJob.ID, _ text: String) throws {
@@ -320,19 +328,36 @@ struct JobsModelTests {
     }
 
     @Test func aSelectionThatMovesOnIsNotRead() async throws {
-        try await listMany()
+        let (model, goOn) = modelThatWaits()
+        try await listMany(in: model)
         try describe(6, "text 6")
-        for _ in 1 ... 5 {
+        let passing = (1 ... 5).map { _ in
             let reading = Task { await model.readDetails() }
-            await Task.yield()
             model.move(by: 1)
-            reading.cancel()
+            return reading
+        }
+        passing.forEach { $0.cancel() }
+        let last = Task { await model.readDetails() }
+        goOn()
+        for reading in passing + [last] {
             await reading.value
         }
-        await model.readDetails()
 
-        #expect(calls.dropFirst().first == "jobs show 6 --json")
-        #expect(!calls.contains("jobs show 1 --json"))
+        #expect(calls.dropFirst() == ["jobs show 6 --json", "jobs show 5 --json"])
+    }
+
+    @Test func aListThatShrinksDuringThePauseIsReadAsItIsNow() async throws {
+        let (model, goOn) = modelThatWaits()
+        try await listMany(in: model)
+        model.select(6)
+        let reading = Task { await model.readDetails() }
+        await Task.yield()
+        try list(foundJob(1, "Ana"))
+        await model.refresh()
+        goOn()
+        await reading.value
+
+        #expect(calls.last == "jobs show 1 --json")
     }
 
     @Test func whatWasReadIsReadAgainOnlyWhenTheFilesChange() async throws {

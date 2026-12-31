@@ -42,9 +42,9 @@ private struct ChipShape: ViewModifier {
         content
             .padding(.horizontal, margin)
             .frame(minHeight: height * scale)
-            .background { RoundedRectangle(cornerRadius: height / 2).fill(fill) }
+            .background { RoundedRectangle(cornerRadius: height * scale / 2).fill(fill) }
             .overlay {
-                RoundedRectangle(cornerRadius: height / 2)
+                RoundedRectangle(cornerRadius: height * scale / 2)
                     .strokeBorder(look == .outlined ? AnyShapeStyle(.lineStrong) : AnyShapeStyle(.clear))
             }
     }

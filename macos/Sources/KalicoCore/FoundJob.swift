@@ -104,24 +104,26 @@ public struct JobsReport: Decodable, Equatable, Sendable {
 
     public let cooldownDays: Int
     public let jobs: [FoundJob]
-    private let groups: [JobGroup: [Section]]
+    private let sections: [JobGroup: [Section]]
+    private let rows: [JobGroup: [FoundJob]]
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         cooldownDays = try values.decode(Int.self, forKey: .cooldownDays)
         jobs = try values.decode([FoundJob].self, forKey: .jobs)
-        groups = Dictionary(grouping: jobs, by: \.group).mapValues { jobs in
+        sections = Dictionary(grouping: jobs, by: \.group).mapValues { jobs in
             let sections = Dictionary(grouping: jobs, by: \.section)
             return JobSection.allCases.compactMap { id in sections[id].map { Section(id: id, jobs: $0) } }
         }
+        rows = sections.mapValues { $0.flatMap(\.jobs) }
     }
 
     public func sections(of group: JobGroup) -> [Section] {
-        groups[group] ?? []
+        sections[group] ?? []
     }
 
     public subscript(group: JobGroup) -> [FoundJob] {
-        sections(of: group).flatMap(\.jobs)
+        rows[group] ?? []
     }
 
     public static func decode(_ data: Data) throws(EngineError) -> JobsReport {
