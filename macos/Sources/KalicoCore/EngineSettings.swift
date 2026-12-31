@@ -2,28 +2,28 @@ import Foundation
 
 public struct EngineSettings: Decodable, Equatable, Sendable {
     public struct Application: Decodable, Equatable, Sendable {
-        public let maxPerDay: Int
-        public let minIntervalMinutes: Int
-        public let maxIntervalMinutes: Int
-        public let companyCooldownDays: Int
-        public let keepAwake: Bool
+        public internal(set) var maxPerDay: Int
+        public internal(set) var minIntervalMinutes: Int
+        public internal(set) var maxIntervalMinutes: Int
+        public internal(set) var companyCooldownDays: Int
+        public internal(set) var keepAwake: Bool
     }
 
     public struct Alerts: Decodable, Equatable, Sendable {
-        public let macNotification: Bool
-        public let email: Bool
+        public internal(set) var macNotification: Bool
+        public internal(set) var email: Bool
     }
 
     public struct Model: Decodable, Equatable, Sendable {
-        public let baseUrl: String
-        public let chatModel: String
-        public let timeoutSeconds: Int
-        public let rerankerUrl: String
+        public internal(set) var baseUrl: String
+        public internal(set) var chatModel: String
+        public internal(set) var timeoutSeconds: Int
+        public internal(set) var rerankerUrl: String
         public let hasKey: Bool
     }
 
     public struct Browser: Decodable, Equatable, Sendable {
-        public let chromePath: String
+        public internal(set) var chromePath: String
         public let found: String
     }
 
@@ -41,10 +41,10 @@ public struct EngineSettings: Decodable, Equatable, Sendable {
         case mail
     }
 
-    public let application: Application
-    public let alerts: Alerts
-    public let model: Model
-    public let browser: Browser
+    public internal(set) var application: Application
+    public internal(set) var alerts: Alerts
+    public internal(set) var model: Model
+    public internal(set) var browser: Browser
     public let mail: Mail
 
     public static func decode(_ data: Data) throws(EngineError) -> EngineSettings {
@@ -53,6 +53,20 @@ public struct EngineSettings: Decodable, Equatable, Sendable {
 }
 
 public enum SettingChange: Equatable, Sendable {
+    public enum Subject: Sendable {
+        case applicationsPerDay
+        case minutesBetweenApplications
+        case companyCooldownDays
+        case keepsTheMacAwake
+        case macAlerts
+        case emailAlerts
+        case modelAddress
+        case model
+        case answerTimeout
+        case rerankerAddress
+        case chrome
+    }
+
     case applicationsPerDay(Int)
     case minutesBetweenApplications(ClosedRange<Int>)
     case companyCooldownDays(Int)
@@ -64,6 +78,22 @@ public enum SettingChange: Equatable, Sendable {
     case answerTimeout(seconds: Int)
     case rerankerAddress(String)
     case chrome(path: String)
+
+    public var subject: Subject {
+        switch self {
+        case .applicationsPerDay: .applicationsPerDay
+        case .minutesBetweenApplications: .minutesBetweenApplications
+        case .companyCooldownDays: .companyCooldownDays
+        case .keepsTheMacAwake: .keepsTheMacAwake
+        case .macAlerts: .macAlerts
+        case .emailAlerts: .emailAlerts
+        case .modelAddress: .modelAddress
+        case .model: .model
+        case .answerTimeout: .answerTimeout
+        case .rerankerAddress: .rerankerAddress
+        case .chrome: .chrome
+        }
+    }
 
     var pairs: [String] {
         switch self {
@@ -82,6 +112,24 @@ public enum SettingChange: Equatable, Sendable {
         case let .answerTimeout(seconds): ["llm.timeout_seconds=\(seconds)"]
         case let .rerankerAddress(address): ["llm.reranker_url=\(address)"]
         case let .chrome(path): ["browser.chrome_path=\(path)"]
+        }
+    }
+
+    func apply(to settings: inout EngineSettings) {
+        switch self {
+        case let .applicationsPerDay(count): settings.application.maxPerDay = count
+        case let .minutesBetweenApplications(range):
+            settings.application.minIntervalMinutes = range.lowerBound
+            settings.application.maxIntervalMinutes = range.upperBound
+        case let .companyCooldownDays(days): settings.application.companyCooldownDays = days
+        case let .keepsTheMacAwake(isOn): settings.application.keepAwake = isOn
+        case let .macAlerts(isOn): settings.alerts.macNotification = isOn
+        case let .emailAlerts(isOn): settings.alerts.email = isOn
+        case let .modelAddress(address): settings.model.baseUrl = address
+        case let .model(name): settings.model.chatModel = name
+        case let .answerTimeout(seconds): settings.model.timeoutSeconds = seconds
+        case let .rerankerAddress(address): settings.model.rerankerUrl = address
+        case let .chrome(path): settings.browser.chromePath = path
         }
     }
 }
