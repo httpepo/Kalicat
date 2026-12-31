@@ -32,7 +32,7 @@ struct AddApplicationSheet: View {
                 } header: {
                     Text("Adicionar uma candidatura feita por fora")
                 } footer: {
-                    if let warning = board.cooldownWarning {
+                    if let warning = board.cooldownWarning(from: application.appliedOn) {
                         Text(warning)
                     }
                 }

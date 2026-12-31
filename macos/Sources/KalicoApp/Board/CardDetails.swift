@@ -30,11 +30,9 @@ struct CardDetails: View {
                     }
                 }
                 LabeledContent("Enviado", value: phrasing.ago(card.appliedAt))
-                LabeledContent("Confirmado por e-mail", value: card.confirmedAt.map(phrasing.ago) ?? "ainda não")
+                LabeledContent("Confirmado por e-mail", value: card.confirmation(phrasing))
                 LabeledContent("Canal", value: card.channelName)
-                if let location = card.location {
-                    LabeledContent("Local", value: location)
-                }
+                LabeledContent("Local", value: card.place)
             } footer: {
                 if card.expired {
                     Text("Expirou: passou 1 mês sem novidade. Se a empresa responder, o cartão muda sozinho.")

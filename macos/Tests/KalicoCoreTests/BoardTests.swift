@@ -77,6 +77,17 @@ struct BoardTests {
         #expect(try board(["column": "closed"]).applications.first?.tag == nil)
     }
 
+    @Test func aCardSaysWhatTheEngineDoesNotKnowYet() throws {
+        let known = ["location": "Remote", "confirmed_at": "2026-12-13T14:00:00-03:00"]
+        let card = try #require(board([:]).applications.first)
+        let confirmed = try #require(board(known).applications.first)
+
+        #expect(try card.confirmation(phrasing()) == "ainda não")
+        #expect(card.place == "não informado")
+        #expect(try confirmed.confirmation(phrasing()) == "há 1 h")
+        #expect(confirmed.place == "Remote")
+    }
+
     @Test func aColumnIsReadWithItsCount() {
         #expect(Board.Column.sent.spokenTitle(0) == "Enviado, 0 candidaturas")
         #expect(Board.Column.offer.spokenTitle(1) == "Proposta, 1 candidatura")
@@ -102,23 +113,28 @@ struct BoardSummaryTests {
     }
 
     @Test func theSummaryAgreesInNumber() async throws {
-        let quota = EngineStatus.Quota(day: "2026-12-13", submitted: 2, maxPerDay: 20)
-        #expect(model.summary(quota).isEmpty)
+        #expect(model.summary.isEmpty)
 
         try fake.put(1, "Acme")
         await model.refresh()
-        #expect(model.summary(nil) == "1 enviada")
+        #expect(model.summary == "1 enviada")
 
         try fake.put(2, "Beta", in: .closed)
         await model.refresh()
-        #expect(model.summary(quota) == "2 enviadas · 2 de 20 hoje")
+        #expect(model.summary == "2 enviadas")
     }
 
-    @Test func theCooldownIsExplainedOnlyWhenThereIsOne() async {
-        #expect(model.cooldownWarning == nil)
+    @Test func theCooldownIsExplainedOnlyWhenThereIsOne() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        let now = try date("2026-12-13T18:00:00Z")
+        let warning = { (day: Date) in model.cooldownWarning(from: day, now: now, calendar: calendar) }
+        #expect(warning(now) == nil)
         await model.refresh()
 
-        #expect(model.cooldownWarning
+        #expect(try warning(date("2026-12-13T03:30:00Z"))
+            == "O Kalicat não vai se candidatar a essa empresa por 120 dias.")
+        #expect(try warning(date("2026-12-13T02:30:00Z"))
             == "O Kalicat não vai se candidatar a essa empresa por 120 dias, contados da data do envio.")
     }
 }

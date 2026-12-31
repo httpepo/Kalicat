@@ -33,23 +33,31 @@ extension Board.Card {
         expired ? "Expirou" : nil
     }
 
+    public var place: String {
+        location ?? "não informado"
+    }
+
+    public func confirmation(_ phrasing: Phrasing) -> String {
+        confirmedAt.map(phrasing.ago) ?? "ainda não"
+    }
+
     public var spokenState: String {
         [column.title, tag, reply?.kind.title, note].compactMap(\.self).joined(separator: ". ")
     }
 }
 
 extension BoardModel {
-    public var cooldownWarning: String? {
-        guard cooldownDays > 0 else { return nil }
-        let wait = Phrasing.count(cooldownDays, "dia", "dias")
-        return "O Kalicat não vai se candidatar a essa empresa por \(wait), contados da data do envio."
+    public var summary: String {
+        isLoaded ? Phrasing.count(cards.count, "enviada", "enviadas") : ""
     }
 
-    public func summary(_ quota: EngineStatus.Quota?) -> String {
-        guard isLoaded else { return "" }
-        let sent = Phrasing.count(cards.count, "enviada", "enviadas")
-        guard let quota else { return sent }
-        return "\(sent) · \(quota.submitted) de \(quota.maxPerDay) hoje"
+    public func cooldownWarning(
+        from day: Date, now: Date = .now, calendar: Calendar = .current,
+    ) -> String? {
+        guard cooldownDays > 0 else { return nil }
+        let wait = Phrasing.count(cooldownDays, "dia", "dias")
+        let start = calendar.isDate(day, inSameDayAs: now) ? "" : ", contados da data do envio"
+        return "O Kalicat não vai se candidatar a essa empresa por \(wait)\(start)."
     }
 }
 

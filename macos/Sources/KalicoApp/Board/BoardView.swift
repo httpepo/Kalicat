@@ -37,7 +37,7 @@ struct BoardView: View {
             }
         }
         .navigationTitle("Candidaturas")
-        .navigationSubtitle(board.summary(model.status?.quota))
+        .navigationSubtitle(board.summary)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Adicionar candidatura", systemImage: "plus") { isAdding = true }
