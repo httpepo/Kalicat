@@ -116,6 +116,10 @@ func (c OnsiteCity) Names() []string { return append([]string{c.City}, c.Aliases
 // WholeCountry reports an entry without a city: any city of Country.
 func (c OnsiteCity) WholeCountry() bool { return strings.TrimSpace(c.City) == "" }
 
+func (c OnsiteCity) TakesOnlySponsors() bool {
+	return c.RequireVisaSponsorship && c.VisaCheckMode != VisaRefusalOnly
+}
+
 // Label names the entry in the region of an accepted job.
 func (c OnsiteCity) Label() string {
 	if c.WholeCountry() {

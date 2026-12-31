@@ -209,7 +209,7 @@ func placesIn(r *config.ProfileRules) []place {
 	})
 	onsite := mapped(*citiesOf(r), func(e config.OnsiteCity) place {
 		p := newPlace(placeOnsite, e.Label())
-		p.IsOn, p.NeedsVisa = !e.Disabled, e.RequireVisaSponsorship
+		p.IsOn, p.NeedsVisa = !e.Disabled, e.TakesOnlySponsors()
 		return p
 	})
 	return append(remote, onsite...)

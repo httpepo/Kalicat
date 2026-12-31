@@ -261,7 +261,7 @@ func report(c *checklist, name string, err error) {
 
 func needsVisa(r *config.ProfileRules) bool {
 	for _, city := range r.WorkplaceRules.OnsiteOrHybrid.Allowed {
-		if !city.Disabled && city.RequireVisaSponsorship && city.VisaCheckMode != config.VisaMentionOnly {
+		if !city.Disabled && city.TakesOnlySponsors() && city.VisaCheckMode != config.VisaMentionOnly {
 			return true
 		}
 	}

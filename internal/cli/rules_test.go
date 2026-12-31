@@ -265,6 +265,18 @@ func TestRulesSetKeepsTheEntryOfAPlaceTurnedOff(t *testing.T) {
 	}
 }
 
+func TestRulesNeedAVisaOnlyWhereAPostingMustOfferOne(t *testing.T) {
+	for mode, want := range map[string]bool{"uscis_db_or_jd_mention": true, "jd_mention": true, "jd_refusal": false} {
+		dir, _ := rulesProject(t, func(rules string) string {
+			return strings.Replace(rules, `visa_check_mode: "uscis_db_or_jd_mention"`, `visa_check_mode: "`+mode+`"`, 1)
+		})
+		r := showRules(t, dir)
+		if i := slices.IndexFunc(r.Places, func(p place) bool { return p.ID == "onsite:San Francisco" }); r.Places[i].NeedsVisa != want {
+			t.Errorf("%s: San Francisco = %+v, want needs_visa %v", mode, r.Places[i], want)
+		}
+	}
+}
+
 func TestRulesSetLeavesAnEntryDisabledByHandAlone(t *testing.T) {
 	const two = "\n      - country: \"Brazil\"\n        block_terms: [\"PJ\"]\n      - country: \"Brazil\"\n        only_large_companies: true\n        large_company_whitelist: [\"acme\"]\n        disabled: true\n"
 	dir, _ := rulesProject(t, func(rules string) string { return strings.Replace(rules, "\n"+brazilsEntry, two, 1) })
