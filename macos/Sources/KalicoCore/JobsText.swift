@@ -25,9 +25,24 @@ extension JobGroup {
         case .queue: "Vagas novas esperam a avaliação aqui. As que combinam com seu currículo ficam até o envio."
         case .failed: "Quando um envio dá erro, a vaga aparece aqui com o motivo."
         case .unfit: "Vagas dos últimos \(JobsReport.days) dias que pedem o que seu currículo não tem aparecem aqui."
-        case .out:
-            "Vagas dos últimos \(JobsReport.days) dias recusadas pelas suas regras, já fechadas ou de empresas "
-                + "que já têm seu currículo aparecem aqui."
+        case .out: "Vagas dos últimos \(JobsReport.days) dias recusadas pelas suas regras aparecem aqui."
+        }
+    }
+}
+
+extension JobSection {
+    public var title: String {
+        switch self {
+        case .needsDecision: "Esperam sua decisão"
+        case .needsYourHands: "Só você consegue enviar"
+        case .willBeSent: "Vão ser enviadas"
+        case .willBeCompared: "Esperam a avaliação"
+        case .didNotArrive: "Não chegaram"
+        case .mayHaveArrived: "Podem ter chegado"
+        case .unfit: "Recusadas pelo currículo"
+        case .outsideRules: "Fora das suas regras"
+        case .hasYourResume: "Já têm seu currículo"
+        case .closed: "Fechadas"
         }
     }
 }

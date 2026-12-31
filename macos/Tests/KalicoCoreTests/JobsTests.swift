@@ -42,6 +42,21 @@ struct FoundJobTests {
         #expect(marble.afterSubmit && !vela.afterSubmit)
     }
 
+    @Test func eachGroupListsItsSectionsInOrder() throws {
+        let report = try JobsReport.decode(Golden.data("jobs"))
+        let sections = JobGroup.allCases.map { report.sections(of: $0).map(\.id) }
+
+        #expect(sections == [
+            [.needsDecision, .needsYourHands], [.willBeSent, .willBeCompared], [.didNotArrive, .mayHaveArrived],
+            [.unfit], [.outsideRules, .hasYourResume, .closed],
+        ])
+        #expect(report.sections(of: .needsYou).map { $0.jobs.map(\.company) } == [
+            ["Vela Robotics", "Cedar Bank", "Tidewater Maps"],
+            ["Tern Weather", "Harbor Lane", "Opal Dental", "Basil Kitchens", "Drift Cinema", "Paper Crane", "Juniper Fit"],
+        ])
+        #expect(report[.queue].map(\.company) == ["Papaya Travel", "Meridian Rail"])
+    }
+
     @Test func theGoldenFileCoversEveryStatus() throws {
         let report = try JobsReport.decode(Golden.data("jobs"))
 
@@ -69,6 +84,14 @@ struct FoundJobTests {
         ])
         #expect(Set(JobGroup.allCases.map(\.emptyTitle)).count == JobGroup.allCases.count)
         #expect(Set(JobGroup.allCases.map(\.emptyText)).count == JobGroup.allCases.count)
+    }
+
+    @Test func everySectionHasItsOwnName() {
+        #expect(JobSection.allCases.map(\.title) == [
+            "Esperam sua decisão", "Só você consegue enviar", "Vão ser enviadas", "Esperam a avaliação",
+            "Não chegaram", "Podem ter chegado", "Recusadas pelo currículo", "Fora das suas regras",
+            "Já têm seu currículo", "Fechadas",
+        ])
     }
 }
 
