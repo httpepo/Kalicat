@@ -1,3 +1,4 @@
+import AppKit
 import KalicoCore
 import SwiftUI
 
@@ -126,7 +127,11 @@ private struct BoardColumn: View {
                             .matchedGeometryEffect(id: card.id, in: places)
                             .transition(.asymmetric(insertion: .identity, removal: .opacity))
                             .zIndex(card.id == traveler ? 1 : 0)
-                            .onTapGesture { toggle(card) }
+                            .onTapGesture {
+                                if !NSApplication.shared.isSecondClick {
+                                    toggle(card)
+                                }
+                            }
                             .draggable(DraggedCard(card))
                             .dragConfiguration(DragConfiguration(allowMove: true))
                             .onDragSessionUpdated { session in follow(session, of: card) }
