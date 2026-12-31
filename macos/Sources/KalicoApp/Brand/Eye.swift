@@ -62,6 +62,7 @@ struct Eye: View {
     let mood: EyeMood
     var colors = EyeColors.free
     var look = CGSize.zero
+    var shutLine = 0.07
     @State private var glance = 0.0
     @State private var isBlinking = false
     @Environment(\.isStill) private var isStill
@@ -82,7 +83,7 @@ struct Eye: View {
             .clipShape(EyeOpening(amount: isBlinking ? min(pose.opening, 0.06) : pose.opening))
             UpperLid(amount: pose.cover)
                 .fill(colors.lid)
-            ShutLine()
+            ShutLine(width: shutLine)
                 .fill(colors.line)
                 .opacity(pose.isShut ? 1 : 0)
                 .animation(.easeOut(duration: 0.15).delay(pose.isShut ? 0.35 : 0), value: pose.isShut)
@@ -217,6 +218,8 @@ private struct UpperLid: Shape {
 }
 
 private struct ShutLine: Shape {
+    let width: Double
+
     func path(in rect: CGRect) -> Path {
         let at = { (x: CGFloat, y: CGFloat) in
             CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
@@ -225,6 +228,6 @@ private struct ShutLine: Shape {
             path.move(to: at(-0.04, 0.47))
             path.addCurve(to: at(1.04, 0.47), control1: at(0.22, 0.77), control2: at(0.78, 0.77))
         }
-        .strokedPath(StrokeStyle(lineWidth: rect.width * 0.07, lineCap: .round))
+        .strokedPath(StrokeStyle(lineWidth: rect.width * width, lineCap: .round))
     }
 }

@@ -41,6 +41,7 @@ struct PillButtonStyle: PrimitiveButtonStyle {
     let role: Role
     let size: Size
     let fillsWidth: Bool
+    let height: CGFloat?
 
     func makeBody(configuration: Configuration) -> some View {
         Button(configuration)
@@ -52,8 +53,9 @@ struct PillButtonStyle: PrimitiveButtonStyle {
 extension PrimitiveButtonStyle where Self == PillButtonStyle {
     static func pill(
         _ role: PillButtonStyle.Role = .secondary, _ size: PillButtonStyle.Size = .regular, fillsWidth: Bool = false,
+        height: CGFloat? = nil,
     ) -> Self {
-        PillButtonStyle(role: role, size: size, fillsWidth: fillsWidth)
+        PillButtonStyle(role: role, size: size, fillsWidth: fillsWidth, height: height)
     }
 }
 
@@ -61,7 +63,10 @@ private struct PillLook: ButtonStyle {
     let style: PillButtonStyle
 
     func makeBody(configuration: Configuration) -> some View {
-        Pill(configuration: configuration, role: style.role, size: style.size, fillsWidth: style.fillsWidth)
+        Pill(
+            configuration: configuration, role: style.role, size: style.size, fillsWidth: style.fillsWidth,
+            height: style.height ?? style.size.height,
+        )
     }
 }
 
@@ -70,6 +75,7 @@ private struct Pill: View {
     let role: PillButtonStyle.Role
     let size: PillButtonStyle.Size
     let fillsWidth: Bool
+    let height: CGFloat
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.textScale) private var scale
@@ -81,7 +87,7 @@ private struct Pill: View {
             .lineLimit(1)
             .foregroundStyle(ink)
             .padding(.horizontal, size.margin)
-            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: size.height * scale)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height * scale)
             .background { Capsule().fill(fill) }
             .overlay { Capsule().strokeBorder(edge) }
             .fixedSize(horizontal: !fillsWidth, vertical: true)
