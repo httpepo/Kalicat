@@ -2,16 +2,26 @@ import Foundation
 
 extension Resume.Personal {
     public var fullName: String {
-        get { name ?? [firstName, lastName].compactMap(\.self).joined(separator: " ") }
+        get { name ?? bothNames }
         set {
-            guard name == nil else {
+            let former = name.map(Self.words)
+            let isBothNames = former.map { $0.isEmpty || $0 == Self.words(bothNames) } ?? true
+            if former != nil {
                 name = newValue
-                return
             }
+            guard isBothNames, former == nil || !Self.words(newValue).isEmpty else { return }
             let parts = parts(of: newValue)
             firstName.orEmpty = parts.first
             lastName.orEmpty = parts.last
         }
+    }
+
+    private var bothNames: String {
+        [firstName, lastName].compactMap(\.self).joined(separator: " ")
+    }
+
+    private static func words(_ text: String) -> [Substring] {
+        text.split(whereSeparator: \.isWhitespace)
     }
 
     private func parts(of text: String) -> (first: String, last: String) {
@@ -27,19 +37,23 @@ extension Resume.Personal {
 }
 
 extension String? {
-    private static let hiddenStarts = ["https://www.", "https://"]
+    private static let hostsWithoutWWW = ["linkedin.com", "github.com"]
 
     public var linkText: String {
         get { String(orEmpty.dropFirst(hiddenStart.count)) }
         set {
             let isWhole = newValue.isEmpty || newValue.contains("://") || (self != nil && !orEmpty.contains("://"))
-            let start = newValue.hasPrefix("www.") || hiddenStart.isEmpty ? "https://" : hiddenStart
-            orEmpty = isWhole ? newValue : start + newValue
+            let isSameHost = Self.hostsWithoutWWW.contains { newValue.hasPrefix($0) }
+            orEmpty = isWhole ? newValue : (isSameHost && !hiddenStart.isEmpty ? hiddenStart : "https://") + newValue
         }
     }
 
     private var hiddenStart: String {
-        Self.hiddenStarts.first { orEmpty.hasPrefix($0) && orEmpty != $0 } ?? ""
+        if Self.hostsWithoutWWW.contains(where: { orEmpty.hasPrefix("https://www.\($0)") }) {
+            "https://www."
+        } else {
+            orEmpty.hasPrefix("https://") && orEmpty != "https://" ? "https://" : ""
+        }
     }
 }
 

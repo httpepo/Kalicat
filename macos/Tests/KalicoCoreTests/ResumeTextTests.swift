@@ -53,8 +53,24 @@ struct FullNameTests {
         #expect(ana == person("Ana", "Prado", name: "Ana Beatriz Prado"))
 
         ana.fullName = ""
-        ana.fullName = "B"
-        #expect(ana == person("Ana", "Prado", name: "B"))
+        #expect(ana == person("Ana", "Prado", name: ""))
+    }
+
+    @Test func theFirstAndTheLastFollowAFullNameThatIsBoth() {
+        var ana = person("Ana", "Prado", name: "Ana Prado")
+        for text in ["Ana Prad", "Ana Pra", "Ana ", "Ana", "Ana ", "Ana L", "Ana Li", "Ana Lima"] {
+            ana.fullName = text
+        }
+        #expect(ana == person("Ana", "Lima", name: "Ana Lima"))
+    }
+
+    @Test func aNewNameTypedFromNothingIsAlsoTheFirstAndTheLast() {
+        var ana = person("Ana", "Prado", name: "Ana B. Prado")
+        ana.fullName = ""
+        for count in 1 ... "Bia Lima".count {
+            ana.fullName = String("Bia Lima".prefix(count))
+        }
+        #expect(ana == person("Bia", "Lima", name: "Bia Lima"))
     }
 }
 
@@ -62,6 +78,7 @@ struct LinkTextTests {
     @Test(arguments: [
         ("https://www.linkedin.com/in/ana", "linkedin.com/in/ana"), ("https://github.com/ana", "github.com/ana"),
         ("http://ana.dev", "http://ana.dev"), ("ana.dev", "ana.dev"), ("www.ana.dev", "www.ana.dev"), (nil, ""),
+        ("https://www.ana.dev", "www.ana.dev"), ("https://www.github.com/ana", "github.com/ana"),
     ] as [(String?, String)])
     func aLinkIsShownWithoutItsStartAndKeepsIt(_ link: String?, _ text: String) {
         var link = link
@@ -78,6 +95,9 @@ struct LinkTextTests {
         ("https://www.linkedin.com/in/ana", "www.linkedin.com/in/bia", "https://www.linkedin.com/in/bia"),
         ("http://ana.dev", "ana.dev", "https://ana.dev"), ("ana.dev", "bia.dev", "bia.dev"),
         (nil, "ana.dev", "https://ana.dev"), ("https://ana.dev", "", nil),
+        ("https://www.linkedin.com/in/ana", "ana.dev", "https://ana.dev"),
+        ("https://www.ana.dev", "bia.dev", "https://bia.dev"),
+        ("https://github.com/ana", "github.com/bia", "https://github.com/bia"),
     ] as [(String?, String, String?)])
     func anEditedLinkIsWhole(_ link: String?, _ typed: String, _ whole: String?) {
         var link = link
