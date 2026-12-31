@@ -148,7 +148,7 @@ private struct HeroLayout: Layout {
     let scale: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        let width = proposal.replacingUnspecifiedDimensions().width
+        let width = max(proposal.replacingUnspecifiedDimensions().width, SittingCat.size.width + 2 * Self.margin)
         return CGSize(width: width, height: frames(of: subviews, in: width)[0].maxY)
     }
 
