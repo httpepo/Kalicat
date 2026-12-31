@@ -21,6 +21,7 @@ import (
 	"github.com/httpepo/kalico/internal/job"
 	"github.com/httpepo/kalico/internal/mail"
 	"github.com/httpepo/kalico/internal/matcher"
+	"github.com/httpepo/kalico/internal/rules"
 	"github.com/httpepo/kalico/internal/textutil"
 )
 
@@ -1103,35 +1104,48 @@ func TestDaemonRestartsOnChange(t *testing.T) {
 	}
 }
 
-func TestQueuedJobOfAnExcludedCompanyIsNeverSent(t *testing.T) {
+func TestQueuedJobThatTheRulesNowTurnDownIsNeverSent(t *testing.T) {
 	ctx := context.Background()
 	store := openStore(t)
 	eng, _ := config.LoadEngine(filepath.Join(t.TempDir(), "none.yaml"))
 	resumes := t.TempDir()
-	add := func(company string) *job.Job {
+	add := func(company, location string) *job.Job {
 		path := filepath.Join(resumes, company+".pdf")
 		if err := os.WriteFile(path, []byte("%PDF-1.7\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		j := &job.Job{Posting: job.Posting{Source: "ashby", ExternalID: company, Company: company, Title: "iOS Engineer",
-			PublishedAt: time.Now(), ApplyURL: "https://jobs.ashbyhq.com/x/0b1c-uuid/application"}, Status: job.StatusQueued, ResumePath: path}
+			Location: location, Workplace: job.Remote, PublishedAt: time.Now().Add(-2 * time.Hour),
+			ApplyURL: "https://jobs.ashbyhq.com/x/0b1c-uuid/application"}, Status: job.StatusQueued, ResumePath: path}
 		if err := store.InsertJob(ctx, j); err != nil {
 			t.Fatal(err)
 		}
 		return j
 	}
 	opened := 0
-	r := &Runner{Store: store, App: eng.Application, ResumesDir: resumes, ExcludedCompanies: []string{"Globex"},
+	now := &rules.Engine{Now: time.Now, Rules: &config.ProfileRules{ExcludedCompanies: []string{"Globex"},
+		Freshness:  config.Freshness{MaxAgeHours: 1},
+		StackRules: config.StackRules{MustHaveAny: []string{"iOS"}},
+		WorkplaceRules: config.WorkplaceRules{Remote: config.RemoteRules{AllowedRegions: []config.RemoteRegion{
+			{Country: "Brazil"}, {Country: "United States", Disabled: true}}}}}}
+	r := &Runner{Store: store, App: eng.Application, ResumesDir: resumes, Rules: now,
 		Launch: func() (*Browser, error) { opened++; return nil, errors.New("no browser in this test") }}
-	excluded, other := add("Banco Globex"), add("Initech")
-	if out := r.Apply(ctx, excluded); out.Status != job.StatusSkippedRules || !strings.Contains(out.Detail, "Globex") || opened != 0 {
-		t.Errorf("excluded company = %+v, browser opened %d times", out, opened)
+	for _, c := range []struct {
+		job  *job.Job
+		want string
+	}{
+		{add("Banco Globex", "Remote - Brazil"), "Globex"},
+		{add("Umbrella", "Remote - United States"), "outside the allowed regions"},
+	} {
+		if out := r.Apply(ctx, c.job); out.Status != job.StatusSkippedRules || !strings.Contains(out.Detail, c.want) || opened != 0 {
+			t.Errorf("%s = %+v, browser opened %d times; want SKIPPED_RULES with %q", c.job.Company, out, opened, c.want)
+		}
+		if got, _ := store.GetJob(ctx, c.job.ID); got.Status != job.StatusSkippedRules {
+			t.Errorf("%s: stored status = %s", c.job.Company, got.Status)
+		}
 	}
-	if got, _ := store.GetJob(ctx, excluded.ID); got.Status != job.StatusSkippedRules {
-		t.Errorf("stored status = %s", got.Status)
-	}
-	if out := r.Apply(ctx, other); strings.Contains(out.Detail, "excluded_companies") {
-		t.Errorf("another company = %+v", out)
+	if out := r.Apply(ctx, add("Initech", "Remote - Brazil")); out.Status == job.StatusSkippedRules || opened != 1 {
+		t.Errorf("a job that the rules accept, their age limit apart, = %+v, browser opened %d times; want one attempt", out, opened)
 	}
 }
 

@@ -84,7 +84,7 @@ type Runner struct {
 	// SalaryFloor answers salary expectation questions (profile_rules.yaml).
 	SalaryFloor config.SalaryFloor
 
-	ExcludedCompanies []string
+	Rules *rules.Engine
 }
 
 // Outcome reports one attempt.
@@ -119,8 +119,10 @@ func (r *Runner) Apply(ctx context.Context, j *job.Job) Outcome {
 		}
 		return out
 	}
-	if name, excluded := rules.ExcludedCompany(r.ExcludedCompanies, &j.Posting); excluded {
-		return finish(job.StatusSkippedRules, rules.ExcludedReason(name))
+	if r.Rules != nil {
+		if d := r.Rules.EvaluateIgnoringAge(ctx, &j.Posting); !d.Accept {
+			return finish(job.StatusSkippedRules, d.Reason)
+		}
 	}
 	ch, chk := SelectChannel(j)
 	out.Channel = ch.Name

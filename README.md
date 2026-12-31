@@ -189,7 +189,7 @@ The cycle keeps its own timer (launchd skips `StartInterval` runs that fall whil
 the Mac sleeps). While on AC power both agents keep the Mac awake
 (`application.keep_awake`, `caffeinate -s`); each collection and application also
 holds `caffeinate -i`. Both restart by themselves when `bin/job-engine` or a file in
-`config/` changes, at most once every 5 minutes. Logs go to `data/logs/collect.log` and `data/logs/apply.log`; a
+`config/` changes, at most once every 5 minutes; a restart does not bring the next application forward. Logs go to `data/logs/collect.log` and `data/logs/apply.log`; a
 paused adapter is also reported in `data/logs/alerts.log`.
 
 On Linux, use `launchd print` as a reference for a cron entry or a systemd timer:
@@ -229,13 +229,16 @@ sponsorship, and may block terms such as "US Citizen Only" unless sponsorship is
 only in allowed regions/languages (offline language detection; `visa_check_mode:
 jd_refusal` works there too), no blocked terms,
 Brazil-remote only at whitelisted companies, no company in `excluded_companies` (whole
-words, so "Acme" also matches "Acme Payments" but not "Acmeware"; checked again right before
-applying), at least one must-have stack term, and
+words, so "Acme" also matches "Acme Payments" but not "Acmeware"), at least one must-have stack
+term, and
 a posted salary range that reaches `salary_floor` for its currency (monthly
 ×12, hourly ×2080; postings without a salary pass). With `salary_floor.required: false`
 the salary turns nothing down, except in the currencies of `salary_floor.required_for`
 (`["BRL"]` keeps the floor only for salaries in reais). A posting that names a country
-but no city or workplace ("Brasil") is judged by that country's remote rules.
+but no city or workplace ("Brasil") is judged by that country's remote rules. A place with
+`disabled: true` accepts nothing, and its blocked terms still turn down a posting that only says
+"Remote". All these rules, except the age, are checked again right before applying, so a change
+also counts for the jobs already in the queue.
 
 **Match.** MinHash/LSH dedup (Jaccard ≥ 0.80, keeps the copy collected from the
 employer's ATS, then the newest posting; jobs skipped by the rules keep their
