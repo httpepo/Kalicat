@@ -35,7 +35,7 @@ struct StatusView: View {
                     AttentionSection(model: model, phrasing: phrasing)
                     ActivitySection(activity: model.status?.activity, phrasing: phrasing)
                 }
-                .padding(EdgeInsets(top: 27, leading: 24, bottom: 24, trailing: 24))
+                .padding(EdgeInsets(top: 25, leading: 24, bottom: 24, trailing: 24))
             }
         }
     }

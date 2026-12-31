@@ -19,7 +19,7 @@ struct DayLineView: View {
                     .offset(y: -1)
                     .accessibilityHidden(true)
                 rowTitle("Envios", at: 9)
-                rowTitle("Buscas", at: 39)
+                rowTitle("Buscas", at: 38)
                 ForEach(Array(line.searches.enumerated()), id: \.offset) { _, search in
                     Circle()
                         .fill(.lineStrong)

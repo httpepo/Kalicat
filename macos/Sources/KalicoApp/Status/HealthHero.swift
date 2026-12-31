@@ -18,7 +18,7 @@ struct HealthHero: View {
                     controls(status, health)
                 }
             }
-            VStack(alignment: .trailing, spacing: 12) {
+            VStack(alignment: .trailing, spacing: 2) {
                 if let status = model.status {
                     DayCount(status: status)
                 }
@@ -69,11 +69,10 @@ private struct HeadlineText: View {
     let headline: Headline
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 9) {
             Text(headline.title)
                 .lettering(.phrase)
                 .foregroundStyle(.title)
-                .padding(.bottom, 9)
             Text(headline.summary)
                 .lettering(.reading)
                 .foregroundStyle(.textSecondary)
@@ -139,8 +138,7 @@ private struct SittingCat: View {
 }
 
 private struct HeroLayout: Layout {
-    private static let headlineTop: CGFloat = 5
-    private static let countTop: CGFloat = 1
+    private static let top: CGFloat = 10
     private static let height: CGFloat = 312
     private static let margin: CGFloat = 24
     private static let gap: CGFloat = 12
@@ -169,9 +167,9 @@ private struct HeroLayout: Layout {
         let headline = subviews[1].sizeThatFits(ProposedViewSize(width: widest, height: nil))
         let controls = subviews[2].sizeThatFits(ProposedViewSize(width: width - 2 * Self.margin, height: nil))
         let texts = [
-            CGRect(origin: CGPoint(x: Self.margin, y: Self.headlineTop), size: headline),
-            CGRect(origin: CGPoint(x: Self.margin, y: Self.headlineTop + headline.height + 16), size: controls),
-            CGRect(origin: CGPoint(x: width - Self.margin - count.width, y: Self.countTop), size: count),
+            CGRect(origin: CGPoint(x: Self.margin, y: Self.top), size: headline),
+            CGRect(origin: CGPoint(x: Self.margin, y: Self.top + headline.height + 19), size: controls),
+            CGRect(origin: CGPoint(x: width - Self.margin - count.width, y: Self.top), size: count),
         ]
         let shown = texts.filter { !$0.isEmpty }
         let track = width - DayLineView.margins.leading - DayLineView.margins.trailing
