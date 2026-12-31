@@ -43,4 +43,11 @@ struct EngineContractTests {
         #expect(list.models == ["gemma-4-12B-it-oQ4e-mtp", "Qwen3-14B-4bit", "gemma-3-12b-it-4bit"])
         #expect(list.hasCurrent)
     }
+    @Test func decodesTheMailbox() throws {
+        let account = try MailAccount.decode(Golden.data("mail"))
+
+        #expect(account.address == "ana.vagas@gmail.com")
+        #expect(account.imapHost == "imap.gmail.com")
+        #expect(account.smtpHost == "smtp.gmail.com")
+    }
 }

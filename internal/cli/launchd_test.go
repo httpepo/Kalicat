@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/httpepo/kalico/internal/app"
 	"github.com/httpepo/kalico/internal/applicator"
+	"github.com/httpepo/kalico/internal/mail"
 )
 
 var errNotLoaded = errors.New("exit status 113")
@@ -16,6 +18,7 @@ var errNotLoaded = errors.New("exit status 113")
 func TestMain(m *testing.M) {
 	launchctl = func(...string) (string, error) { return "", errNotLoaded }
 	security = func(string) error { return errors.New("a test tried to write to the Keychain") }
+	checkIMAP = func(*mail.Client, context.Context) error { return errors.New("a test tried to log in to a mailbox") }
 	tools, err := os.MkdirTemp("", "kalico-tools-")
 	if err == nil {
 		err = os.WriteFile(filepath.Join(tools, "security"), []byte("#!/bin/sh\nexit 44\n"), 0o755)

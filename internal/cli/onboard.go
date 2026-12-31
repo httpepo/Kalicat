@@ -21,7 +21,6 @@ import (
 	"github.com/httpepo/kalico/internal/config"
 	"github.com/httpepo/kalico/internal/db"
 	"github.com/httpepo/kalico/internal/llm"
-	"github.com/httpepo/kalico/internal/mail"
 	"github.com/httpepo/kalico/internal/matcher"
 )
 
@@ -208,10 +207,8 @@ func runOnboard(cmd *cobra.Command, g *globals, checkMail, asJSON bool) error {
 	} else if pw, err := eng.Mail.Password(ctx); err != nil {
 		c.bad("mailbox", "%v", err)
 	} else if checkMail {
-		mc := &mail.Client{Cfg: mail.Config{Address: eng.Mail.Address, Username: eng.Mail.Username, Password: pw,
-			IMAPHost: eng.Mail.IMAPHost, IMAPPort: eng.Mail.IMAPPort}}
-		if err := mc.CheckIMAP(ctx); err != nil {
-			c.bad("mailbox", "IMAP login failed: %v", err)
+		if err := logIn(ctx, eng.Mail, pw); err != nil {
+			c.bad("mailbox", "%v", err)
 		} else {
 			c.ok("mailbox", "IMAP login as %s", eng.Mail.Username)
 		}

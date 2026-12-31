@@ -150,11 +150,13 @@ says when one of them is missing.
 ./bin/job-engine settings set application.max_per_day=30 alerts.email=false   # keeps the comments of the file
 ./bin/job-engine models                  # the models downloaded in oMLX and the one in use
 pbpaste | ./bin/job-engine secret set omlx   # the copied oMLX key goes to the Keychain, and engine.yaml reads it
+./bin/job-engine mail check              # log in to the mailbox of engine.yaml
+./bin/job-engine mail connect            # {"address": ..., "password": ...} on stdin; stores a login that works
 ```
 
-`status`, `onboard`, `jobs`, `applications`, `settings` and `models` print the same reports for
-programs with `--json`, and `requeue <id>...` and `mark-applied <id>...` one result per job. `cv show`
-and `cv save` read and write `master_cv.yaml` as JSON. The app runs on these commands.
+`status`, `onboard`, `jobs`, `applications`, `settings`, `models` and `mail` print the same reports
+for programs with `--json`, and `requeue <id>...` and `mark-applied <id>...` one result per job.
+`cv show` and `cv save` read and write `master_cv.yaml` as JSON. The app runs on these commands.
 
 Run a few `--dry-run`s first and look at the screenshots before letting it submit.
 
@@ -387,7 +389,7 @@ A job rejected for a skill the CV lacked gets another chance once the skill is i
 ```text
 cmd/job-engine/        entry point (signal-aware context)
 internal/cli/          Cobra commands: onboard, sync-visa-db, collect, match, apply, requeue, mark-applied,
-                       jobs, applications, cv, settings, models, secret, status, pause, resume, import, launchd
+                       jobs, applications, cv, settings, models, secret, mail, status, pause, resume, import, launchd
 internal/app/          wiring of config, database and services
 internal/config/       strict YAML loaders + validation (unknown keys are errors)
 internal/db/           SQLite (modernc, WAL), migrations, jobs, applications, boards, visa, breakers
