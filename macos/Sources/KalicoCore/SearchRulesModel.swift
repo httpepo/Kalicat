@@ -43,7 +43,10 @@ public final class SearchRulesModel {
     }
 
     public func save() async {
-        guard hasChanges, draft.gap == nil else { return }
+        guard hasChanges, draft.gap == nil else {
+            refusal = nil
+            return
+        }
         isSaveDue = true
         await refresh()
     }

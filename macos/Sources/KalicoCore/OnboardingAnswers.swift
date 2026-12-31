@@ -1,0 +1,222 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class OnboardingAnswers {
+    public typealias Checks = Result<[SetupCheck], EngineError>
+
+    public enum Origin: Equatable, Sendable {
+        case folder(URL)
+        case examples
+    }
+
+    public enum Server: Equatable, Sendable {
+        case looking
+        case open
+        case closed
+        case failed(EngineError)
+    }
+
+    public enum Key: Equatable, Sendable {
+        case stored
+        case unneeded
+        case missing
+        case refused
+        case failed(EngineError)
+    }
+
+    public enum Model: Equatable, Sendable {
+        case looking
+        case ready
+        case missing
+    }
+
+    public let origin: Origin
+    public let owner: String?
+    public let mail: MailConnection
+    public let search: SearchRulesModel
+    public var newTerm = ""
+    public var applicationsPerDay: Int
+    private let connection: ModelConnection
+    private var settings: EngineSettings
+    private var hasKey: Bool
+    private var keyError: EngineError?
+    private var knownAddress: String?
+
+    @ObservationIgnored private let engine: EngineClient
+
+    init(origin: Origin, engine: EngineClient, home: KalicoHome) async throws(EngineError) {
+        let settings = try await engine.settings()
+        let search = SearchRulesModel(engine: engine, home: home)
+        await search.refresh()
+        if let error = search.error {
+            throw error
+        }
+        let resume = origin == .examples ? nil : try? await engine.readResume().resume
+        self.origin = origin
+        self.engine = engine
+        self.settings = settings
+        self.search = search
+        owner = resume?.personal.ownName
+        connection = ModelConnection(engine: engine)
+        mail = MailConnection(engine: engine)
+        applicationsPerDay = settings.application.maxPerDay
+        hasKey = settings.model.hasKey
+        address = settings.mail.isConfigured ? settings.mail.address : ""
+        knownAddress = settings.mail.isConfigured && settings.mail.hasPassword ? settings.mail.address : nil
+    }
+
+    public var key = "" {
+        didSet { keyError = nil }
+    }
+
+    public var address: String {
+        didSet {
+            if address != oldValue {
+                mail.forgetResult()
+            }
+        }
+    }
+
+    public var password = "" {
+        didSet {
+            if password != oldValue {
+                mail.forgetResult()
+            }
+        }
+    }
+
+    public var serverAddress: String {
+        settings.model.baseUrl.replacing(/^https?:\/\//, with: "")
+    }
+
+    public var server: Server {
+        if let error = connection.error, keyError == nil {
+            return connection.isChecking ? .looking : .failed(error)
+        }
+        return switch connection.list?.state {
+        case .ready, .unauthorized: .open
+        case .unreachable: connection.isChecking ? .looking : .closed
+        case nil: .looking
+        }
+    }
+
+    public var keyState: Key {
+        if let keyError {
+            return .failed(keyError)
+        }
+        return switch connection.list?.state {
+        case .ready: hasKey ? .stored : .unneeded
+        case .unauthorized: hasKey ? .refused : .missing
+        case .unreachable, nil: hasKey ? .stored : .missing
+        }
+    }
+
+    public var canStoreKey: Bool {
+        !key.isBlank && !connection.isChecking
+    }
+
+    public func storeKey() async {
+        guard canStoreKey else { return }
+        if await connection.store(key: key) {
+            hasKey = true
+            key = ""
+        } else {
+            keyError = connection.error
+        }
+    }
+
+    public var model: Model {
+        if let list = connection.list, list.state == .ready, list.hasCurrent {
+            return .ready
+        }
+        let isUnknown = connection.list == nil && connection.error == nil
+        return connection.isChecking || isUnknown ? .looking : .missing
+    }
+
+    public var modelName: String {
+        connection.list?.current ?? settings.model.chatModel
+    }
+
+    public var isRecommendedModel: Bool {
+        connection.list.map { $0.current == $0.recommended } ?? true
+    }
+
+    public func checkModel() async {
+        keyError = nil
+        await connection.check()
+    }
+
+    public var hasKnownPassword: Bool {
+        address == knownAddress
+    }
+
+    public var canTestMail: Bool {
+        !mail.isTesting && address.contains("@") && (!password.isEmpty || hasKnownPassword)
+    }
+
+    public func testMail() async {
+        guard canTestMail else { return }
+        if password.isEmpty {
+            await mail.check()
+        } else {
+            await mail.connect(address: address, password: password)
+        }
+        if case let .connected(account) = mail.state {
+            knownAddress = account.address
+        }
+    }
+
+    public func testKnownMail() async {
+        if mail.state == .untested, password.isEmpty, hasKnownPassword {
+            await testMail()
+        }
+    }
+
+    public var searchGap: SearchRules.Gap? {
+        var rules = search.draft
+        rules.add(newTerm)
+        return rules.gap
+    }
+
+    public func addTerm() {
+        search.draft.add(newTerm)
+        newTerm = ""
+    }
+
+    func undoSearchChanges() {
+        search.discardChanges()
+        applicationsPerDay = settings.application.maxPerDay
+        newTerm = ""
+    }
+
+    func save() async throws(EngineError) {
+        addTerm()
+        await search.save()
+        if let refusal = search.refusal {
+            throw refusal
+        }
+        if applicationsPerDay != settings.application.maxPerDay {
+            settings = try await engine.change(.applicationsPerDay(applicationsPerDay))
+        }
+    }
+
+    func check() async -> Checks {
+        async let modelCheck: Void = checkModel()
+        let checks: Checks
+        do throws(EngineError) {
+            checks = try await .success(engine.checkSetup())
+        } catch {
+            checks = .failure(error)
+        }
+        await modelCheck
+        return checks
+    }
+}
+
+extension Resume.Personal {
+    fileprivate var ownName: String? {
+        name ?? [firstName, lastName].compactMap(\.self).joined(separator: " ")
+    }
+}
