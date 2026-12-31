@@ -131,6 +131,9 @@ final class IrisView: NSView {
 
     private func restart() {
         life?.cancel()
+        if opening.value(forKeyPath: "transform.scale.y") as? Double != pose.opening {
+            move(opening, "transform.scale.y", to: pose.opening, over: 0.24, .out)
+        }
         move(glance, "transform.translation.x", to: 0, over: 0.18, .out)
         guard let habit, window != nil else { return }
         life = Task { await live(habit) }
