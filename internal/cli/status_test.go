@@ -220,6 +220,28 @@ func TestStatusShowsARunningCycleWithoutAnEnd(t *testing.T) {
 	}
 }
 
+func TestStatusTellsTheDayWithoutTheApplicationsMadeByHand(t *testing.T) {
+	a := statusFixture(t)
+	if _, err := a.Store.SQL().Exec(`INSERT INTO source_runs (source, started_at) VALUES ('ashby', ?)`,
+		statusNow.Add(-16*time.Hour).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	got := statusFields(t, runStatus(t, a, statusOptions{json: true}))["day"]
+	want := map[string]any{
+		"starts_at": "2026-12-13T00:00:00-03:00",
+		"applications": []any{
+			map[string]any{"at": "2026-12-13T12:00:00-03:00", "company": "Eta", "title": "iOS Engineer"},
+		},
+		"searches": []any{
+			map[string]any{"at": "2026-12-13T12:00:00-03:00", "new_jobs": 0.0},
+			map[string]any{"at": "2026-12-13T14:40:00-03:00", "new_jobs": 9.0},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("day = %v, want %v", got, want)
+	}
+}
+
 func TestStatusShowsTheNextApplicationOnlyWhenOneIsComing(t *testing.T) {
 	a := statusFixture(t)
 	next := func(at time.Time) any {

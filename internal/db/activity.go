@@ -124,6 +124,34 @@ func (s *Store) collectionActivity(ctx context.Context, limit int) ([]Activity, 
 	return out, nil
 }
 
+type Collection struct {
+	At      time.Time
+	NewJobs int
+}
+
+func (s *Store) CollectionsSince(ctx context.Context, since time.Time) ([]Collection, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT started_at, inserted FROM source_runs WHERE started_at >= ?
+		ORDER BY started_at, id`, since.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Collection
+	for rows.Next() {
+		var started int64
+		var inserted int
+		if err := rows.Scan(&started, &inserted); err != nil {
+			return nil, err
+		}
+		at := time.Unix(started, 0)
+		if len(out) == 0 || at.Sub(out[len(out)-1].At) > collectionSpan {
+			out = append(out, Collection{At: at})
+		}
+		out[len(out)-1].NewJobs += inserted
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) latestRunsWithNewJobs(ctx context.Context, collections int) ([]SourceRun, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT source, started_at, inserted FROM source_runs WHERE inserted > 0
 		ORDER BY started_at DESC, id DESC`)

@@ -28,6 +28,26 @@
     "submitted": 1,
     "max_per_day": 20
   },
+  "day": {
+    "starts_at": "2026-12-13T00:00:00-03:00",
+    "applications": [
+      {
+        "at": "2026-12-13T12:00:00-03:00",
+        "company": "Eta",
+        "title": "iOS Engineer"
+      }
+    ],
+    "searches": [
+      {
+        "at": "2026-12-13T12:00:00-03:00",
+        "new_jobs": 0
+      },
+      {
+        "at": "2026-12-13T14:40:00-03:00",
+        "new_jobs": 9
+      }
+    ]
+  },
   "counts": [
     {
       "status": "QUEUED",

@@ -54,6 +54,16 @@ extension ShapeStyle where Self == Ink {
     static var wordmark: Ink { Ink(0xFFE572, 0x17140A) }
 }
 
+extension Ink {
+    static let monograms: [(fill: Ink, letter: Ink)] = [
+        (Ink(0x3B2F05, 0xFFE572), Ink(0xFFD400, 0x413002)),
+        (Ink(0x35332C, 0xEAE4CC), Ink(0xFFF5BE, 0x413002)),
+        (Ink(0x4D3D08, 0xF9DC78), Ink(0xFFE572, 0x413002)),
+        (Ink(0x2C2710, 0xF1E2B0), Ink(0xE3B71F, 0x5C4400)),
+        (Ink(0x4B483D, 0xDAD5C3), Ink(0xFEFBE4, 0x24231D)),
+    ]
+}
+
 extension Color {
     init(hex: UInt32) {
         let channel = { (shift: UInt32) in Double((hex >> shift) & 0xFF) / 255 }

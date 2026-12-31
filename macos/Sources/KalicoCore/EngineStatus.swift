@@ -8,6 +8,7 @@ public struct EngineStatus: Decodable, Equatable, Sendable {
     public let pausedSince: Date?
     public let nextApplicationAt: Date?
     public let quota: Quota
+    public let day: Day
     public let counts: [StatusCount]
     public let queue: [Job]
     public let review: [Job]
@@ -61,6 +62,23 @@ extension EngineStatus {
         public let day: String
         public let submitted: Int
         public let maxPerDay: Int
+    }
+
+    public struct Day: Decodable, Equatable, Sendable {
+        public struct Application: Decodable, Equatable, Hashable, Sendable {
+            public let at: Date
+            public let company: String
+            public let title: String
+        }
+
+        public struct Search: Decodable, Equatable, Hashable, Sendable {
+            public let at: Date
+            public let newJobs: Int
+        }
+
+        public let startsAt: Date
+        public let applications: [Application]
+        public let searches: [Search]
     }
 
     public struct StatusCount: Decodable, Equatable, Sendable {
