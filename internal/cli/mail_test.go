@@ -79,7 +79,7 @@ func TestMailConnectGolden(t *testing.T) {
 	newFakeKeychain(t)
 	recordLogins(t, nil)
 	dir, _ := secretProject(t, "mail:\n  address: \"engine@example.com\"\n")
-	out, _, err := runInput(t, dir, login("ana.vagas@gmail.com", testPassword), "mail", "connect", "--json")
+	out, _, err := runInput(t, dir, login("ana@prado.test", testPassword), "mail", "connect", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,9 +156,9 @@ func TestMailConnectFindsTheServers(t *testing.T) {
 		"another address of the domain": {kept, "ana@Souza.test",
 			mail.Config{Username: "ana@Souza.test", IMAPHost: "mx.souza.test", IMAPPort: 1993},
 			strings.NewReplacer("engine@souza.test", "ana@Souza.test", "login-name", "").Replace(kept)},
-		"a provider of the table": {kept, "ana.vagas@icloud.com",
-			mail.Config{Username: "ana.vagas@icloud.com", IMAPHost: "imap.mail.me.com", IMAPPort: 993},
-			strings.NewReplacer("engine@souza.test", "ana.vagas@icloud.com", "login-name", "", `imap_host: "mx.souza.test"`, `imap_host: "imap.mail.me.com"`,
+		"a provider of the table": {kept, "a@icloud.com",
+			mail.Config{Username: "a@icloud.com", IMAPHost: "imap.mail.me.com", IMAPPort: 993},
+			strings.NewReplacer("engine@souza.test", "a@icloud.com", "login-name", "", `imap_host: "mx.souza.test"`, `imap_host: "imap.mail.me.com"`,
 				`smtp_host: "mx.souza.test"`, `smtp_host: "smtp.mail.me.com"`, "1993", "993", "465", "587").Replace(kept)},
 		"a domain of its own": {"", "ana@prado.test",
 			mail.Config{Username: "ana@prado.test", IMAPHost: "imap.prado.test", IMAPPort: 993},

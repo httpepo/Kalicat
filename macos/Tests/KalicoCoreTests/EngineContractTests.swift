@@ -46,9 +46,9 @@ struct EngineContractTests {
     @Test func decodesTheMailbox() throws {
         let account = try MailAccount.decode(Golden.data("mail"))
 
-        #expect(account.address == "ana.vagas@gmail.com")
-        #expect(account.imapHost == "imap.gmail.com")
-        #expect(account.smtpHost == "smtp.gmail.com")
+        #expect(account.address == "ana@prado.test")
+        #expect(account.imapHost == "imap.prado.test")
+        #expect(account.smtpHost == "smtp.prado.test")
     }
     @Test func decodesTheRulesAndSendsThemBack() throws {
         let golden = try Golden.data("rules")

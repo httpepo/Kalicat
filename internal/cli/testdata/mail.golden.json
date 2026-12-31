@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "address": "ana.vagas@gmail.com",
-  "imap_host": "imap.gmail.com",
-  "smtp_host": "smtp.gmail.com"
+  "address": "ana@prado.test",
+  "imap_host": "imap.prado.test",
+  "smtp_host": "smtp.prado.test"
 }
