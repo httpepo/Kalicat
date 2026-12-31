@@ -2,19 +2,16 @@ import KalicoCore
 import SwiftUI
 
 struct ActivitySection: View {
-    let activity: [Activity]
+    let activity: [Activity]?
     let phrasing: Phrasing
 
     var body: some View {
         StatusSection(title: "Atividade") {
-            if activity.isEmpty {
-                Text("Nenhuma atividade ainda.")
-                    .lettering(.body)
-                    .foregroundStyle(.textSecondary)
-                    .padding(.vertical, 8)
+            if let activity, activity.isEmpty {
+                QuietLine("Nenhuma atividade ainda.")
             }
             VStack(spacing: 0) {
-                ForEach(activity, id: \.self) { entry in
+                ForEach(activity ?? [], id: \.self) { entry in
                     ActivityRow(entry: entry, phrasing: phrasing)
                 }
             }

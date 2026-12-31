@@ -33,7 +33,7 @@ struct StatusView: View {
                 DayLineView(line: line)
                 SideBySide(scale: scale) {
                     AttentionSection(model: model, phrasing: phrasing)
-                    ActivitySection(activity: model.status?.activity ?? [], phrasing: phrasing)
+                    ActivitySection(activity: model.status?.activity, phrasing: phrasing)
                 }
                 .padding(EdgeInsets(top: 27, leading: 24, bottom: 24, trailing: 24))
             }
@@ -55,6 +55,21 @@ struct StatusSection<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+}
+
+struct QuietLine: View {
+    private let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .lettering(.body)
+            .foregroundStyle(.textSecondary)
+            .padding(.vertical, 8)
     }
 }
 

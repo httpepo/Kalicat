@@ -11,6 +11,9 @@ struct AttentionSection: View {
             setup: model.setup, status: model.status, update: model.updates.update, phrasing: phrasing,
         )
         StatusSection(title: "Precisa de atenção") {
+            if items.isEmpty {
+                QuietLine(model.isUpToDate ? "Nada precisa de atenção." : "Verificando…")
+            }
             VStack(spacing: 2) {
                 ForEach(items) { item in
                     if item.id == .update, let update = model.updates.update {
@@ -29,12 +32,6 @@ struct AttentionSection: View {
                 }
             }
             .padding(.horizontal, -12)
-            if items.isEmpty {
-                Text(model.isUpToDate ? "Nada precisa de atenção." : "Verificando…")
-                    .lettering(.body)
-                    .foregroundStyle(.textSecondary)
-                    .padding(.vertical, 8)
-            }
         }
     }
 }
