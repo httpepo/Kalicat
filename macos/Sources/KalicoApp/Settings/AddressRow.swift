@@ -47,7 +47,7 @@ struct AddressRow: View {
         }
         .onChange(of: text) {
             hasProblem = false
-            settings.typed = isReady ? change(typed) : nil
+            settings.typed = typed != address && EngineSettings.Model.isAddress(typed) ? change(typed) : nil
         }
         .onChange(of: isFocused) {
             if !isFocused {
@@ -66,13 +66,9 @@ struct AddressRow: View {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var isReady: Bool {
-        typed != address && EngineSettings.Model.isAddress(typed)
-    }
-
     private func finish() {
-        if isReady {
-            settings.change(change(typed))
+        if let change = settings.typed {
+            settings.change(change)
         } else {
             hasProblem = typed != address
         }

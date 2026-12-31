@@ -174,4 +174,14 @@ struct SettingsModelTests {
         #expect(fake.changes == ["llm.base_url=http://127.0.0.1:9000"])
         #expect(!model.hasUnsavedWork)
     }
+
+    @Test func anotherChangeKeepsTheAddressStillBeingTyped() async throws {
+        let model = try await model(calm: .seconds(3600))
+        model.typed = .rerankerAddress("http://127.0.0.1:8080")
+        model.change(.applicationsPerDay(21))
+        #expect(model.typed == .rerankerAddress("http://127.0.0.1:8080"))
+
+        model.change(.rerankerAddress(""))
+        #expect(model.typed == nil)
+    }
 }

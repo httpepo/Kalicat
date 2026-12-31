@@ -41,7 +41,9 @@ public final class SettingsModel {
 
     public func change(_ change: SettingChange) {
         refusal = nil
-        typed = nil
+        if typed?.subject == change.subject {
+            typed = nil
+        }
         pending.removeAll { $0.subject == change.subject }
         pending.append(change)
         waiting?.cancel()

@@ -244,6 +244,9 @@ private struct SecondModelRows: View {
         )
         .tellsRefusal(of: .rerankerAddress)
         .onChange(of: isOn) {
+            if !isOn, settings.typed?.subject == .rerankerAddress {
+                settings.typed = nil
+            }
             let wanted = isOn ? lastAddress : ""
             if wanted != address {
                 settings.change(.rerankerAddress(wanted))
