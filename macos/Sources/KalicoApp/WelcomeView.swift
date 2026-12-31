@@ -76,6 +76,11 @@ struct WelcomeView: View {
     }
 
     private func bringData(from folder: URL) {
-        Task { await model.perform(.importFolder(folder)) }
+        Task {
+            await model.perform(.importFolder(folder))
+            if model.isReady {
+                model.finishOnboarding(showing: .status)
+            }
+        }
     }
 }

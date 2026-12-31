@@ -31,14 +31,14 @@ struct KalicoApp: App {
             CommandGroup(replacing: .appSettings) {
                 Button("Configurações…") { model.settingsPage = .general }
                     .keyboardShortcut(",")
-                    .disabled(!model.isReady)
+                    .disabled(model.isOnboarding)
             }
             CommandGroup(before: .toolbar) {
                 ForEach(Array(Screen.allCases.enumerated()), id: \.element) { index, screen in
                     Button(screen.title) { model.screen = screen }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                 }
-                .disabled(!model.isReady)
+                .disabled(model.isOnboarding)
                 Divider()
             }
         }
@@ -50,16 +50,16 @@ private struct RootView: View {
 
     var body: some View {
         Group {
-            if model.isReady {
-                MainWindow(model: model)
-            } else {
+            if model.isOnboarding {
                 WelcomeView(model: model)
+            } else {
+                MainWindow(model: model)
             }
         }
         .accessibilityHidden(model.isOpening)
         .overlay {
             if model.isOpening {
-                OpeningView(isReady: !model.isReady || model.hasFirstAnswer) { model.isOpening = false }
+                OpeningView(isReady: model.isOnboarding || model.hasFirstAnswer) { model.isOpening = false }
                     .ignoresSafeArea()
                     .transition(.opacity)
             }
