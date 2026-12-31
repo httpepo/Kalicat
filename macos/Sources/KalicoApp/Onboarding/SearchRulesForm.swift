@@ -27,16 +27,15 @@ struct SearchRulesForm<Aside: View>: View {
         }
         switch look {
         case .step:
-            HStack(alignment: .top, spacing: 20) {
-                LabeledBlock(title: "Salário mínimo por mês") {
-                    LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: 2), spacing: 8) {
-                        ForEach($rules.monthlySalary) { $salary in
-                            SalaryField(salary: $salary)
-                        }
-                    }
-                    .onSubmit(advance)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 20) {
+                    salaries
+                    aside
                 }
-                aside
+                VStack(alignment: .leading, spacing: 26) {
+                    salaries
+                    aside
+                }
             }
         case .settings:
             SettingGroup(
@@ -49,6 +48,22 @@ struct SearchRulesForm<Aside: View>: View {
                     }
                 }
             }
+        }
+    }
+
+    private var salaries: some View {
+        LabeledBlock(title: "Salário mínimo por mês") {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                ForEach(Array(stride(from: 0, to: rules.monthlySalary.count, by: 2)), id: \.self) { first in
+                    GridRow {
+                        ForEach($rules.monthlySalary[first...].prefix(2)) { $salary in
+                            SalaryField(salary: $salary)
+                                .frame(minWidth: 118 * scale, idealWidth: 118 * scale, maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+            .onSubmit(advance)
         }
     }
 

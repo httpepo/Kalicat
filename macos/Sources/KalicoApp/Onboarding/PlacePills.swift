@@ -22,6 +22,7 @@ private struct PillToggleStyle: ToggleStyle {
             configuration.label
         }
         .buttonStyle(PlacePillStyle(isOn: configuration.isOn))
+        .focusRing(.capsule)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }
@@ -60,7 +61,6 @@ private struct PlacePill<Label: View>: View {
         .background { Capsule().fill(fill) }
         .overlay { Capsule().strokeBorder(isOn ? AnyShapeStyle(.clear) : AnyShapeStyle(.lineStrong)) }
         .contentShape(.capsule)
-        .focusRing(.capsule)
         .onHover { isHovered = $0 }
     }
 

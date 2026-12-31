@@ -26,15 +26,15 @@ struct MailStep: View {
                     .lettering(.long)
                     .fieldBox(height: 40)
                     .focused($focus, equals: .address)
-                    .revealed(when: focus == .address)
                     .onSubmit { isConnected ? onboarding.next() : focus(.password) }
                     .accessibilityLabel("E-mail do Kalicat")
+                    .revealed(when: focus == .address)
             }
             LabeledBlock(title: "Senha de app") {
                 HStack(spacing: 8) {
                     SecureField("Senha de app", text: $answers.password, prompt: FieldPrompt(passwordPrompt).body)
                         .lettering(.long)
-                        .fieldBox(height: 40)
+                        .fieldBox(height: 40, hasProblem: hasFailed)
                         .focused($focus, equals: .password)
                         .onSubmit(submit)
                         .accessibilityLabel("Senha de app")
@@ -90,6 +90,10 @@ struct MailStep: View {
         case .connected: Self.success
         case .failed: Self.failure
         }
+    }
+
+    private var hasFailed: Bool {
+        if case .failed = answers.mailState { true } else { false }
     }
 
     private var isConnected: Bool {

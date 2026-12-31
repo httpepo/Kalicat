@@ -104,8 +104,13 @@ struct Eye: View {
 
     private func live() async {
         withAnimation(.easeOut(duration: 0.18)) { (glance, isBlinking) = (0, false) }
-        guard !isStill, look == .zero else { return }
+        guard !isStill, look == .zero || mood == .working else { return }
         switch mood {
+        case .working where look != .zero:
+            await repeating {
+                await wait(6.5)
+                await blink()
+            }
         case .working:
             await repeating {
                 await wait(2)

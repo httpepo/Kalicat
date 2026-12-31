@@ -105,13 +105,14 @@ private struct SourceCard: View {
     let mood: EyeMood
     let isChosen: Bool
     let choose: () -> Void
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
         Button(action: choose) {
             HStack(spacing: 14) {
                 Eye(mood: mood)
-                    .frame(width: 24, height: 24)
+                    .frame(width: 24 * scale, height: 24 * scale)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .lettering(.long, .semibold)

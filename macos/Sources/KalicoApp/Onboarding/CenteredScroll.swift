@@ -4,7 +4,7 @@ struct CenteredScroll<Content: View>: View {
     private static var fade: CGFloat { 16 }
 
     let page: Int?
-    let margins: CGSize
+    let margins: EdgeInsets
     @ViewBuilder let content: Content
     @State private var position = ScrollPosition(edge: .top)
 
@@ -13,8 +13,7 @@ struct CenteredScroll<Content: View>: View {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(spacing: 0) { content }
-                        .padding(.vertical, margins.height)
-                        .padding(.horizontal, margins.width)
+                        .padding(margins)
                         .frame(maxWidth: .infinity, minHeight: area.size.height)
                 }
                 .scrollPosition($position)

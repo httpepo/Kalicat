@@ -3,7 +3,6 @@ import SwiftUI
 
 struct HelloStep: View {
     let onboarding: OnboardingModel
-    let updates: UpdateModel
     @Environment(\.isUnderTheOpening) private var isUnderTheOpening
 
     var body: some View {
@@ -21,9 +20,6 @@ struct HelloStep: View {
                     Text("São 5 passos. Dá para mudar tudo depois, em Configurações.")
                         .lettering(.support)
                         .foregroundStyle(.textMuted)
-                }
-                if let update = updates.update {
-                    UpdateRow(update: update, updates: updates)
                 }
             }
         }

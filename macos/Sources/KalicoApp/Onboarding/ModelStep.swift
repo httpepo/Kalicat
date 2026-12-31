@@ -75,7 +75,7 @@ struct ModelStep: View {
                 HStack(spacing: 8) {
                     SecureField("Chave de acesso", text: $answers.key, prompt: FieldPrompt("Cole a chave aqui").body)
                         .lettering(.body)
-                        .fieldBox()
+                        .fieldBox(hasProblem: answers.keyState != .missing)
                         .focused($isKeyFocused)
                         .onSubmit { answers.key.isEmpty ? onboarding.next() : storeKey() }
                         .accessibilityLabel("Chave de acesso do oMLX")
@@ -175,7 +175,7 @@ private struct SetupItem<Controls: View>: View {
                 case let .problem(symbol): Signal(kind: .problem, symbol: symbol)
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: 30 * scale, height: 30 * scale)
             .padding(.top, 3)
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {

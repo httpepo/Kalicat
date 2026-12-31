@@ -4,6 +4,7 @@ import SwiftUI
 struct WelcomeView: View {
     private static let mostNarrow: CGFloat = 980
     private static let ringRoom: CGFloat = 6
+    private static let scrollerRoom: CGFloat = 24
 
     let model: KalicoModel
     @State private var onboarding: OnboardingModel
@@ -52,8 +53,11 @@ struct WelcomeView: View {
                 .offset(x: window.width * -0.095, y: window.height * 0.03)
             VStack(spacing: 0) {
                 StepNumber(step: onboarding.step)
-                CenteredScroll(page: onboarding.step.number, margins: CGSize(width: Self.ringRoom, height: 24)) { step }
-                    .padding(.horizontal, -Self.ringRoom)
+                CenteredScroll(
+                    page: onboarding.step.number,
+                    margins: EdgeInsets(top: 24, leading: Self.ringRoom, bottom: 24, trailing: Self.scrollerRoom),
+                ) { step }
+                    .padding(EdgeInsets(top: 0, leading: -Self.ringRoom, bottom: 0, trailing: -Self.scrollerRoom))
                 StepBar(onboarding: onboarding, leave: leave)
             }
             .padding(EdgeInsets(top: 26, leading: 0, bottom: 34, trailing: 64))
@@ -64,7 +68,9 @@ struct WelcomeView: View {
 
     private func narrow(_ window: CGSize) -> some View {
         VStack(spacing: 0) {
-            CenteredScroll(page: onboarding.step.number, margins: CGSize(width: 24, height: 16)) {
+            CenteredScroll(
+                page: onboarding.step.number, margins: EdgeInsets(top: 16, leading: 24, bottom: 16, trailing: 24),
+            ) {
                 WatchingCat(mood: onboarding.step.mood, pointer: pointer)
                     .frame(width: min(window.height * 0.3, 250))
                 StepNumber(step: onboarding.step)
@@ -78,7 +84,13 @@ struct WelcomeView: View {
     }
 
     private var step: some View {
-        StepView(onboarding: onboarding, updates: model.updates, leave: leave)
+        VStack(alignment: .leading, spacing: 26) {
+            StepView(onboarding: onboarding, leave: leave)
+            if let update = model.updates.update, onboarding.step.number == nil || update.step != .available {
+                UpdateRow(update: update, updates: model.updates)
+                    .card(radius: 14)
+            }
+        }
     }
 
     private func leave(to screen: Screen) {
@@ -96,7 +108,7 @@ extension OnboardingModel.Step {
         case .mail: .open(0.6)
         case .search: .open(0.78)
         case .summary: .open(0.88)
-        case .running: .open(1)
+        case .running: .working
         }
     }
 }
@@ -121,12 +133,11 @@ private struct StepNumber: View {
 
 private struct StepView: View {
     let onboarding: OnboardingModel
-    let updates: UpdateModel
     let leave: (Screen) -> Void
 
     var body: some View {
         switch onboarding.step {
-        case .hello: HelloStep(onboarding: onboarding, updates: updates)
+        case .hello: HelloStep(onboarding: onboarding)
         case .source: SourceStep(onboarding: onboarding, leave: leave)
         case let .model(answers): ModelStep(onboarding: onboarding, answers: answers)
         case let .mail(answers): MailStep(onboarding: onboarding, answers: answers)
