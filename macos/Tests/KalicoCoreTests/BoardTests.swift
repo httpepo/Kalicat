@@ -119,6 +119,6 @@ struct BoardSummaryTests {
         await model.refresh()
 
         #expect(model.cooldownWarning
-            == "O Kalico não vai se candidatar a essa empresa por 120 dias, contados da data do envio.")
+            == "O Kalicat não vai se candidatar a essa empresa por 120 dias, contados da data do envio.")
     }
 }

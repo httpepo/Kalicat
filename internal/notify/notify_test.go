@@ -42,7 +42,7 @@ func TestSendRateLimitsRecurringProblems(t *testing.T) {
 	if len(m.sent) != 4 || banners != 4 {
 		t.Fatalf("sent %d e-mails and %d banners, want 4 and 4: %+v", len(m.sent), banners, m.sent)
 	}
-	if m.sent[0].To != "me@example.org" || m.sent[0].Subject != "[Kalico] ashby is refusing requests" {
+	if m.sent[0].To != "me@example.org" || m.sent[0].Subject != "[Kalicat] ashby is refusing requests" {
 		t.Errorf("first alert = %+v", m.sent[0])
 	}
 	var none *Notifier
@@ -54,7 +54,7 @@ func TestSendReportAttachesFiles(t *testing.T) {
 	n := &Notifier{Mail: m, To: "me@example.org", Mac: true, banner: func(string, string) error { banners++; return nil }}
 	pdf := mail.Attachment{Filename: "resume.pdf", ContentType: "application/pdf", Data: []byte("%PDF")}
 	n.SendReport(context.Background(), "Applied to Acme — iOS Engineer", "body", []mail.Attachment{pdf})
-	if len(m.sent) != 1 || banners != 1 || m.sent[0].Subject != "[Kalico] Applied to Acme — iOS Engineer" ||
+	if len(m.sent) != 1 || banners != 1 || m.sent[0].Subject != "[Kalicat] Applied to Acme — iOS Engineer" ||
 		len(m.sent[0].Attachments) != 1 || m.sent[0].Attachments[0].Filename != "resume.pdf" {
 		t.Errorf("sent = %+v, banners = %d", m.sent, banners)
 	}

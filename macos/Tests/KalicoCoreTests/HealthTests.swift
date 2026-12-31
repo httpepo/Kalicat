@@ -53,7 +53,7 @@ struct HealthTests {
             agent("collect", "failed", error: "Error: engine.yaml: bad port"), agent("apply", "failed", error: ""),
         ])
 
-        #expect(health.title == "O Kalico parou")
+        #expect(health.title == "O Kalicat parou")
         #expect(health.engineMessage == "Error: engine.yaml: bad port")
     }
 
@@ -148,8 +148,8 @@ struct HealthSummaryTests {
         let crashed = [agent("collect", "running"), agent("apply", "failed", error: "Error: x")]
         let halfInstalled = [agent("collect", "failed", error: "Error: x"), agent("apply", "off", home: nil)]
 
-        #expect(try summary(["agents": crashed]) == "O Kalico tenta de novo sozinho em alguns minutos.")
-        #expect(try summary(["agents": halfInstalled]) == "Desligue e ligue o Kalico de novo.")
+        #expect(try summary(["agents": crashed]) == "O Kalicat tenta de novo sozinho em alguns minutos.")
+        #expect(try summary(["agents": halfInstalled]) == "Desligue e ligue o Kalicat de novo.")
     }
 
     @Test func anotherFolderIsNamed() throws {

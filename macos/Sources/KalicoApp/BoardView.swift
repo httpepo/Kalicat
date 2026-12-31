@@ -53,7 +53,7 @@ struct BoardView: View {
         ContentUnavailableView {
             Label("Nenhuma candidatura ainda", systemImage: "paperplane")
         } description: {
-            Text("Cada currículo que o Kalico enviar vira um cartão. Mova o cartão quando a empresa responder.")
+            Text("Cada currículo que o Kalicat enviar vira um cartão. Mova o cartão quando a empresa responder.")
         } actions: {
             Button("Adicionar uma feita por fora") { isAdding = true }
         }

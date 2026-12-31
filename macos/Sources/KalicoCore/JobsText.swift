@@ -110,7 +110,7 @@ extension JobCommand {
         case .markApplied:
             let companies = phrasing.list(jobs.map(\.company))
             let leaves = jobs.count == 1 ? "A vaga sai desta lista." : "As vagas saem desta lista."
-            return "O Kalico não vai enviar currículo para \(companies) nos próximos \(cooldownDays) dias. \(leaves)"
+            return "O Kalicat não vai enviar currículo para \(companies) nos próximos \(cooldownDays) dias. \(leaves)"
         }
     }
 

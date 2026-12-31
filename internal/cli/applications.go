@@ -95,14 +95,14 @@ characters. An empty text clears the note.`, maxNoteCharacters),
 	var f addFlags
 	add := &cobra.Command{
 		Use:   "add --company <name> --title <title>",
-		Short: "Add an application you made outside Kalico",
-		Long: `Adds an application you made yourself to a job Kalico never found, and prints its
-id. For a job Kalico found, use mark-applied. The company cooldown starts on
+		Short: "Add an application you made outside Kalicat",
+		Long: `Adds an application you made yourself to a job Kalicat never found, and prints its
+id. For a job Kalicat found, use mark-applied. The company cooldown starts on
 --date, and the daily cap ignores the application. A posting collected later for
 the same company and title is merged into it. A text piped to stdin becomes the
 note.
 
-For an application an earlier Kalico sent, say how with --channel: it counts as
+For an application an earlier Kalicat sent, say how with --channel: it counts as
 one of the engine's own. --confirmed is the day the company confirmed it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

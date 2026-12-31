@@ -15,7 +15,7 @@ extension Headline {
     init(_ model: KalicoModel, _ phrasing: Phrasing = Phrasing()) {
         if let error = model.statusError {
             self.init(
-                symbol: "xmark.octagon.fill", color: .red, title: "Não foi possível ver o estado do Kalico",
+                symbol: "xmark.octagon.fill", color: .red, title: "Não foi possível ver o estado do Kalicat",
                 label: "Com erro", summary: "O app tenta de novo sozinho.", engineMessage: error.explanation,
             )
         } else if let status = model.status, let health = model.health {
@@ -25,7 +25,7 @@ extension Headline {
             )
         } else {
             self.init(
-                symbol: "ellipsis.circle.fill", color: .secondary, title: "Abrindo o Kalico", label: "Abrindo",
+                symbol: "ellipsis.circle.fill", color: .secondary, title: "Abrindo o Kalicat", label: "Abrindo",
                 summary: "Isso leva alguns segundos.",
             )
         }

@@ -5,7 +5,7 @@ let package = Package(
     name: "Kalico",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "Kalico", targets: ["KalicoApp"]),
+        .executable(name: "Kalicat", targets: ["KalicoApp"]),
     ],
     targets: [
         .target(name: "KalicoCore"),

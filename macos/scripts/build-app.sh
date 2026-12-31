@@ -3,7 +3,7 @@ set -euo pipefail
 
 MACOS="${0:A:h:h}"
 ROOT="${MACOS:h}"
-APP="$MACOS/build/Kalico.app"
+APP="$MACOS/build/Kalicat.app"
 CONTENTS="$APP/Contents"
 INFO="$CONTENTS/Info.plist"
 ICON="$MACOS/Bundle/AppIcon.icon"
@@ -23,7 +23,7 @@ if [[ -z "${DEVELOPER_DIR:-}" ]]; then
   done
 fi
 if [[ -z "${DEVELOPER_DIR:-}" ]]; then
-  print -u2 "Kalico.app needs Xcode: the Command Line Tools cannot compile SwiftUI. Install Xcode in /Applications or set DEVELOPER_DIR"
+  print -u2 "Kalicat.app needs Xcode: the Command Line Tools cannot compile SwiftUI. Install Xcode in /Applications or set DEVELOPER_DIR"
   exit 1
 fi
 
@@ -42,12 +42,12 @@ sign() {
 }
 
 make -C "$ROOT" build
-swift build -c release --package-path "$MACOS" --product Kalico
+swift build -c release --package-path "$MACOS" --product Kalicat
 BIN="$(swift build -c release --package-path "$MACOS" --show-bin-path)"
 
 rm -rf "$APP" "$ICON_INFO"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Helpers" "$CONTENTS/Resources/config/templates"
-cp "$BIN/Kalico" "$CONTENTS/MacOS/Kalico"
+cp "$BIN/Kalicat" "$CONTENTS/MacOS/Kalicat"
 cp "$ROOT/bin/job-engine" "$CONTENTS/Helpers/job-engine"
 cp "$ROOT"/config/*.example.yaml "$CONTENTS/Resources/config/"
 cp "$ROOT/config/templates/ats_resume.typ" "$CONTENTS/Resources/config/templates/"

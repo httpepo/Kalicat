@@ -50,9 +50,9 @@ struct ReleasesTests {
 
     @Test(arguments: [
         #"{"tag_name": "v1.3.0", "assets": []}"#,
-        #"{"tag_name": "v1.3.0", "assets": [{"name": "Kalico-1.2.0.dmg"}]}"#,
-        #"{"tag_name": "nightly", "assets": [{"name": "Kalico-nightly.dmg"}]}"#,
-        #"{"tag_name": "1.3.0", "assets": [{"name": "Kalico-1.3.0.dmg"}]}"#,
+        #"{"tag_name": "v1.3.0", "assets": [{"name": "Kalicat-1.2.0.dmg"}]}"#,
+        #"{"tag_name": "nightly", "assets": [{"name": "Kalicat-nightly.dmg"}]}"#,
+        #"{"tag_name": "1.3.0", "assets": [{"name": "Kalicat-1.3.0.dmg"}]}"#,
     ])
     func aReleaseThatCannotBeDownloadedDoesNotCount(_ release: String) async throws {
         reply(release)
@@ -117,18 +117,18 @@ struct UpdateItemTests {
     @Test func anUpdateIsShownWhenNothingElseIs() throws {
         let items = try Attention.items(setup: nil, status: nil, update: update(), phrasing: phrasing())
 
-        #expect(items.map(\.title) == ["Kalico 1.3.0 está disponível"])
+        #expect(items.map(\.title) == ["Kalicat 1.3.0 está disponível"])
     }
 
     @Test func theItemSaysWhatHappens() throws {
         let failure = UpdateError(.download, "The network connection was lost.")
         let failed = try Attention(update(.failed(failure)))
 
-        #expect(try Attention(update(.downloading(fraction: 0.421))).title == "Baixando o Kalico 1.3.0")
+        #expect(try Attention(update(.downloading(fraction: 0.421))).title == "Baixando o Kalicat 1.3.0")
         #expect(try Attention(update(.downloading(fraction: 0.421))).detail.hasPrefix("42"))
-        #expect(try Attention(update(.installing)).title == "Instalando o Kalico 1.3.0")
-        #expect(try Attention(update(.installed)).title == "Kalico 1.3.0 está instalado")
-        #expect(failed.title == "Não foi possível instalar o Kalico 1.3.0")
+        #expect(try Attention(update(.installing)).title == "Instalando o Kalicat 1.3.0")
+        #expect(try Attention(update(.installed)).title == "Kalicat 1.3.0 está instalado")
+        #expect(failed.title == "Não foi possível instalar o Kalicat 1.3.0")
         #expect(failed.detail == "O download não terminou. Confira sua conexão e tente de novo.")
         #expect(failed.engineMessage == "The network connection was lost.")
     }

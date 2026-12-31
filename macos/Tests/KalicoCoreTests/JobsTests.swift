@@ -86,10 +86,10 @@ struct JobCommandTextTests {
 
         #expect(one.question == "Você já se candidatou a esta vaga?")
         #expect(try one.warning(cooldownDays: 90, phrasing())
-            == "O Kalico não vai enviar currículo para Vela Robotics nos próximos 90 dias. A vaga sai desta lista.")
+            == "O Kalicat não vai enviar currículo para Vela Robotics nos próximos 90 dias. A vaga sai desta lista.")
         #expect(two.question == "Você já se candidatou a estas 2 vagas?")
         #expect(try two.warning(cooldownDays: 120, phrasing())
-            == "O Kalico não vai enviar currículo para Vela Robotics e Cedar Bank nos próximos 120 dias. "
+            == "O Kalicat não vai enviar currículo para Vela Robotics e Cedar Bank nos próximos 120 dias. "
             + "As vagas saem desta lista.")
     }
 

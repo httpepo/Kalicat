@@ -46,7 +46,7 @@ struct HealthCard: View {
                     Button("Pausar envios", systemImage: "pause.fill") { perform(.pause) }
                 }
             }
-            Toggle("Kalico ligado", isOn: Binding(
+            Toggle("Kalicat ligado", isOn: Binding(
                 get: { health.isOn },
                 set: { isOn in
                     if isOn {
@@ -58,7 +58,7 @@ struct HealthCard: View {
             ))
             .toggleStyle(.switch)
             .labelsHidden()
-            .confirmationDialog("Ligar o Kalico?", isPresented: $isConfirming) {
+            .confirmationDialog("Ligar o Kalicat?", isPresented: $isConfirming) {
                 Button("Ligar") { perform(.turnOn) }
                 Button("Cancelar", role: .cancel) {}
             } message: {

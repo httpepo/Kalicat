@@ -12,7 +12,7 @@ struct KalicoApp: App {
     }
 
     var body: some Scene {
-        Window("Kalico", id: "main") {
+        Window("Kalicat", id: "main") {
             RootView(model: model)
                 .frame(minWidth: 900, minHeight: 480)
                 .followsUpdates(model)

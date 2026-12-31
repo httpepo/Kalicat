@@ -53,7 +53,7 @@ struct CardInspector: View {
                 } header: {
                     Text("Resposta da empresa")
                 } footer: {
-                    Text("A mensagem está no e-mail do Kalico. Se ele entendeu errado, mude a etapa.")
+                    Text("A mensagem está no e-mail do Kalicat. Se ele entendeu errado, mude a etapa.")
                 }
             }
             Section("Anotação") {
@@ -78,7 +78,7 @@ struct CardInspector: View {
                             Button("Remover", role: .destructive) { board.remove(card) }
                             Button("Cancelar", role: .cancel) {}
                         } message: {
-                            Text("O Kalico esquece essa candidatura e pode enviar seu currículo para essa empresa.")
+                            Text("O Kalicat esquece essa candidatura e pode enviar seu currículo para essa empresa.")
                         }
                 }
             }

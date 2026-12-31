@@ -160,6 +160,6 @@ another job or another company.`, a.Company, a.Title, m.From, m.Subject, m.Text)
 
 func (r *ReplyReader) alert(ctx context.Context, a db.Application, kind job.ReplyKind, m mail.Message) {
 	r.Notify(context.WithoutCancel(ctx), "", fmt.Sprintf("%s %s — %s", a.Company, replyNews[kind], a.Title), fmt.Sprintf(
-		"From: %s\nSubject: %s\n\nThe message is in the mailbox. If Kalico read it wrong, put the card where it belongs:\n"+
+		"From: %s\nSubject: %s\n\nThe message is in the mailbox. If Kalicat read it wrong, put the card where it belongs:\n"+
 			"./bin/job-engine applications move %d <sent|confirmed|interview|offer|closed>\n", m.From, m.Subject, a.ID))
 }

@@ -14,9 +14,9 @@ struct WelcomeView: View {
                 .frame(width: 88, height: 88)
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
-                Text("Boas-vindas ao Kalico")
+                Text("Boas-vindas ao Kalicat")
                     .font(.largeTitle.weight(.semibold))
-                Text("O Kalico busca vagas e envia seu currículo.\nPara começar, ele precisa dos seus dados.")
+                Text("O Kalicat busca vagas e envia seu currículo.\nPara começar, ele precisa dos seus dados.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -32,7 +32,7 @@ struct WelcomeView: View {
                 }
                 CardRow(
                     symbol: "folder.badge.questionmark", color: .accentColor, title: "Escolher outra pasta",
-                    detail: "Uma pasta do Kalico, com config e data dentro.", note: {},
+                    detail: "Uma pasta do Kalicat, com config e data dentro.", note: {},
                 ) {
                     Button("Escolher…") { isChoosingFolder = true }
                 }

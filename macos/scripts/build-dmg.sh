@@ -4,7 +4,7 @@ set -euo pipefail
 MACOS="${0:A:h:h}"
 ROOT="${MACOS:h}"
 TAG="$(git -C "$ROOT" describe --tags --always)"
-RELEASE="$MACOS/build/Kalico-${TAG#v}.dmg"
+RELEASE="$MACOS/build/Kalicat-${TAG#v}.dmg"
 IDENTITIES="$(security find-identity -v -p codesigning)"
 IDENTITY="$(awk '/"Developer ID Application: / { print $2; exit }' <<< "$IDENTITIES")"
 PROFILE="${KALICO_NOTARY_PROFILE:-}"
@@ -32,7 +32,7 @@ STAGING="$WORK/staging"
 MOUNT="${WORK:A}/mount"
 DMG="$WORK/${RELEASE:t}"
 cleanup() {
-  if [[ -d "$MOUNT/Kalico.app" ]]; then
+  if [[ -d "$MOUNT/Kalicat.app" ]]; then
     diskutil eject force "$MOUNT"
   fi
   rm -rf "$WORK"
@@ -45,18 +45,18 @@ rm -f "$RELEASE"
 
 "$MACOS/scripts/build-app.sh"
 
-ditto "$MACOS/build/Kalico.app" "$STAGING/Kalico.app"
+ditto "$MACOS/build/Kalicat.app" "$STAGING/Kalicat.app"
 ln -s /Applications "$STAGING/Applications"
-diskutil image create from --format UDZO --volumeName Kalico "$STAGING" "$DMG"
+diskutil image create from --format UDZO --volumeName Kalicat "$STAGING" "$DMG"
 codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$DMG"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 
 diskutil image attach --readOnly --nobrowse --mountPoint "$MOUNT" "$DMG"
-codesign --verify --deep --strict --verbose=2 "$MOUNT/Kalico.app"
-spctl --assess --type execute --verbose=2 "$MOUNT/Kalico.app"
-ENGINE_VERSION="$("$MOUNT/Kalico.app/Contents/Helpers/job-engine" --version)"
+codesign --verify --deep --strict --verbose=2 "$MOUNT/Kalicat.app"
+spctl --assess --type execute --verbose=2 "$MOUNT/Kalicat.app"
+ENGINE_VERSION="$("$MOUNT/Kalicat.app/Contents/Helpers/job-engine" --version)"
 if [[ "$ENGINE_VERSION" != *" $TAG" ]]; then
   stop "the engine in ${DMG:t} is not $TAG: $ENGINE_VERSION"
 fi

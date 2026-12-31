@@ -68,7 +68,7 @@ public struct Releases: Sendable {
     }
 
     private static func imageName(_ version: AppVersion) -> String {
-        "Kalico-\(version).dmg"
+        "Kalicat-\(version).dmg"
     }
 
     private static func url(_ address: String) throws(URLError) -> URL {

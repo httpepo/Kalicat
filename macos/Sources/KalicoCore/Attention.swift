@@ -85,7 +85,7 @@ extension Attention {
     private static func setupItem(_ subject: SetupCheck.Subject, message: String) -> Attention {
         let (title, detail, fix): (String, String, Fix?) = switch subject {
         case .engine:
-            ("Corrija os ajustes do Kalico", "Sem ajustes válidos, o Kalico não funciona.", .edit(.engine))
+            ("Corrija os ajustes do Kalicat", "Sem ajustes válidos, o Kalicat não funciona.", .edit(.engine))
         case .profileRules:
             ("Corrija as regras de busca", "Sem regras válidas, a busca de vagas não funciona.",
              .edit(.profileRules))
@@ -96,9 +96,9 @@ extension Attention {
             ("Complete ou corrija as respostas prontas", "Elas preenchem os formulários. Sem elas, nada é enviado.",
              .edit(.qaMemory))
         case .model:
-            ("A inteligência artificial não está pronta", "O Kalico usa o oMLX para avaliar as vagas.", .openModelApp)
+            ("A inteligência artificial não está pronta", "O Kalicat usa o oMLX para avaliar as vagas.", .openModelApp)
         case .mailbox:
-            ("O e-mail do Kalico não está pronto",
+            ("O e-mail do Kalicat não está pronto",
              "Ele envia candidaturas por e-mail e recebe os códigos dos formulários e as respostas das empresas.",
              .edit(.engine))
         case .typst:
@@ -106,12 +106,12 @@ extension Attention {
         case .pdftotext:
             ("Falta o pdftotext", "Ele confere o PDF do currículo. No Terminal, use brew install poppler.", nil)
         case .visa:
-            ("Falta a lista de empresas que patrocinam visto", "Sem ela, o Kalico pode perder vagas com visto.",
+            ("Falta a lista de empresas que patrocinam visto", "Sem ela, o Kalicat pode perder vagas com visto.",
              nil)
         case .database:
-            ("O histórico não abriu", "O Kalico não consegue ler as vagas e os envios.", nil)
+            ("O histórico não abriu", "O Kalicat não consegue ler as vagas e os envios.", nil)
         case .data, .boards, .esco, .pandoc, .browser, .reranker:
-            ("Uma verificação encontrou um problema", "O Kalico pode não funcionar direito.", nil)
+            ("Uma verificação encontrou um problema", "O Kalicat pode não funcionar direito.", nil)
         }
         return Attention(
             id: .check(subject), severity: .problem, title: title, detail: detail, engineMessage: message, fix: fix,
@@ -131,7 +131,7 @@ extension Attention {
         return Attention(
             id: .lastSearch, severity: .problem,
             title: onlyRepliesFailed ? "Não foi possível ler as respostas das empresas" : "A última busca teve um erro",
-            detail: "O Kalico tenta de novo na próxima busca.", engineMessage: error,
+            detail: "O Kalicat tenta de novo na próxima busca.", engineMessage: error,
         )
     }
 
@@ -162,7 +162,7 @@ extension Attention {
             return Attention(
                 id: .pausedSite(breaker.adapter), severity: .warning,
                 title: "Envios pelo \(Phrasing.site(breaker.adapter)) em pausa",
-                detail: "\(failures). O Kalico tenta de novo \(retry).", engineMessage: breaker.lastError,
+                detail: "\(failures). O Kalicat tenta de novo \(retry).", engineMessage: breaker.lastError,
             )
         }
     }
@@ -184,7 +184,7 @@ extension Attention {
         return Attention(
             id: .refusedSources, severity: .notice,
             title: refused.count == 1 ? "\(names) recusou pedidos" : "\(names) recusaram pedidos",
-            detail: "Muitas buscas seguidas. O Kalico espera e volta sozinho.",
+            detail: "Muitas buscas seguidas. O Kalicat espera e volta sozinho.",
         )
     }
 
@@ -193,7 +193,7 @@ extension Attention {
         guard !failed.isEmpty else { return nil }
         return Attention(
             id: .failedSources, severity: .notice, title: "A busca falhou em \(phrasing.sites(failed.map(\.source)))",
-            detail: "O Kalico tenta de novo na próxima busca.",
+            detail: "O Kalicat tenta de novo na próxima busca.",
             engineMessage: failed.count == 1 ? failed.first?.error : nil,
         )
     }

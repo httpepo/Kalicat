@@ -96,7 +96,7 @@ public final class UpdateModel {
         do throws(UpdateError) {
             let folder = try app.makeWorkFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
-            let image = folder.appending(path: "Kalico.dmg")
+            let image = folder.appending(path: "Kalicat.dmg")
             try await download(version, to: image)
             guard !Task.isCancelled else { return }
             update?.step = .installing

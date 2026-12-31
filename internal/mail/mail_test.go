@@ -215,10 +215,13 @@ func TestSMTPSend(t *testing.T) {
 // The engine's own alerts land in the same mailbox and may quote the form's
 // "thank you for applying" or mention Greenhouse codes: never count them.
 func TestOwnAlertsAreIgnored(t *testing.T) {
-	alert := Message{From: "me@example.org", Subject: AlertPrefix + " Applied to Acme — iOS Engineer",
+	alert := Message{From: "me@example.org",
 		Text: "Result: confirmed on page: Thank you for applying to Acme! Greenhouse security code ABCD1234"}
-	if IsConfirmation(alert, "Acme") || IsCodeMail(alert) {
-		t.Error("an alert from the engine must not confirm an application or carry a code")
+	for _, prefix := range []string{"[Kalicat]", "[Kalico]"} {
+		alert.Subject = prefix + " Applied to Acme — iOS Engineer"
+		if IsConfirmation(alert, "Acme") || IsCodeMail(alert) {
+			t.Errorf("an alert that starts with %s must not confirm an application or carry a code", prefix)
+		}
 	}
 	real := alert
 	real.Subject = "Thank you for applying to Acme"

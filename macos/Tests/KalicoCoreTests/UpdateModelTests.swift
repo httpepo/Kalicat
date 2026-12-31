@@ -15,7 +15,7 @@ private struct Published {
 
     private init() async throws {
         let folder = try TemporaryFolder()
-        let app = try await FakeApp.make("v1.3.0", at: folder.url.appending(path: "Published/Kalico.app"))
+        let app = try await FakeApp.make("v1.3.0", at: folder.url.appending(path: "Published/Kalicat.app"))
         contents = try app.contents()
         image = try await app.image()
         withExtendedLifetime(folder) {}
@@ -34,7 +34,7 @@ struct UpdateModelTests {
     init() async throws {
         folder = try TemporaryFolder()
         gitHub = try await FakeGitHub()
-        installed = try await .make("v1.2.0", at: folder.url.appending(path: "Applications/Meu Kalico.app"))
+        installed = try await .make("v1.2.0", at: folder.url.appending(path: "Applications/Meu Kalicat.app"))
     }
 
     private func model(
@@ -231,7 +231,7 @@ struct UpdateModelTests {
 
     @Test func anImageWithAnotherAppIsRefused() async throws {
         let other = try await FakeApp.make(
-            "v1.3.0", identifier: "com.example.kalico", at: folder.url.appending(path: "Other/Kalico.app"),
+            "v1.3.0", identifier: "com.example.kalico", at: folder.url.appending(path: "Other/Kalicat.app"),
         )
         try await gitHub.publish("1.3.0", .reply(200, other.image()))
         let before = try installed.contents()
@@ -251,7 +251,7 @@ struct UpdateModelTests {
         let app = try InstalledApp(version: version("1.2.0"), url: installed.url, trust: .anySignedKalico)
         let work = try app.makeWorkFolder()
         defer { try? FileManager.default.removeItem(at: work) }
-        let image = work.appending(path: "Kalico.dmg")
+        let image = work.appending(path: "Kalicat.dmg")
         try await Published.version.value.image.write(to: image)
 
         try? await app.install(image, version: version(expected))

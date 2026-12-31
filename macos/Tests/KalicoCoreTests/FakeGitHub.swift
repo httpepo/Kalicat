@@ -48,7 +48,7 @@ final class FakeGitHub: Sendable {
     }
 
     func publish(_ version: String, _ image: Answer? = nil) throws {
-        let name = "Kalico-\(version).dmg"
+        let name = "Kalicat-\(version).dmg"
         let release = ["tag_name": "v\(version)", "assets": [["name": name]]] as [String: Any]
         try answer(Self.latest, .reply(200, JSONSerialization.data(withJSONObject: release)))
         if let image {

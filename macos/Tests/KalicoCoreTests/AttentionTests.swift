@@ -129,9 +129,9 @@ struct AttentionTests {
 
         #expect(tomorrow.title == "Envios pelo Ashby em pausa")
         #expect(tomorrow.detail
-            == "3 tentativas seguidas falharam. O Kalico tenta de novo amanhã, por volta de 12:00.")
+            == "3 tentativas seguidas falharam. O Kalicat tenta de novo amanhã, por volta de 12:00.")
         #expect(tomorrow.engineMessage == "no application form found on the page")
-        #expect(late.detail == "3 tentativas seguidas falharam. O Kalico tenta de novo no próximo envio.")
+        #expect(late.detail == "3 tentativas seguidas falharam. O Kalicat tenta de novo no próximo envio.")
     }
 
     @Test func aSiteThatStillWorksIsNotReported() throws {

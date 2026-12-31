@@ -42,7 +42,7 @@ extension BoardModel {
     public var cooldownWarning: String? {
         guard cooldownDays > 0 else { return nil }
         let wait = Phrasing.count(cooldownDays, "dia", "dias")
-        return "O Kalico não vai se candidatar a essa empresa por \(wait), contados da data do envio."
+        return "O Kalicat não vai se candidatar a essa empresa por \(wait), contados da data do envio."
     }
 
     public func summary(_ quota: EngineStatus.Quota?) -> String {

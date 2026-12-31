@@ -80,7 +80,7 @@ func (n *Notifier) deliver(ctx context.Context, subject, body string, attachment
 		if banner == nil {
 			banner = macBanner
 		}
-		if err := banner("Kalico", subject); err != nil {
+		if err := banner("Kalicat", subject); err != nil {
 			n.log().Warn("macOS notification not shown", "err", err)
 		}
 	}

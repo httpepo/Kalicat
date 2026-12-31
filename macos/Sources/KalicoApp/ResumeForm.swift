@@ -98,7 +98,7 @@ private struct SummaryForm: View {
         } header: {
             Text("Resumo")
         } footer: {
-            Text("Duas linhas bastam. O Kalico pode adaptar o texto a cada vaga, só com fatos deste currículo.")
+            Text("Duas linhas bastam. O Kalicat pode adaptar o texto a cada vaga, só com fatos deste currículo.")
         }
         Section {
             ItemRows(words: ItemWords(title: "Título", new: "Adicionar título"), list: draft.titles)
@@ -165,7 +165,7 @@ private struct ExperienceForm: View {
             } header: {
                 Text("O que você fez")
             } footer: {
-                Text("As habilidades ajudam o Kalico a escolher os itens que combinam com cada vaga.")
+                Text("As habilidades ajudam o Kalicat a escolher os itens que combinam com cada vaga.")
             }
         }
     }

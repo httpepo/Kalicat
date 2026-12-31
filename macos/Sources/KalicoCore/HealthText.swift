@@ -3,17 +3,17 @@ import Foundation
 extension Health {
     public var title: String {
         switch self {
-        case .off: "O Kalico está desligado"
-        case .elsewhere: "O Kalico está ligado em outra pasta"
+        case .off: "O Kalicat está desligado"
+        case .elsewhere: "O Kalicat está ligado em outra pasta"
         case let .failed(stopped):
             switch stopped.map(\.name) {
             case [.collect]: "A busca de vagas parou"
             case [.apply]: "Os envios pararam"
-            default: "O Kalico parou"
+            default: "O Kalicat parou"
             }
-        case .restarting: "O Kalico está reiniciando"
+        case .restarting: "O Kalicat está reiniciando"
         case .paused: "Os envios estão pausados"
-        case .running: "O Kalico está funcionando"
+        case .running: "O Kalicat está funcionando"
         }
     }
 
@@ -41,8 +41,8 @@ extension Health {
             "Ele usa os dados de \(home.abbreviatedPath). Desligue e ligue de novo para usar os dados deste app."
         case let .failed(stopped):
             stopped.contains { $0.state == .off }
-                ? "Desligue e ligue o Kalico de novo."
-                : "O Kalico tenta de novo sozinho em alguns minutos."
+                ? "Desligue e ligue o Kalicat de novo."
+                : "O Kalicat tenta de novo sozinho em alguns minutos."
         case .restarting:
             "Ele volta sozinho em alguns minutos."
         case let .paused(since):
