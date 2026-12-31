@@ -118,12 +118,13 @@ private struct SwitchCard: View {
 
     var body: some View {
         let headline = Headline(model)
+        let texts = texts ?? (headline.title, headline.summary)
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(model.health?.switchTitle ?? headline.title)
+                Text(texts.title)
                     .lettering(.title)
                     .foregroundStyle(.title)
-                Text(detail ?? headline.summary)
+                Text(texts.detail)
                     .lettering(.body)
                     .foregroundStyle(.textSecondary)
                 if let message = headline.engineMessage {
@@ -148,9 +149,9 @@ private struct SwitchCard: View {
         .asks($question)
     }
 
-    private var detail: String? {
+    private var texts: (title: String, detail: String)? {
         guard let status = model.status, let health = model.health, model.statusError == nil else { return nil }
-        return health.switchDetail(status, applicationsPerDay: limit(status), Phrasing())
+        return (health.switchTitle, health.switchDetail(status, applicationsPerDay: limit(status), Phrasing()))
     }
 
     private var isOn: Binding<Bool> {
