@@ -17,7 +17,12 @@ struct UpdateRow: View {
             }
         } action: {
             switch update.step {
-            case .available: Button("Atualizar", action: updates.start)
+            case .available:
+                if let command = update.channel.command {
+                    CopyButton(title: "Copiar comando", text: command)
+                } else {
+                    Button("Atualizar", action: updates.start)
+                }
             case .downloading: Button("Cancelar", action: updates.cancel)
             case .installing: SearchingLabel("Aguarde…")
             case .installed: Button("Sair e abrir", action: updates.quitAndOpen)
@@ -59,10 +64,17 @@ private struct UpdateFollower: ViewModifier {
     }
 
     private var offer: Question? {
-        guard let answer = updates.answer, case .found = answer else { return nil }
-        return Question(title: answer.title, message: answer.message, answer: "Atualizar") {
-            model.screen = .status
-            updates.start()
+        guard let answer = updates.answer, case let .found(update) = answer else { return nil }
+        return switch update.channel {
+        case .app:
+            Question(title: answer.title, message: answer.message, answer: "Atualizar") {
+                model.screen = .status
+                updates.start()
+            }
+        case .homebrew:
+            Question(title: answer.title, message: answer.message, answer: "Ver o comando") {
+                model.settingsPage = .updates
+            }
         }
     }
 }
