@@ -292,8 +292,8 @@ func TestCVSaveSeesAnEditMadeMeanwhile(t *testing.T) {
 	resume := cvProject(t)
 	report := shownCV(t)
 	report.CV.Personal.Phone = "+55 11 91111-1111"
-	defer func() { renameCV = os.Rename }()
-	renameCV = func(from, to string) error {
+	defer func() { renameFile = os.Rename }()
+	renameFile = func(from, to string) error {
 		writeCV(t, resume+"# By hand, during the save.\n")
 		return os.Rename(from, to)
 	}
@@ -311,7 +311,7 @@ func TestCVSaveInterruptedBeforeTheRename(t *testing.T) {
 	const crashed = 42
 	if dir := os.Getenv("KALICO_TEST_CV_CRASH"); dir != "" {
 		t.Chdir(dir)
-		renameCV = func(from, to string) error {
+		renameFile = func(from, to string) error {
 			if filepath.Base(to) == config.MasterCVFile {
 				os.Exit(crashed)
 			}
