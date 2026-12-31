@@ -13,7 +13,7 @@ struct JobDetail: View {
         DecisionCard(job: job, details: details, jobs: jobs, phrasing: phrasing)
         switch reading {
         case nil:
-            LateLabel(text: "Lendo a vaga…")
+            ReadingLabel()
         case let .success(details):
             if !details.description.isEmpty {
                 PostingText(text: details.description)
@@ -104,7 +104,7 @@ private struct DecisionCard: View {
                     .lettering(.name)
                     .foregroundStyle(.accentText)
                     .accessibilityAddTraits(.isHeader)
-                Text(job.explanation(details, cooldownDays: jobs.report?.cooldownDays ?? 0, phrasing))
+                Text(job.explanation(details, cooldownDays: jobs.cooldownDays, phrasing))
                     .lettering(.reading)
                     .foregroundStyle(.text)
                     .textSelection(.enabled)
@@ -173,12 +173,11 @@ private struct PostingText: View {
     }
 }
 
-private struct LateLabel: View {
-    let text: String
+private struct ReadingLabel: View {
     @State private var isLate = false
 
     var body: some View {
-        SearchingLabel(text)
+        SearchingLabel("Lendo a vaga…")
             .opacity(isLate ? 1 : 0)
             .task {
                 if (try? await Task.sleep(for: .milliseconds(600))) != nil {

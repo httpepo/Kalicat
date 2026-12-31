@@ -72,6 +72,10 @@ public final class JobsModel {
         report?.sections(of: group) ?? []
     }
 
+    public var cooldownDays: Int {
+        report?.cooldownDays ?? 0
+    }
+
     public var needsYouCount: Int {
         report?[.needsYou].count ?? 0
     }
@@ -107,7 +111,7 @@ public final class JobsModel {
     }
 
     public func toggle(_ job: FoundJob.ID) {
-        selection.toggle(job)
+        selection.toggle(job, in: rows.map(\.id))
     }
 
     public func extendSelection(to job: FoundJob.ID) {

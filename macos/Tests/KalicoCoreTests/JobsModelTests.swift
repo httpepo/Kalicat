@@ -164,6 +164,29 @@ struct JobsModelTests {
         #expect(model.selected.map(\.id) == [1, 3, 5, 6])
     }
 
+    @Test func removingARowLeavesTheCursorOnTheNextSelectedOne() async throws {
+        try await listMany()
+        model.select(1)
+        model.extendSelection(to: 4)
+        model.toggle(2)
+        #expect(model.position == 2)
+        model.toggle(4)
+        #expect(model.position == 2)
+        model.move(by: 1, extending: true)
+        #expect(model.selection.ids == [1, 3, 4])
+    }
+
+    @Test func theDetailsAreThoseOfTheOnlyJobLeftInTheSelection() async throws {
+        try await listMany()
+        model.toggle(5)
+        model.toggle(5)
+        await model.readDetails()
+
+        #expect(model.selected.map(\.id) == [1])
+        #expect(model.position == 0)
+        #expect(calls.dropFirst().first == "jobs show 1 --json")
+    }
+
     @Test func oneJobIsAlwaysSelected() async throws {
         try await listMany()
         model.toggle(1)

@@ -82,7 +82,7 @@ struct JobsView: View {
                 jobs.asking.map { command in
                     Question(
                         title: command.question,
-                        message: command.warning(cooldownDays: jobs.report?.cooldownDays ?? 0, Phrasing()),
+                        message: command.warning(cooldownDays: jobs.cooldownDays, Phrasing()),
                         answer: command.title,
                     ) {
                         Task {
