@@ -61,6 +61,7 @@ private struct ChipShape: ViewModifier {
 struct Tag: View {
     let text: String
     let symbol: String
+    var height: CGFloat = 20
 
     var body: some View {
         HStack(spacing: 4) {
@@ -70,7 +71,7 @@ struct Tag: View {
                 .lettering(.detail, .semibold)
         }
         .foregroundStyle(.textSecondary)
-        .chipShape(height: 20, margin: 8)
+        .chipShape(height: height, margin: 8)
     }
 }
 

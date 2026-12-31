@@ -3,41 +3,44 @@ import SwiftUI
 
 struct BoardColumns: View {
     private enum Metrics {
-        static let margin: CGFloat = 16
-        static let spacing: CGFloat = 12
+        static let leading: CGFloat = 16
+        static let trailing: CGFloat = 12
+        static let spacing: CGFloat = 8
         static let minimumWidth: CGFloat = 200
     }
 
     let board: BoardModel
     let phrasing: Phrasing
     @FocusState private var isFocused: Bool
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         let cards = Dictionary(grouping: board.cards, by: \.column)
-        ScrollViewReader { scroller in
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: Metrics.spacing) {
-                    ForEach(Board.Column.allCases) { column in
-                        BoardColumn(column: column, cards: cards[column] ?? [], board: board, phrasing: phrasing)
-                            .containerRelativeFrame(.horizontal) { width, _ in Self.columnWidth(in: width) }
+        GeometryReader { space in
+            ScrollViewReader { scroller in
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: Metrics.spacing) {
+                        ForEach(Board.Column.allCases) { column in
+                            BoardColumn(column: column, cards: cards[column] ?? [], board: board, phrasing: phrasing)
+                                .frame(width: columnWidth(in: space.size.width))
+                        }
                     }
+                    .padding(.leading, Metrics.leading)
+                    .padding(.trailing, Metrics.trailing)
                 }
-                .padding(Metrics.margin)
-            }
-            .contentShape(.rect)
-            .onTapGesture { board.select(nil) }
-            .focusable()
-            .focused($isFocused)
-            .focusEffectDisabled()
-            .onMoveCommand { direction in board.selectNext(.init(direction)) }
-            .onExitCommand { board.select(nil) }
-            .onChange(of: board.selection) {
-                isFocused = true
-                reveal(board.selectedCard, scroller)
-            }
-            .onChange(of: board.selectedCard?.column) { reveal(board.selectedCard, scroller) }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
-                reveal(board.selectedCard, scroller)
+                .contentShape(.rect)
+                .onTapGesture { board.select(nil) }
+                .focusable()
+                .focused($isFocused)
+                .focusEffectDisabled()
+                .onMoveCommand { direction in board.selectNext(.init(direction)) }
+                .onExitCommand { board.select(nil) }
+                .onChange(of: board.selection) {
+                    isFocused = true
+                    reveal(board.selectedCard, scroller)
+                }
+                .onChange(of: board.selectedCard?.column) { reveal(board.selectedCard, scroller) }
+                .onChange(of: space.size.width) { reveal(board.selectedCard, scroller) }
             }
         }
     }
@@ -49,10 +52,10 @@ struct BoardColumns: View {
         }
     }
 
-    private static func columnWidth(in width: CGFloat) -> CGFloat {
+    private func columnWidth(in width: CGFloat) -> CGFloat {
         let columns = CGFloat(Board.Column.allCases.count)
-        let available = width - 2 * Metrics.margin - (columns - 1) * Metrics.spacing
-        return max(available / columns, Metrics.minimumWidth)
+        let available = width - Metrics.leading - Metrics.trailing - (columns - 1) * Metrics.spacing
+        return max(available / columns, Metrics.minimumWidth * scale)
     }
 }
 
@@ -62,33 +65,20 @@ private struct BoardColumn: View {
     let board: BoardModel
     let phrasing: Phrasing
     @State private var isTargeted = false
+    @Environment(\.textScale) private var scale
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(column.color)
-                    .frame(width: 8, height: 8)
-                Text(column.title)
-                    .font(.headline)
-                if board.isLoaded {
-                    Text(cards.count, format: .number)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 4)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(board.isLoaded ? column.spokenTitle(cards.count) : column.title)
-            .accessibilityAddTraits(.isHeader)
+            title
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(cards) { card in
-                        BoardCard(card: card, board: board, phrasing: phrasing)
-                            .onTapGesture { board.select(card.id) }
+                        BoardCard(card: card, isOpen: board.selection == card.id, phrasing: phrasing)
+                            .onTapGesture { toggle(card) }
                             .draggable(DraggedCard(card))
                             .dragConfiguration(DragConfiguration(allowMove: true))
-                            .accessibilityAction { board.select(card.id) }
+                            .accessibilityAction { toggle(card) }
                             .accessibilityActions {
                                 ForEach(Board.Column.allCases.filter { $0 != card.column }) { target in
                                     Button("Mover para \(target.title)") { board.move(card.id, to: target) }
@@ -96,105 +86,61 @@ private struct BoardColumn: View {
                             }
                     }
                 }
+                .padding(1)
+                .padding(.bottom, 15)
             }
             .scrollIndicators(.never)
+            .padding(-1)
         }
-        .padding(10)
+        .padding(.horizontal, 4)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(
-            isTargeted ? AnyShapeStyle(column.color.opacity(0.14)) : AnyShapeStyle(.quaternary.opacity(0.35)),
-            in: .rect(cornerRadius: 14),
-        )
+        .background { shape.fill(isTargeted ? AnyShapeStyle(.accentSoft) : AnyShapeStyle(.clear)) }
+        .overlay {
+            if isTargeted {
+                shape.strokeBorder(.accentLine, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            }
+        }
         .dropDestination(for: DraggedCard.self) { dragged, _ in
             board.drop(dragged, on: column)
         } isTargeted: { isTargeted = $0 }
         .dropConfiguration { _ in DropConfiguration(operation: .move) }
     }
-}
 
-private struct BoardCard: View {
-    let card: Board.Card
-    let board: BoardModel
-    let phrasing: Phrasing
-
-    var body: some View {
-        let isSelected = board.selection == card.id
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Monogram(name: card.company)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(card.company)
-                        .font(.callout.weight(.semibold))
-                    Text(card.title)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
+    private var title: some View {
+        HStack(spacing: 10) {
+            Eye(mood: column.mood)
+                .frame(width: 28, height: 28)
+            Text(column.title)
+                .lettering(.column)
+                .foregroundStyle(.title)
+            if board.isLoaded {
+                Text(cards.count, format: .number)
+                    .lettering(.support)
+                    .monospacedDigit()
+                    .foregroundStyle(.textMuted)
             }
-            if let tag = card.tag {
-                HStack(spacing: 4) {
-                    Image(systemName: "hourglass.bottomhalf.filled")
-                    Text(tag)
-                }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(.quaternary, in: .capsule)
-            }
-            if let note = card.note {
-                Text(note)
-                    .font(.caption)
-                    .lineLimit(2)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 6))
-            }
-            if let reply = card.reply {
-                HStack(spacing: 4) {
-                    Image(systemName: "envelope")
-                    Text(reply.kind.title)
-                    Spacer()
-                    Text(phrasing.ago(reply.receivedAt))
-                }
-                .font(.caption)
-                .lineLimit(1)
-            }
-            HStack(spacing: 4) {
-                Image(systemName: card.isByHand ? "hand.raised" : "paperplane")
-                Text(card.channelName)
-                Spacer()
-                Text(phrasing.ago(card.appliedAt))
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
         }
-        .padding(10)
-        .background(.background, in: .rect(cornerRadius: 10))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(
-                    isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isSelected ? 2 : 1,
-                )
-        }
-        .contentShape(.rect)
+        .lineLimit(1)
+        .padding(.horizontal, 4)
+        .frame(minHeight: 46 * scale)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(card.company), \(card.title)")
-        .accessibilityValue(card.spokenState)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel(board.isLoaded ? column.spokenTitle(cards.count) : column.title)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func toggle(_ card: Board.Card) {
+        board.select(board.selection == card.id ? nil : card.id)
     }
 }
 
 extension Board.Column {
-    fileprivate var color: Color {
+    var mood: EyeMood {
         switch self {
-        case .sent: .blue
-        case .confirmed: .teal
-        case .interview: .orange
-        case .offer: .green
-        case .closed: .gray
+        case .sent: .open(0.24)
+        case .confirmed: .open(0.48)
+        case .interview: .open(0.74)
+        case .offer: .open(1)
+        case .closed: .asleep
         }
     }
 }

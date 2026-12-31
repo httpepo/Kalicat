@@ -4,9 +4,11 @@ struct Monogram: View {
     let name: String
     var size: CGFloat = 26
     var isOnGlow = false
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         let inks = isOnGlow ? (fill: Ink.onAccent, letter: Ink.onAccentMark) : Ink.monograms[place]
+        let size = size * scale
         Text(name.prefix(1).uppercased())
             .font(.system(size: size / 2, weight: .bold, design: .rounded))
             .foregroundStyle(inks.letter)
