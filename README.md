@@ -89,11 +89,13 @@ only that copy counts: editing `config/` here no longer changes what the app doe
 
 **If you used the app when it was called Kalico**, move `Kalicat.app` to `/Applications` and open it.
 Your data is already there. If Kalico was on, its two agents still run the engine inside `Kalico.app`,
-and Status says so: turn Kalicat off and on again there, and only then delete `Kalico.app`.
+and Status says so: turn Kalicat off and on again there, and only then delete `Kalico.app`. Do it before
+you turn a place off in Configurações > Busca, because the old engine stops at a rule like that.
 
-**The first launch** asks, in five steps, where your resume is, for the oMLX key and model, for the
-engine's mailbox, what jobs you look for and whether to turn it on. It copies the data from this
-folder, from another one, or starts from the examples, and never changes the folder it copied from.
+**The first launch**, while that folder has no resume, asks in five steps where your resume is, for the
+oMLX key and model, for the engine's mailbox, what jobs you look for and whether to turn it on. It
+copies the data from this folder, from another one, or starts from the examples, and never changes the
+folder it copied from.
 
 **The eye of the cat** shows how the engine is on every screen: open while it works, looking around
 during a search, half closed while applications are paused, red after an error, closed when it is off.
