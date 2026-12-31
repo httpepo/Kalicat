@@ -306,3 +306,10 @@ After that, the workflow of the tap reads each new release and updates the cask.
 Turn Kalicat off in the app before `brew uninstall --cask kalicat`, because Homebrew does not remove its two
 LaunchAgents. With `--zap`, Homebrew also removes the preferences of the app. Your resume, your settings and the
 history stay in `~/Library/Application Support/Kalico`.
+
+## License
+
+Kalicat is free software under the [GNU General Public License v3.0](LICENSE). You can use, study, share and
+change it. A changed version that you distribute must stay under the same license and come with its source code.
+The Gabarito font keeps its own license, the SIL Open Font License 1.1, in
+[macos/Bundle/Fonts/OFL.txt](macos/Bundle/Fonts/OFL.txt).
