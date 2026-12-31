@@ -80,6 +80,10 @@ struct Keycaps: View {
     @Environment(\.textScale) private var scale
 
     init(_ keys: String...) {
+        self.init(keys)
+    }
+
+    init(_ keys: [String]) {
         self.keys = keys
     }
 

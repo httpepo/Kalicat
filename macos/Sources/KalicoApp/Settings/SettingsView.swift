@@ -23,7 +23,8 @@ struct SettingsView: View {
             case .look: LookPage()
             case .model: ModelPage(model: model)
             case .access: AccessPage(model: model)
-            case .accessibility, .updates: SettingsColumn(page: page) {}
+            case .accessibility: AccessibilityPage()
+            case .updates: SettingsColumn(page: page) {}
             }
         }
         .navigationTitle(page.title)
