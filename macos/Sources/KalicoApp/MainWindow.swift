@@ -73,6 +73,7 @@ struct MainWindow: View {
             appDelegate.resume = resume
         }
         .onChange(of: model.screen) { board.finishNote() }
+        .onChange(of: model.settingsPage) { board.finishNote() }
         .savesResumeBeforeClosing(resume, model: model)
         .task(id: model.databaseStamp) {
             if model.databaseStamp != nil {
