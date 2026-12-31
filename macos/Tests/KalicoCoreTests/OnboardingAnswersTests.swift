@@ -94,6 +94,24 @@ struct OnboardingAnswersTests {
         #expect(answers.server == .open)
     }
 
+    @Test func aKeyThatOMLXRefusesStaysInTheFieldAndSaysSo() async throws {
+        try fake.settings(hasKey: true)
+        try fake.models(.ready)
+        try fake.refuse("secret-set", "\(EngineError.keyRefusal): API key required")
+        let answers = try await answers()
+        await answers.checkModel()
+        answers.key = "omlx-key"
+        await answers.storeKey()
+
+        #expect(answers.keyState == .refused)
+        #expect(answers.key == "omlx-key")
+        answers.key = ""
+        #expect(answers.keyState == .stored)
+
+        let engine = Golden.repository.appending(path: "internal/cli/secret.go")
+        #expect(try String(contentsOf: engine, encoding: .utf8).contains("\"\(EngineError.keyRefusal): %s\""))
+    }
+
     @Test func aKeyStoredDuringACheckIsNotLost() async throws {
         try fake.settings(hasKey: false)
         try fake.models(.unauthorized)

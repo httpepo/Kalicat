@@ -34,6 +34,14 @@ extension EngineClient {
     }
 }
 
+extension EngineError {
+    static let keyRefusal = "oMLX refused this key"
+
+    public var isKeyRefusal: Bool {
+        if case let .failed(_, output) = self { output.contains(Self.keyRefusal) } else { false }
+    }
+}
+
 @MainActor
 @Observable
 public final class ModelConnection {

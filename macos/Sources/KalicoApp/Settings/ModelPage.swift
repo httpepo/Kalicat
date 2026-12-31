@@ -210,15 +210,13 @@ private struct KeyRow: View {
         guard canStore else { return }
         Task {
             guard await server.store(key: key) else {
-                problem = ("A chave não foi guardada.", server.error?.explanation)
+                problem = server.error?.isKeyRefusal == true
+                    ? ("O oMLX recusou essa chave. Copie de novo da tela Security.", nil)
+                    : ("A chave não foi guardada.", server.error?.explanation)
                 await server.check()
                 return
             }
-            if server.list?.state == .unauthorized {
-                problem = ("O oMLX recusou essa chave. Copie de novo da tela Security.", nil)
-            } else {
-                close()
-            }
+            close()
             await settings.refresh()
             await model.reload()
         }

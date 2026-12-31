@@ -106,7 +106,7 @@ public final class OnboardingAnswers {
 
     public var keyState: Key {
         if let keyRefusal, keyRefusal.key == key {
-            return .failed(keyRefusal.error)
+            return keyRefusal.error.isKeyRefusal ? .refused : .failed(keyRefusal.error)
         }
         return switch connection.list?.state {
         case .ready: hasKey ? .stored : .unneeded
