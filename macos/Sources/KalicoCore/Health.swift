@@ -5,7 +5,7 @@ public enum Health: Equatable, Sendable {
     case elsewhere(home: URL)
     case failed(stopped: [EngineStatus.Agent])
     case restarting
-    case paused(since: Date)
+    case paused
     case running
 
     public init(_ status: EngineStatus, home: URL) {
@@ -24,8 +24,8 @@ public enum Health: Equatable, Sendable {
             self = .failed(stopped: stopped)
         } else if agents.contains(where: { $0.state == .restarting }) {
             self = .restarting
-        } else if let since = status.pausedSince {
-            self = .paused(since: since)
+        } else if status.isPaused {
+            self = .paused
         } else {
             self = .running
         }

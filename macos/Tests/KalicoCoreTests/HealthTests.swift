@@ -20,9 +20,7 @@ struct HealthTests {
     }
 
     @Test func aPauseShowsOnlyWhileKalicoIsOn() throws {
-        let since = try date("2026-12-13T17:00:00Z")
-
-        #expect(try health(bothRunning, paused: true) == .paused(since: since))
+        #expect(try health(bothRunning, paused: true) == .paused)
         #expect(try health(bothOff, paused: true) == .off)
     }
 
