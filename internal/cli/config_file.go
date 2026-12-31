@@ -68,23 +68,15 @@ func editEngine(dir string, change func(*config.Engine) error) error {
 		return err
 	}
 	defer file.close()
-	edited, err := config.EditEngine(file.data, change)
+	edited, eng, err := config.EditEngine(file.data, change)
 	if err != nil || bytes.Equal(edited, file.data) {
 		return err
 	}
-	history, err := configHistory(dir)
-	if err != nil {
-		return err
-	}
-	return file.replace(edited, history)
+	return file.replace(edited, configHistory(eng))
 }
 
-func configHistory(dir string) (string, error) {
-	eng, err := config.LoadEngine(filepath.Join(dir, config.EngineFile))
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(eng.Paths.DataDir, "config_history"), nil
+func configHistory(eng *config.Engine) string {
+	return filepath.Join(eng.Paths.DataDir, "config_history")
 }
 
 func (f *configFile) replace(edited []byte, history string) error {

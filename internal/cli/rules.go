@@ -313,7 +313,7 @@ func saveRules(g *globals, in io.Reader) error {
 		return err
 	}
 	defer file.close()
-	history, err := configHistory(g.configDir)
+	eng, err := config.LoadEngine(filepath.Join(g.configDir, config.EngineFile))
 	if err != nil {
 		return err
 	}
@@ -329,7 +329,7 @@ func saveRules(g *globals, in io.Reader) error {
 	if err != nil || bytes.Equal(edited, file.data) {
 		return err
 	}
-	return file.replace(edited, history)
+	return file.replace(edited, configHistory(eng))
 }
 
 func switchPlaces(r *config.ProfileRules, places []place, example *config.ProfileRules, resumeCity config.OnsiteCity) error {

@@ -112,13 +112,14 @@ func (e *Engine) Set(pair string) error {
 	return fmt.Errorf("%q is not a setting that can be changed here", key)
 }
 
-func EditEngine(data []byte, change func(*Engine) error) ([]byte, error) {
+func EditEngine(data []byte, change func(*Engine) error) ([]byte, *Engine, error) {
 	edited, err := editYAML(EngineFile, data, change)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if _, err := parseEngine(EngineFile, edited); err != nil {
-		return nil, err
+	after, err := parseEngine(EngineFile, edited)
+	if err != nil {
+		return nil, nil, err
 	}
-	return edited, nil
+	return edited, after, nil
 }

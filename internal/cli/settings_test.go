@@ -180,6 +180,23 @@ func TestSettingsSetKeepsTheFileOfBeforeTheFirstChange(t *testing.T) {
 	}
 }
 
+func TestSettingsSetRepairsAFileTheEngineRefuses(t *testing.T) {
+	dir, engine := settingsProject(t)
+	path := filepath.Join(dir, settingsFile)
+	broken := strings.Replace(engine, "min_interval_minutes: 20", "min_interval_minutes: 50", 1)
+	writeFile(t, path, broken, 0o640)
+	if _, _, err := runInput(t, dir, "", "settings", "set", "application.min_interval_minutes=20"); err != nil {
+		t.Fatal(err)
+	}
+	if got := cvText(t, path); got != engine {
+		t.Errorf("engine.yaml:\n%s", got)
+	}
+	copies, _ := filepath.Glob(filepath.Join(dir, "data", "config_history", "engine-*.yaml"))
+	if len(copies) != 1 || cvText(t, copies[0]) != broken {
+		t.Errorf("copies = %v, want the file of before", copies)
+	}
+}
+
 func TestSettingsSetToTheSameValueWritesNothing(t *testing.T) {
 	dir, engine := settingsProject(t)
 	path := filepath.Join(dir, settingsFile)

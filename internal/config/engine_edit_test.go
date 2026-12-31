@@ -28,7 +28,7 @@ application:
 
 func setAll(t *testing.T, source string, pairs ...string) (string, error) {
 	t.Helper()
-	edited, err := EditEngine([]byte(source), func(e *Engine) error {
+	edited, _, err := EditEngine([]byte(source), func(e *Engine) error {
 		for _, pair := range pairs {
 			if err := e.Set(pair); err != nil {
 				return err
