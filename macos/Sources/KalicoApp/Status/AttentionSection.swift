@@ -10,40 +10,30 @@ struct AttentionSection: View {
         let items = Attention.items(
             setup: model.setup, status: model.status, update: model.updates.update, phrasing: phrasing,
         )
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Precisa de atenção")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if model.isCheckingSetup {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel("Verificando")
-                }
-                Button("Verificar de novo") {
-                    Task { await model.reload() }
-                }
-                .disabled(model.isCheckingSetup)
-            }
-            ForEach(items) { item in
-                if item.id == .update, let update = model.updates.update {
-                    UpdateRow(update: update, updates: model.updates)
-                } else {
-                    CardRow(symbol: item.symbol, color: item.color, title: item.title, detail: item.detail) {
-                        if let message = item.engineMessage {
-                            EngineMessage(message)
-                        }
-                    } action: {
-                        if let fix = item.fix {
-                            FixButton(fix: fix, model: model)
+        StatusSection(title: "Precisa de atenção") {
+            VStack(spacing: 2) {
+                ForEach(items) { item in
+                    if item.id == .update, let update = model.updates.update {
+                        UpdateRow(update: update, updates: model.updates)
+                    } else {
+                        NoticeRow(kind: item.kind, symbol: item.symbol, title: item.title, detail: item.detail) {
+                            if let message = item.engineMessage {
+                                EngineMessage(message)
+                            }
+                        } action: {
+                            if let fix = item.fix {
+                                FixButton(fix: fix, model: model)
+                            }
                         }
                     }
                 }
             }
+            .padding(.horizontal, -12)
             if items.isEmpty {
                 Text(model.isUpToDate ? "Nada precisa de atenção." : "Verificando…")
-                    .foregroundStyle(.secondary)
+                    .lettering(.body)
+                    .foregroundStyle(.textSecondary)
+                    .padding(.vertical, 8)
             }
         }
     }
@@ -103,24 +93,23 @@ extension ConfigFile {
 }
 
 extension Attention {
-    var symbol: String {
-        switch id {
-        case .reply: "envelope.fill"
-        case .setup, .check, .lastSearch, .failedApplications: "exclamationmark.triangle.fill"
-        case .pausedSite: "pause.circle.fill"
-        case .review: "questionmark.circle.fill"
-        case .update: severity == .note ? "arrow.down.circle.fill" : "exclamationmark.triangle.fill"
-        case .refusedSources, .failedSources: "hourglass"
-        case .missingSkills: "doc.text.magnifyingglass"
+    var kind: Signal.Kind {
+        switch severity {
+        case .news: .news
+        case .problem: .problem
+        case .decision: .decision
+        case .note: .note
         }
     }
 
-    var color: Color {
-        switch severity {
-        case .news: .green
-        case .problem: .red
-        case .decision: .orange
-        case .note: id == .update ? .accentColor : .yellow
+    var symbol: String {
+        switch id {
+        case .reply: "envelope"
+        case .setup, .check, .lastSearch, .failedApplications: "exclamationmark.triangle"
+        case .review: "questionmark.circle"
+        case .update: severity == .note ? "arrow.down.circle" : "exclamationmark.triangle"
+        case .pausedSite, .refusedSources, .failedSources: "hourglass"
+        case .missingSkills: "doc.text.magnifyingglass"
         }
     }
 }

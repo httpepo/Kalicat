@@ -87,6 +87,15 @@ struct DayLineTests {
         #expect(line.spoken == "Linha de hoje: 0 envios e 0 buscas até 00:00")
     }
 
+    @Test func aDayWithoutAReportOnlyHasTheCurrentTime() throws {
+        let line = try DayLine(nil, nil, phrasing(at: "2026-12-13T15:36:00-03:00"))
+
+        #expect(line.now == 0.65)
+        #expect(line.marks.isEmpty)
+        #expect(line.searches.isEmpty)
+        #expect(line.spoken == "Linha de hoje até 15:36")
+    }
+
     @Test func theHoursAreTheOnesOfTheEngine() throws {
         let status = try quietStatus(["timezone": "Asia/Tokyo", "day": [
             "starts_at": "2026-12-14T00:00:00+09:00",

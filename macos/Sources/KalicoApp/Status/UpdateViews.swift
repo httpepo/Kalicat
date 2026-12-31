@@ -7,23 +7,23 @@ struct UpdateRow: View {
 
     var body: some View {
         let item = Attention(update)
-        CardRow(symbol: item.symbol, color: item.color, title: item.title, detail: item.detail) {
+        NoticeRow(kind: item.kind, symbol: item.symbol, title: item.title, detail: item.detail) {
             switch update.step {
-            case let .downloading(fraction): ProgressView(value: fraction)
-            case .installing: ProgressView().progressViewStyle(.linear)
+            case let .downloading(fraction):
+                GlowBar(fraction: fraction)
+                    .padding(.top, 8)
             case let .failed(error): EngineMessage(error.reason)
-            case .available, .installed: EmptyView()
+            case .available, .installing, .installed: EmptyView()
             }
         } action: {
             switch update.step {
             case .available: Button("Atualizar", action: updates.start)
             case .downloading: Button("Cancelar", action: updates.cancel)
-            case .installing: EmptyView()
+            case .installing: SearchingLabel("Aguarde…")
             case .installed: Button("Sair e abrir", action: updates.quitAndOpen)
             case .failed: Button("Tentar de novo", action: updates.start)
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -51,18 +51,30 @@ private struct UpdateFollower: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task { await updates.follow() }
-            .alert(
-                updates.answer?.title ?? "", isPresented: $updates.isShowingAnswer, presenting: updates.answer,
-                actions: { answer in
-                    if case .found = answer {
-                        Button("Atualizar") {
-                            model.screen = .status
-                            updates.start()
-                        }
-                        Button("Agora não", role: .cancel) {}
-                    }
-                },
-                message: { answer in Text(answer.message) },
-            )
+            .asks(Binding(
+                get: { offer },
+                set: { updates.isShowingAnswer = $0 != nil },
+            ))
+            .tells($updates.notice)
+    }
+
+    private var offer: Question? {
+        guard let answer = updates.answer, case .found = answer else { return nil }
+        return Question(title: answer.title, message: answer.message, answer: "Atualizar") {
+            model.screen = .status
+            updates.start()
+        }
+    }
+}
+
+extension UpdateModel {
+    fileprivate var notice: Notice? {
+        get {
+            switch answer {
+            case nil, .found: nil
+            case let answer?: Notice(title: answer.title, message: answer.message)
+            }
+        }
+        set { isShowingAnswer = newValue != nil }
     }
 }

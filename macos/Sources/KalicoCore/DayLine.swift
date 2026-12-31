@@ -16,9 +16,9 @@ public struct DayLine: Equatable, Sendable {
     public let searches: [Double]
     public let spoken: String
 
-    public init(_ status: EngineStatus, _ health: Health, _ phrasing: Phrasing) {
-        let sent = status.day.applications.filter { phrasing.isToday($0.at) }
-        let searches = status.day.searches.map(\.at).filter(phrasing.isToday)
+    public init(_ status: EngineStatus?, _ health: Health?, _ phrasing: Phrasing) {
+        let sent = status?.day.applications.filter { phrasing.isToday($0.at) } ?? []
+        let searches = status?.day.searches.map(\.at).filter(phrasing.isToday) ?? []
         var marks = sent.enumerated().map { place, application in
             let hour = phrasing.time(application.at)
             return Mark(
@@ -26,7 +26,7 @@ public struct DayLine: Equatable, Sendable {
                 detail: "Enviado às \(hour)", spoken: "\(application.company), às \(hour)",
             )
         }
-        if health == .running, let next = status.nextApplicationAt, next > phrasing.now, phrasing.isToday(next) {
+        if health == .running, let next = status?.nextApplicationAt, next > phrasing.now, phrasing.isToday(next) {
             let hour = phrasing.time(next)
             marks.append(Mark(
                 id: marks.count, fraction: phrasing.dayFraction(next), isNext: true, title: "Próximo envio",
@@ -38,8 +38,12 @@ public struct DayLine: Equatable, Sendable {
         nowText = "agora, \(hour)"
         self.marks = marks
         self.searches = searches.map(phrasing.dayFraction)
-        spoken = "Linha de hoje: \(Phrasing.count(sent.count, "envio", "envios")) e "
-            + "\(Phrasing.count(searches.count, "busca", "buscas")) até \(hour)"
+        spoken = if status == nil {
+            "Linha de hoje até \(hour)"
+        } else {
+            "Linha de hoje: \(Phrasing.count(sent.count, "envio", "envios")) e "
+                + "\(Phrasing.count(searches.count, "busca", "buscas")) até \(hour)"
+        }
     }
 
     public func mark(near fraction: Double, within reach: Double) -> Mark? {

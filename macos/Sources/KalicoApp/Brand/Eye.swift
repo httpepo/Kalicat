@@ -56,6 +56,7 @@ struct Eye: View {
     private struct Habit: Hashable {
         let mood: EyeMood
         let isStill: Bool
+        let isFollowing: Bool
     }
 
     let mood: EyeMood
@@ -97,12 +98,12 @@ struct Eye: View {
         .animation(.lid(0.55), value: pose)
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
-        .task(id: Habit(mood: mood, isStill: isStill)) { await live() }
+        .task(id: Habit(mood: mood, isStill: isStill, isFollowing: look != .zero)) { await live() }
     }
 
     private func live() async {
-        (glance, isBlinking) = (0, false)
-        guard !isStill else { return }
+        withAnimation(.easeOut(duration: 0.18)) { (glance, isBlinking) = (0, false) }
+        guard !isStill, look == .zero else { return }
         switch mood {
         case .working:
             await repeating {

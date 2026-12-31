@@ -39,21 +39,23 @@ extension ShapeStyle where Self == Glow {
 struct GlowBar: View {
     let fraction: Double
     var height: CGFloat = 6
+    var trackHeight: CGFloat?
 
     var body: some View {
         Capsule()
             .fill(.line)
-            .overlay {
-                LinearGradient(colors: [Glow.start, Glow.end], startPoint: .leading, endPoint: .trailing)
-                    .mask(alignment: .leading) {
-                        GeometryReader { track in
-                            Capsule().frame(width: track.size.width * min(max(fraction, 0), 1))
-                        }
-                    }
-            }
-            .clipShape(.capsule)
-            .overlay { Capsule().strokeBorder(.glowEdge) }
+            .frame(height: trackHeight ?? height)
             .frame(height: height)
+            .overlay {
+                GeometryReader { track in
+                    let done = track.size.width * min(max(fraction, 0), 1)
+                    LinearGradient(colors: [Glow.start, Glow.end], startPoint: .leading, endPoint: .trailing)
+                        .mask(alignment: .leading) { Capsule().frame(width: done) }
+                    Capsule()
+                        .strokeBorder(.glowEdge)
+                        .frame(width: done)
+                }
+            }
             .accessibilityRepresentation { ProgressView(value: fraction) }
     }
 }
