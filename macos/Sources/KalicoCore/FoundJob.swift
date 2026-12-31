@@ -48,7 +48,7 @@ public enum JobSection: CaseIterable, Sendable {
     }
 }
 
-public enum JobStep: Equatable, Sendable {
+public enum JobStep: Hashable, Sendable {
     case act(JobAction)
     case open
 }

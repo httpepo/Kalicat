@@ -106,6 +106,13 @@ extension [FoundJob] {
         return steps.allSatisfy { $0 == steps.first } ? steps.first ?? nil : nil
     }
 
+    public var steps: [JobStep] {
+        let main = mainStep
+        let canRequeue = contains { $0.actions.contains(.requeue) }
+        let all: [JobStep] = (canRequeue ? [.act(.requeue)] : []) + [.act(.markApplied), .open]
+        return (main.map { [$0] } ?? []) + all.filter { $0 != main }
+    }
+
     public var title: String {
         Phrasing.count(count, "vaga escolhida", "vagas escolhidas")
     }

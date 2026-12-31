@@ -148,7 +148,10 @@ private struct JobRow: View {
         let jobs: JobsModel
 
         var body: some View {
-            JobButtons(jobs: jobs, targets: jobs.selection.ids.contains(job.id) ? jobs.selected : [job])
+            let targets = jobs.selection.ids.contains(job.id) ? jobs.selected : [job]
+            ForEach(targets.steps, id: \.self) { step in
+                JobStepButton(step: step, targets: targets, jobs: jobs)
+            }
         }
     }
 

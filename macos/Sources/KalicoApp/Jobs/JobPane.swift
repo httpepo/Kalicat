@@ -72,9 +72,13 @@ struct JobControls: View {
     let hint: String?
 
     var body: some View {
+        let main = targets.mainStep
         VStack(alignment: .leading, spacing: 10) {
             FlowLayout(spacing: 8, lineSpacing: 8) {
-                JobButtons(jobs: jobs, targets: targets)
+                ForEach(targets.steps, id: \.self) { step in
+                    JobStepButton(step: step, targets: targets, jobs: jobs)
+                        .buttonStyle(.pill(step == main ? .primary : .secondary))
+                }
             }
             if let running = jobs.running {
                 SearchingLabel(running.progress)

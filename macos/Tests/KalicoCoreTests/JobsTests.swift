@@ -148,6 +148,18 @@ struct JobStepTests {
         #expect(several().mainStep == nil)
     }
 
+    @Test func theMainStepComesFirstAndNoneRepeats() throws {
+        let jobs = try jobs()
+        let steps = { (statuses: JobStatus...) in statuses.compactMap { jobs[$0] }.steps }
+
+        #expect(steps(.gapPartial) == [.act(.requeue), .act(.markApplied), .open])
+        #expect(steps(.rejected) == [.act(.requeue), .act(.markApplied), .open])
+        #expect(steps(.skippedTextareas) == [.open, .act(.requeue), .act(.markApplied)])
+        #expect(steps(.skippedCaptcha) == [.open, .act(.markApplied)])
+        #expect(steps(.queued) == [.act(.markApplied), .open])
+        #expect(steps(.gapPartial, .skippedCaptcha) == [.act(.requeue), .act(.markApplied), .open])
+    }
+
     @Test func severalJobsSayWhatWillNotWorkForAllOfThem() throws {
         let jobs = try jobs()
         let several = { (statuses: JobStatus...) in statuses.compactMap { jobs[$0] } }
