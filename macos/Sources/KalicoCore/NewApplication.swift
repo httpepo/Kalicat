@@ -19,6 +19,12 @@ public struct NewApplication: Equatable, Sendable {
         link.isBlank || EngineLinks.web(link).map { $0.scheme != "mailto" } ?? false
     }
 
+    public func linkProblem(isTyping: Bool) -> String? {
+        let start = link.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let canStillWork = isTyping && ["https://", "http://"].contains { $0.hasPrefix(start) }
+        return hasUsableLink || canStillWork ? nil : "O link precisa começar com https:// ou http://."
+    }
+
     func flags(now: Date = .now, calendar: Calendar = .current) -> [String] {
         var flags = ["--company", company, "--title", title]
         if !link.isBlank {

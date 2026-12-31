@@ -30,6 +30,7 @@ struct NoteEditor: View {
                 }
                 .padding(.vertical, 12)
                 .fieldBox(hasProblem: warning != nil)
+                .fixedSize(horizontal: false, vertical: true)
                 .focused($isFocused)
                 .onChange(of: isFocused) {
                     if !isFocused {

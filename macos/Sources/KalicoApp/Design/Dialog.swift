@@ -6,6 +6,7 @@ struct Dialog<Content: View, Buttons: View>: View {
     var width: CGFloat = 420
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -29,7 +30,7 @@ struct Dialog<Content: View, Buttons: View>: View {
             }
         }
         .padding(22)
-        .frame(width: width)
+        .frame(width: width * scale)
         .presentationBackground(.card)
     }
 }
