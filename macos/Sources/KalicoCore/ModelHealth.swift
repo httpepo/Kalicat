@@ -86,6 +86,11 @@ public struct ModelChoice: Equatable, Identifiable, Sendable {
 }
 
 extension EngineSettings.Model {
+    public static func isAddress(_ text: String) -> Bool {
+        guard let address = URLComponents(string: text), let host = address.host else { return false }
+        return ["http", "https"].contains(address.scheme?.lowercased()) && !host.isEmpty
+    }
+
     public var place: String {
         guard let address = URLComponents(string: baseUrl), let host = address.host else { return baseUrl }
         return address.port.map { "\(host):\($0)" } ?? host

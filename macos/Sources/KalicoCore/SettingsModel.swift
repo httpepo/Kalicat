@@ -12,8 +12,8 @@ public final class SettingsModel {
 
     private nonisolated static let log = Logger(subsystem: "com.jobengine.kalico", category: "engine")
 
-    private var saved: EngineSettings?
     private var pending: [SettingChange] = []
+    public private(set) var saved: EngineSettings?
     public private(set) var refusal: Refusal?
     public private(set) var readError: EngineError?
 
@@ -51,6 +51,7 @@ public final class SettingsModel {
     }
 
     public func finish() async {
+        waiting?.cancel()
         guard hasUnsavedWork else { return }
         isSendDue = true
         await refresh()

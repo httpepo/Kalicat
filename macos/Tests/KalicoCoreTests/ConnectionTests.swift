@@ -33,11 +33,11 @@ private struct FakeServers {
         try? read("received")
     }
 
-    func listModels(_ models: [String], state: String = "ready", recommended: String = "gemma-4-12B-it-oQ4e-mtp") throws {
+    func listModels(_ models: [String], state: String = "ready") throws {
         let names = models.map { "\"\($0)\"" }.joined(separator: ",")
         try put("models.json", """
         {"schema":1,"state":"\(state)","detail":"","current":"gemma-4-12B-it-oQ4e-mtp",\
-        "recommended":"\(recommended)","models":[\(names)]}
+        "recommended":"gemma-4-12B-it-oQ4e-mtp","models":[\(names)]}
         """)
     }
 
@@ -162,6 +162,14 @@ struct ModelConnectionTests {
         #expect(ModelChoice.note(on: connection.list, chosen: "gemma").hasSuffix(
             "O recomendado é o gemma-4-12B-it-oQ4e-mtp, que usa cerca de 8,5 GB de memória.",
         ))
+    }
+
+    @Test(arguments: [
+        ("http://127.0.0.1:8000", true), ("https://mac-mini.local/v1", true), ("127.0.0.1:8000", false),
+        ("ftp://127.0.0.1", false), ("http://", false), ("", false), ("ana@example.org", false),
+    ])
+    func onlyAWebAddressCanBeTheServer(_ text: String, _ isAddress: Bool) {
+        #expect(EngineSettings.Model.isAddress(text) == isAddress)
     }
 
     @Test func theAddressIsShownWithoutTheProtocol() throws {

@@ -5,11 +5,13 @@ struct SettingsView: View {
     let page: SettingsPage
     let model: KalicoModel
     @State private var settings: SettingsModel
+    @State private var server: ModelConnection
 
     init(page: SettingsPage, model: KalicoModel) {
         self.page = page
         self.model = model
         settings = SettingsModel(engine: model.engine, home: model.home)
+        server = ModelConnection(engine: model.engine)
     }
 
     var body: some View {
@@ -17,11 +19,13 @@ struct SettingsView: View {
             switch page {
             case .general: GeneralPage(model: model)
             case .look: LookPage()
-            case .model, .access, .accessibility, .updates: SettingsColumn(page: page) {}
+            case .model: ModelPage(model: model)
+            case .access, .accessibility, .updates: SettingsColumn(page: page) {}
             }
         }
         .navigationTitle(page.title)
         .environment(settings)
+        .environment(server)
         .task { await settings.followFile() }
         .onDisappear {
             Task { await settings.finish() }
