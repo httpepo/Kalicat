@@ -16,11 +16,15 @@ struct Glow: ShapeStyle {
         let from: CGFloat = phase == .pressed ? -0.7 : 0
         let to: CGFloat = switch phase {
         case .hovered: 1.6
-        case .resting, .pressed: environment.hasMoreContrast ? 1.5 : 1
+        case .resting, .pressed: Self.reach(in: environment)
         }
         return LinearGradient(
             colors: [Self.start, Self.end], startPoint: UnitPoint(x: from, y: from), endPoint: UnitPoint(x: to, y: to),
         )
+    }
+
+    static func reach(in environment: EnvironmentValues) -> CGFloat {
+        environment.hasMoreContrast ? 1.5 : 1
     }
 
     static func color(at fraction: Double) -> Color {
