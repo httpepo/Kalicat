@@ -33,6 +33,11 @@ struct ResumeView: View {
             ReloadDialog(resume: resume, openFile: openFile)
         }
         .onChange(of: resume.notice) { tell() }
+        .onDisappear {
+            if case .removed = resume.notice {
+                toaster.dismiss()
+            }
+        }
     }
 
     private var discardButton: some View {
