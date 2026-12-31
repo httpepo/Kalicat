@@ -1,4 +1,4 @@
-public enum UpdateChannel: String, Sendable {
+public enum UpdateChannel: String, CaseIterable, Sendable {
     case app
     case homebrew
 

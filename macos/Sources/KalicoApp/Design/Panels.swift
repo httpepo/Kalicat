@@ -139,6 +139,7 @@ struct ChoiceRow: View {
     var isMonospaced = false
     let isChosen: Bool
     let choose: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: choose) {
@@ -148,7 +149,7 @@ struct ChoiceRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .lettering(.name, isMonospaced ? .regular : .semibold, isMonospaced: isMonospaced)
-                        .foregroundStyle(.title)
+                        .foregroundStyle(isEnabled ? .title : .textMuted)
                     if let detail {
                         Text(detail)
                             .lettering(.support)
@@ -160,7 +161,7 @@ struct ChoiceRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
         }
-        .buttonStyle(.row(radius: 0, hover: .raised))
+        .buttonStyle(.row(radius: 0, hover: isEnabled ? .raised : .card))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
