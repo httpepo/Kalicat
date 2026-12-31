@@ -32,7 +32,7 @@ struct BoardView: View {
             }
             .inspector(isPresented: isInspecting) {
                 if let card = board.selectedCard {
-                    CardInspector(card: card, board: board, phrasing: phrasing)
+                    CardDetails(card: card, board: board, phrasing: phrasing)
                 }
             }
         }

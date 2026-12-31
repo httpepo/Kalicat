@@ -2,7 +2,7 @@ import AppKit
 import KalicoCore
 import SwiftUI
 
-struct CardInspector: View {
+struct CardDetails: View {
     let card: Board.Card
     let board: BoardModel
     let phrasing: Phrasing
