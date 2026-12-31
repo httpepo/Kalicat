@@ -33,4 +33,14 @@ struct EngineContractTests {
             #expect(section[path[1]] != nil, "\(pair)")
         }
     }
+    @Test func decodesTheModels() throws {
+        let list = try ModelList.decode(Golden.data("models"))
+
+        #expect(list.state == .ready)
+        #expect(list.detail.isEmpty)
+        #expect(list.current == "Qwen3-14B-4bit")
+        #expect(list.recommended == "gemma-4-12B-it-oQ4e-mtp")
+        #expect(list.models == ["gemma-4-12B-it-oQ4e-mtp", "Qwen3-14B-4bit", "gemma-3-12b-it-4bit"])
+        #expect(list.hasCurrent)
+    }
 }
