@@ -16,7 +16,8 @@ struct SettingsView: View {
         Group {
             switch page {
             case .general: GeneralPage(model: model)
-            case .look, .model, .access, .accessibility, .updates: SettingsColumn(page: page) {}
+            case .look: LookPage()
+            case .model, .access, .accessibility, .updates: SettingsColumn(page: page) {}
             }
         }
         .navigationTitle(page.title)
