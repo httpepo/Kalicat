@@ -338,7 +338,7 @@ func TestOptionalRulesLoad(t *testing.T) {
 		}
 		return LoadProfileRules(path)
 	}
-	if r, err := load("", ""); err != nil || !r.SalaryFloor.IsRequired() {
+	if r, err := load("", ""); err != nil || !r.SalaryFloor.IsRequired() || !r.SalaryFloor.IsRequiredFor("USD") {
 		t.Errorf("the example must keep the floor required: %v", err)
 	}
 	if r, err := load("required: true", "required: false"); err != nil || r.SalaryFloor.IsRequired() {
@@ -346,6 +346,13 @@ func TestOptionalRulesLoad(t *testing.T) {
 	}
 	if r, err := load("  required: true\n", ""); err != nil || !r.SalaryFloor.IsRequired() {
 		t.Errorf("a floor without the key must stay required: %v", err)
+	}
+	if r, err := load("required: true\n  required_for: []", "required: false\n  required_for: [\"BRL\"]"); err != nil ||
+		r.SalaryFloor.IsRequired() || !r.SalaryFloor.IsRequiredFor("BRL") || r.SalaryFloor.IsRequiredFor("USD") {
+		t.Errorf("required_for must require the floor of its currencies only: %+v, %v", r, err)
+	}
+	if _, err := load("required_for: []", `required_for: ["JPY"]`); err == nil {
+		t.Error("required_for loaded with a currency that has no floor")
 	}
 	r, err := load(`"uscis_db_or_jd_mention"`, `"jd_refusal"`)
 	if err != nil || r.WorkplaceRules.OnsiteOrHybrid.Allowed[1].VisaCheckMode != VisaRefusalOnly {

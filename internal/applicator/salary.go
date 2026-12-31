@@ -151,7 +151,7 @@ func (s salaryContext) postedStart(currency string) float64 {
 
 func (s salaryContext) minimum(currency string) (float64, bool) {
 	floor, ok := s.floor.For(s.region(), currency)
-	if !ok || s.floor.IsRequired() {
+	if !ok || s.floor.IsRequiredFor(currency) {
 		return floor, ok
 	}
 	if posted, found := job.SalaryOf(&s.job.Posting); found && posted.Currency == currency && posted.Max > 0 {
@@ -189,7 +189,7 @@ func (s salaryContext) answer(f Field) (salaryAnswer, error) {
 	}
 	annual := max(floor, s.postedStart(currency))
 	if isChoice(f) {
-		o, ok := salaryOption(f.Options, currency, annual, !s.floor.IsRequired(), s.countries())
+		o, ok := salaryOption(f.Options, currency, annual, !s.floor.IsRequiredFor(currency), s.countries())
 		if !ok {
 			return salaryAnswer{}, skipSalary("%q: every option is below the floor of %s %.0f/year", name, currency, annual)
 		}
@@ -263,11 +263,11 @@ func groupDigits(amount float64, sep string) string {
 // why ("" = every salary answer is fine).
 func (s salaryContext) guard(answers []Answer) string {
 	for _, a := range answers {
-		if !isSalaryField(a.Field) || (a.Source == sourceSalaryFloor && !s.floor.IsRequired()) {
+		if !isSalaryField(a.Field) {
 			continue
 		}
 		asked, ok := s.amountOf(a)
-		if !ok {
+		if !ok || (a.Source == sourceSalaryFloor && !s.floor.IsRequiredFor(asked.Currency)) {
 			continue
 		}
 		floor, ok := s.minimum(asked.Currency)

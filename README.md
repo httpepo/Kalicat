@@ -206,7 +206,8 @@ words, so "Acme" also matches "Acme Payments" but not "Acmeware"; checked again 
 applying), at least one must-have stack term, and
 a posted salary range that reaches `salary_floor` for its currency (monthly
 ×12, hourly ×2080; postings without a salary pass). With `salary_floor.required: false`
-the salary turns nothing down. A posting that names a country
+the salary turns nothing down, except in the currencies of `salary_floor.required_for`
+(`["BRL"]` keeps the floor only for salaries in reais). A posting that names a country
 but no city or workplace ("Brasil") is judged by that country's remote rules.
 
 **Match.** MinHash/LSH dedup (Jaccard ≥ 0.80, keeps the copy collected from the

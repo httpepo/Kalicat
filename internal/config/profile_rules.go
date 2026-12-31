@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -31,12 +32,17 @@ type GeoReview struct {
 // compared with the top of the posted range. Hybrid counts as
 // on-site; a currency without a floor is not filtered.
 type SalaryFloor struct {
-	Required *bool              `yaml:"required"`
-	Remote   map[string]float64 `yaml:"remote"`
-	Onsite   map[string]float64 `yaml:"onsite"`
+	Required    *bool              `yaml:"required"`
+	RequiredFor []string           `yaml:"required_for"`
+	Remote      map[string]float64 `yaml:"remote"`
+	Onsite      map[string]float64 `yaml:"onsite"`
 }
 
 func (f SalaryFloor) IsRequired() bool { return f.Required == nil || *f.Required }
+
+func (f SalaryFloor) IsRequiredFor(currency string) bool {
+	return f.IsRequired() || slices.Contains(f.RequiredFor, currency)
+}
 
 // For returns the annual floor in currency for a job accepted under region:
 // the remote floors for "remote…" regions, the on-site ones otherwise.
@@ -214,6 +220,11 @@ func (r *ProfileRules) validate() error {
 		}
 		if rr.OnlyLargeCompanies && len(rr.LargeCompanyWhitelist) == 0 {
 			v.addf("remote.allowed_regions[%d]: only_large_companies needs large_company_whitelist", i)
+		}
+	}
+	for _, currency := range r.SalaryFloor.RequiredFor {
+		if r.SalaryFloor.Remote[currency] <= 0 && r.SalaryFloor.Onsite[currency] <= 0 {
+			v.addf("salary_floor.required_for: %q has no floor in remote or onsite", currency)
 		}
 	}
 	for i, name := range r.ExcludedCompanies {

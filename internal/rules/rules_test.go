@@ -357,6 +357,35 @@ func TestOptionalSalaryFloorRejectsNothing(t *testing.T) {
 	}
 }
 
+func TestSalaryFloorRequiredForOneCurrency(t *testing.T) {
+	ctx := context.Background()
+	e, now := engine(t, "pt")
+	optional := false
+	e.Rules.SalaryFloor.Required, e.Rules.SalaryFloor.RequiredFor = &optional, []string{"BRL"}
+	e.Rules.WorkplaceRules.Remote.AllowedRegions = []config.RemoteRegion{{Country: "Brazil"}, {Region: "Europe"}}
+	cases := []struct {
+		name, loc string
+		wp        job.Workplace
+		salary    string
+		accept    bool
+	}{
+		{"below the floor", "Brasil", job.Remote, "R$ 8.000 - R$ 10.000", false},
+		{"just below the floor", "Brasil", job.Remote, "R$ 12.999", false},
+		{"at the floor", "Brasil", job.Remote, "R$ 13.000", true},
+		{"only the top reaches the floor", "Brasil", job.Remote, "R$ 9.000 - R$ 14.000", true},
+		{"no salary", "Brasil", job.Remote, "", true},
+		{"on site, below the floor", "Curitiba, PR, Brasil", job.OnSite, "R$ 9.000", false},
+		{"another currency, below its floor", "Remote - Europe", job.Remote, "€30K - €40K", true},
+	}
+	for _, c := range cases {
+		p := posting("iOS Engineer", c.loc, c.wp, now.Add(-time.Hour))
+		p.Salary = c.salary
+		if d := e.Evaluate(ctx, p, now); d.Accept != c.accept || (!c.accept && !strings.Contains(d.Reason, "salary: BRL")) {
+			t.Errorf("%s: %+v", c.name, d)
+		}
+	}
+}
+
 func TestFreshness(t *testing.T) {
 	ctx := context.Background()
 	e, now := engine(t, "en")

@@ -170,6 +170,31 @@ func TestOptionalSalaryFloorFollowsThePosting(t *testing.T) {
 	}
 }
 
+func TestSalaryFloorRequiredForOneCurrency(t *testing.T) {
+	optional := false
+	floors := exampleFloors()
+	floors.Required, floors.RequiredFor = &optional, []string{"BRL"}
+	question := textField("Qual a sua pretensão salarial?")
+	bands := Field{ID: "b", Label: "Pretensão salarial mensal", Tag: "select", Type: "select", Visible: true, Required: true,
+		Options: []Option{{"", "Selecione"}, {"a", "R$ 5.000 a R$ 8.000"}, {"b", "R$ 8.001 a R$ 12.000"}}}
+	brazil := salaryContext{floor: floors, job: salaryJob("remote:Brazil", "Brasil", "R$ 8.000 - R$ 10.000")}
+	if got, err := brazil.answer(question); err != nil || got.Value != "R$ 13.000+ por mês" {
+		t.Errorf("a posting below the floor: answer = %q, %v", got.Value, err)
+	}
+	if got, err := brazil.answer(bands); err == nil {
+		t.Errorf("a band below the floor was chosen: %q", got.Value)
+	}
+	for _, source := range []string{sourceSalaryFloor, "qa", "llm"} {
+		if why := brazil.guard([]Answer{{Field: question, Value: "R$ 10.000 por mês", Source: source}}); why == "" {
+			t.Errorf("%s asked for less than the floor and passed", source)
+		}
+	}
+	abroad := salaryContext{floor: floors, job: salaryJob("onsite:United States", "Denver, CO", "$100,000 - $160,000")}
+	if got, err := abroad.answer(textField("What is your salary expectation?")); err != nil || got.Value != "USD 160,000+ per year" {
+		t.Errorf("a currency that is not required: answer = %q, %v", got.Value, err)
+	}
+}
+
 func TestSalaryAnswerIsNotFreeText(t *testing.T) {
 	f := Field{ID: "t", Label: annualSalaryQuestion, Tag: "textarea", Visible: true, Required: true}
 	if n := RequiredFreeText([]Field{f}, []Answer{{Field: f, Value: "GBP 70,000+ per year", Source: sourceSalaryFloor}}); n != 0 {
