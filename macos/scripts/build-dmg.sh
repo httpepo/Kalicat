@@ -70,10 +70,10 @@ cask "kalicat" do
   version "${TAG#v}"
   sha256 "$(shasum -a 256 "$RELEASE" | cut -d ' ' -f 1)"
 
-  url "https://github.com/httpepo/kalico/releases/download/v#{version}/Kalicat-#{version}.dmg"
+  url "https://github.com/httpepo/Kalicat/releases/download/v#{version}/Kalicat-#{version}.dmg"
   name "Kalicat"
   desc "Finds jobs and sends a tailored resume to each one"
-  homepage "https://github.com/httpepo/kalico"
+  homepage "https://github.com/httpepo/Kalicat"
 
   auto_updates true
   depends_on arch: :arm64

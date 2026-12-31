@@ -515,7 +515,7 @@ services use `db`, `config` and `job`. `job` and `config` know nothing about the
 
 ## Kalico and Kalicat
 
-The app was called Kalico until December 2026. Only the name that you see changed. The repository, the Go
+The app was called Kalico until December 2026. The name that you see and the repository changed. The Go
 module, the Swift targets, the `com.jobengine.*` identifiers and the folder
 `~/Library/Application Support/Kalico` keep the old name. Your data stays where it was, and for macOS it is the
 same app, because the identifier and the signature did not change.

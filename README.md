@@ -36,7 +36,7 @@ Status says when `typst`, `pdftotext`, oMLX or the mailbox is missing.
 
 ## Install the app
 
-1. Download the disk image from the [latest release](https://github.com/httpepo/kalico/releases/latest), and
+1. Download the disk image from the [latest release](https://github.com/httpepo/Kalicat/releases/latest), and
    open it.
 2. Drag Kalicat to Applications. Do it before you turn Kalicat on, because macOS keeps running the engine from
    the place where you turned it on.

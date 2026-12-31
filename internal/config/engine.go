@@ -390,7 +390,7 @@ func (e *Engine) applyDefaults() {
 	s := &e.Sources
 	setInt(&s.Concurrency, 16)
 	setInt(&s.TimeoutSeconds, 30)
-	setStr(&s.UserAgent, "job-engine/1.0 (+https://github.com/httpepo/kalico)")
+	setStr(&s.UserAgent, "job-engine/1.0 (+https://github.com/httpepo/Kalicat)")
 	setInt(&s.MaxBoardsPerCycle, 600)
 	setInt(&s.ColdPollHours, 24)
 	setInt(&s.RateLimitCooldownMinutes, rateLimitCooldownMinutes)

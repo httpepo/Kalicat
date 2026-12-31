@@ -108,8 +108,8 @@ The new name and the new look.
 
 #### Changed
 
-- Kalico is now Kalicat on every screen and in every message. The data folder, the bundle identifier, the
-  LaunchAgents and the repository keep the old name, so nothing moves.
+- Kalico is now Kalicat on every screen and in every message. The data folder, the bundle identifier and the
+  LaunchAgents keep the old name, so nothing moves.
 - The welcome has five steps: your resume, the model, the mailbox, what to look for, and the switch. Before, it
   only asked where your data was.
 - You edit the resume in the document itself, not in a form.
@@ -130,40 +130,28 @@ The new name and the new look.
 
 ### 2026-12-30
 
-The Mac app and new rules for jobs, in eleven pull requests.
+The Mac app and new rules for jobs.
 
 #### Added
 
 - `Kalico.app`, with the engine inside, a Status screen and a switch for the agents. The commands `pause`,
-  `resume` and `import`, and `--json` in `status` and `onboard`
-  ([#14](https://github.com/httpepo/kalico/pull/14)).
-- **Vagas**, the jobs found and not applied to, with the reason of each one, and the command `jobs`
-  ([#15](https://github.com/httpepo/kalico/pull/15)).
-- **Candidaturas**, a board of the applications sent, and the command `applications`
-  ([#16](https://github.com/httpepo/kalico/pull/16)).
-- The engine reads what companies answer, moves the card and sends an alert
-  ([#17](https://github.com/httpepo/kalico/pull/17)).
-- The app updates itself from GitHub releases, and `make dmg` packages a version
-  ([#18](https://github.com/httpepo/kalico/pull/18)).
-- **Currículo** edits `master_cv.yaml`, through the commands `cv show` and `cv save`
-  ([#19](https://github.com/httpepo/kalico/pull/19)).
-- `applications add` takes `--channel` and `--confirmed`, for what an earlier version sent
-  ([#20](https://github.com/httpepo/kalico/pull/20)).
-- An application without news for a month goes to Encerrado with the tag Expirou
-  ([#22](https://github.com/httpepo/kalico/pull/22)).
-- Three optional rules: `salary_floor.required: false`, `visa_check_mode: jd_refusal` and `excluded_companies`
-  ([#23](https://github.com/httpepo/kalico/pull/23)).
-- `salary_floor.required_for` keeps the floor only for the currencies you list
-  ([#24](https://github.com/httpepo/kalico/pull/24)).
+  `resume` and `import`, and `--json` in `status` and `onboard`.
+- **Vagas**, the jobs found and not applied to, with the reason of each one, and the command `jobs`.
+- **Candidaturas**, a board of the applications sent, and the command `applications`.
+- The engine reads what companies answer, moves the card and sends an alert.
+- The app updates itself from GitHub releases, and `make dmg` packages a version.
+- **Currículo** edits `master_cv.yaml`, through the commands `cv show` and `cv save`.
+- `applications add` takes `--channel` and `--confirmed`, for what an earlier version sent.
+- An application without news for a month goes to Encerrado with the tag Expirou.
+- Three optional rules: `salary_floor.required: false`, `visa_check_mode: jd_refusal` and `excluded_companies`.
+- `salary_floor.required_for` keeps the floor only for the currencies you list.
 
 #### Fixed
 
-- Letters are signed with your own contacts. The model used to make up an e-mail and a LinkedIn address
-  ([#21](https://github.com/httpepo/kalico/pull/21)).
+- Letters are signed with your own contacts. The model used to make up an e-mail and a LinkedIn address.
 - Each sentence of the summary is checked against one fact of the resume, so two projects no longer mix in one
-  sentence ([#23](https://github.com/httpepo/kalico/pull/23)).
-- A language without a level and a course without a degree are printed without stray signs
-  ([#19](https://github.com/httpepo/kalico/pull/19)).
+  sentence.
+- A language without a level and a course without a degree are printed without stray signs.
 
 ### 2026-12-29
 
@@ -187,15 +175,12 @@ The Mac app and new rules for jobs, in eleven pull requests.
 
 #### Added
 
-- `requeue <id>` also takes the jobs that wait for a review or for an answer
-  ([#10](https://github.com/httpepo/kalico/pull/10)).
-- An answer in `qa_memory.yaml` can belong to one company, with `companies`
-  ([#10](https://github.com/httpepo/kalico/pull/10)).
+- `requeue <id>` also takes the jobs that wait for a review or for an answer.
+- An answer in `qa_memory.yaml` can belong to one company, with `companies`.
 
 #### Fixed
 
-- No application goes out with a resume compiled from another `master_cv.yaml`
-  ([#11](https://github.com/httpepo/kalico/pull/11)).
+- No application goes out with a resume compiled from another `master_cv.yaml`.
 
 ### 2026-11-29
 
@@ -203,47 +188,35 @@ The Mac app and new rules for jobs, in eleven pull requests.
 
 - Forms of Recruitee, Personio and Teamtailor, salaries read from postings, and checks for degrees and
   certifications.
-- On-site rules for a whole country, and `geo_review.apply_languages`
-  ([#2](https://github.com/httpepo/kalico/pull/2)).
-- Diversity questions in Portuguese, and "how did you hear about us"
-  ([#2](https://github.com/httpepo/kalico/pull/2)).
-- `ignored_gaps`, the requirements that never count against you
-  ([#4](https://github.com/httpepo/kalico/pull/4)).
-- Cover letters as PDF, and salary answers from `salary_floor` ([#8](https://github.com/httpepo/kalico/pull/8)).
+- On-site rules for a whole country, and `geo_review.apply_languages`.
+- Diversity questions in Portuguese, and "how did you hear about us".
+- `ignored_gaps`, the requirements that never count against you.
+- Cover letters as PDF, and salary answers from `salary_floor`.
 
 #### Changed
 
-- Each ATS waits between runs, and a source that answers 429 is left alone for hours, also after a restart
-  ([#2](https://github.com/httpepo/kalico/pull/2)).
-- The e-mail about each application brings the resume that was sent, summaries, scores and warnings
-  ([#7](https://github.com/httpepo/kalico/pull/7)).
-- The resume lists exactly the skills that the job asks for and you have
-  ([#8](https://github.com/httpepo/kalico/pull/8)).
-- `make build` signs the engine, so macOS keeps its permissions from one build to the next
-  ([#5](https://github.com/httpepo/kalico/pull/5)).
+- Each ATS waits between runs, and a source that answers 429 is left alone for hours, also after a restart.
+- The e-mail about each application brings the resume that was sent, summaries, scores and warnings.
+- The resume lists exactly the skills that the job asks for and you have.
+- `make build` signs the engine, so macOS keeps its permissions from one build to the next.
 
 #### Fixed
 
-- The security code of Greenhouse is read in Portuguese too, and a field that the page changed is typed again
-  ([#3](https://github.com/httpepo/kalico/pull/3)).
-- A Lever form that shows hCaptcha after the click is skipped, not left as unconfirmed
-  ([#4](https://github.com/httpepo/kalico/pull/4)).
-- Between two copies from the site of a company, the one that your rules accept is kept
-  ([#8](https://github.com/httpepo/kalico/pull/8)).
-- The questions of Workable show their text in the warnings, not a code
-  ([#9](https://github.com/httpepo/kalico/pull/9)).
+- The security code of Greenhouse is read in Portuguese too, and a field that the page changed is typed again.
+- A Lever form that shows hCaptcha after the click is skipped, not left as unconfirmed.
+- Between two copies from the site of a company, the one that your rules accept is kept.
+- The questions of Workable show their text in the warnings, not a code.
 
 ### 2026-11-28
 
 #### Added
 
 - The first engine: it collects jobs from ATS and job boards, ranks and audits them, writes a resume for each
-  one, and applies on Greenhouse, Lever, Ashby and Workable. `cycle`, the apply daemon, `launchd` and `status`
-  ([#1](https://github.com/httpepo/kalico/pull/1)).
+  one, and applies on Greenhouse, Lever, Ashby and Workable. `cycle`, the apply daemon, `launchd` and `status`.
 
 #### Security
 
 - The collector refuses links to addresses that are not public, redirects included.
 
-[Unreleased]: https://github.com/httpepo/kalico/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/httpepo/kalico/releases/tag/v1.0.0
+[Unreleased]: https://github.com/httpepo/Kalicat/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/httpepo/Kalicat/releases/tag/v1.0.0

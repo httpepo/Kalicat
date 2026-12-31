@@ -18,8 +18,8 @@ public struct Releases: Sendable {
     private let downloads: String
 
     public init(api: String, site: String) {
-        page = "\(site)/httpepo/kalico/releases"
-        latestRelease = "\(api)/repos/httpepo/kalico/releases/latest"
+        page = "\(site)/httpepo/Kalicat/releases"
+        latestRelease = "\(api)/repos/httpepo/Kalicat/releases/latest"
         downloads = "\(page)/download"
     }
 

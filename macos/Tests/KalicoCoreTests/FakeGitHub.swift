@@ -10,7 +10,7 @@ final class FakeGitHub: Sendable {
         case stalled(Data)
     }
 
-    static let latest = "/repos/httpepo/kalico/releases/latest"
+    static let latest = "/repos/httpepo/Kalicat/releases/latest"
 
     private let listener: NWListener
     private let answers = Mutex<[String: Answer]>([:])
@@ -52,7 +52,7 @@ final class FakeGitHub: Sendable {
         let release = ["tag_name": "v\(version)", "assets": [["name": name]]] as [String: Any]
         try answer(Self.latest, .reply(200, JSONSerialization.data(withJSONObject: release)))
         if let image {
-            answer("/httpepo/kalico/releases/download/v\(version)/\(name)", image)
+            answer("/httpepo/Kalicat/releases/download/v\(version)/\(name)", image)
         }
     }
 
