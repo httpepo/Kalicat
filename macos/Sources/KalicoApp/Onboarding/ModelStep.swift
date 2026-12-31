@@ -22,6 +22,7 @@ struct ModelStep: View {
                 model
             }
         }
+        .announces(news)
         .task { await answers.checkModel() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if answers.model != .ready {
@@ -82,7 +83,8 @@ struct ModelStep: View {
                         .buttonStyle(.pill(.secondary, height: 36))
                         .disabled(!answers.canStoreKey)
                 }
-                .onAppear { isKeyFocused = true }
+                .revealed(when: isKeyFocused)
+                .takesTheKeyboard { isKeyFocused = true }
             }
         }
     }
@@ -100,8 +102,17 @@ struct ModelStep: View {
         case .stored: "Guardada nas Chaves do Mac"
         case .unneeded: "Este oMLX não pede uma chave"
         case .missing: "Copie da tela Security do oMLX."
-        case .refused: "O oMLX recusou esta chave. Copie de novo da tela Security."
+        case .refused: "O oMLX recusou a chave. Copie de novo da tela Security."
         case .failed: "A chave não foi guardada."
+        }
+    }
+
+    private var news: String? {
+        switch (answers.server, answers.keyState, answers.model) {
+        case (.closed, _, _): "oMLX fechado"
+        case (_, .refused, _), (_, .failed, _): keyText
+        case (_, _, .ready): "Modelo pronto para usar"
+        default: nil
         }
     }
 

@@ -7,6 +7,9 @@ struct MailStep: View {
         case password
     }
 
+    private static let success = "Entrou na caixa de entrada."
+    private static let failure = "Não entrou na caixa de entrada. Confira o endereço e a senha de app."
+
     let onboarding: OnboardingModel
     @Bindable var answers: OnboardingAnswers
     @FocusState private var focus: Field?
@@ -23,6 +26,7 @@ struct MailStep: View {
                     .lettering(.long)
                     .fieldBox(height: 40)
                     .focused($focus, equals: .address)
+                    .revealed(when: focus == .address)
                     .onSubmit { isConnected ? onboarding.next() : focus(.password) }
                     .accessibilityLabel("E-mail do Kalicat")
             }
@@ -40,10 +44,12 @@ struct MailStep: View {
                 }
                 result
                     .frame(maxWidth: .infinity, minHeight: 22 * scale, alignment: .topLeading)
+                    .revealed(by: focus == .password || answers.mail.state != .untested ? answers.mail.state : nil)
             }
         }
         .task { await answers.testKnownMail() }
-        .onAppear { focus = .address }
+        .takesTheKeyboard { focus = .address }
+        .announces(news)
     }
 
     private var passwordPrompt: String {
@@ -64,17 +70,25 @@ struct MailStep: View {
                 Image(systemName: "checkmark.circle")
                     .symbolSize(14)
                     .accessibilityHidden(true)
-                Text("Entrou na caixa de entrada.")
+                Text(Self.success)
                     .lettering(.name)
             }
             .foregroundStyle(.accentText)
         case let .failed(error):
             VStack(alignment: .leading, spacing: 2) {
-                Text("Não entrou na caixa de entrada. Confira o endereço e a senha de app.")
+                Text(Self.failure)
                     .lettering(.name)
                     .foregroundStyle(.danger)
                 EngineMessage(error.explanation)
             }
+        }
+    }
+
+    private var news: String? {
+        switch answers.mail.state {
+        case .untested, .testing: nil
+        case .connected: Self.success
+        case .failed: Self.failure
         }
     }
 

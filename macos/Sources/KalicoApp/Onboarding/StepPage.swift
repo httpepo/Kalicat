@@ -6,6 +6,7 @@ struct StepPage<Content: View>: View {
     let text: String
     @ViewBuilder let content: Content
     @AccessibilityFocusState private var isTitleFocused: Bool
+    @Environment(\.isUnderTheOpening) private var isUnderTheOpening
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
@@ -23,7 +24,38 @@ struct StepPage<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear { isTitleFocused = true }
+        .onChange(of: isUnderTheOpening, initial: true) { isTitleFocused = !isUnderTheOpening }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var isUnderTheOpening = false
+}
+
+extension View {
+    func takesTheKeyboard(_ take: @escaping () -> Void) -> some View {
+        modifier(FirstField(take: take))
+    }
+
+    func announces(_ news: String?) -> some View {
+        onChange(of: news, initial: true) {
+            if let news {
+                AccessibilityNotification.Announcement(news).post()
+            }
+        }
+    }
+}
+
+private struct FirstField: ViewModifier {
+    let take: () -> Void
+    @Environment(\.accessibilityVoiceOverEnabled) private var isReadingTheTitle
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            if !isReadingTheTitle {
+                take()
+            }
+        }
     }
 }
 
@@ -52,6 +84,8 @@ struct FailureCard<Action: View>: View {
             detail: failure.reason.explanation, action: { action },
         )
         .card(radius: 14)
+        .revealed(when: true)
+        .announces("\(failure.title). \(failure.reason.explanation)")
     }
 }
 

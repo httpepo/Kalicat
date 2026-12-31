@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WelcomeView: View {
     private static let mostNarrow: CGFloat = 980
+    private static let ringRoom: CGFloat = 6
 
     let model: KalicoModel
     @State private var onboarding: OnboardingModel
@@ -26,6 +27,7 @@ struct WelcomeView: View {
                 narrow(window.size)
             }
         }
+        .environment(\.isUnderTheOpening, model.isOpening)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Boas-vindas")
         .background {
@@ -50,8 +52,8 @@ struct WelcomeView: View {
                 .offset(x: window.width * -0.095, y: window.height * 0.03)
             VStack(spacing: 0) {
                 StepNumber(step: onboarding.step)
-                CenteredScroll { step }
-                    .padding(.vertical, 24)
+                CenteredScroll(page: onboarding.step.number, margins: CGSize(width: Self.ringRoom, height: 24)) { step }
+                    .padding(.horizontal, -Self.ringRoom)
                 StepBar(onboarding: onboarding, leave: leave)
             }
             .padding(EdgeInsets(top: 26, leading: 0, bottom: 34, trailing: 64))
@@ -62,20 +64,17 @@ struct WelcomeView: View {
 
     private func narrow(_ window: CGSize) -> some View {
         VStack(spacing: 0) {
-            CenteredScroll {
-                VStack(spacing: 0) {
-                    WatchingCat(mood: onboarding.step.mood, pointer: pointer)
-                        .frame(width: 250)
-                        .padding(EdgeInsets(top: 20, leading: 0, bottom: -20, trailing: 0))
-                    StepNumber(step: onboarding.step)
-                        .padding(.top, 20)
-                    step
-                        .padding(.vertical, 24)
-                }
+            CenteredScroll(page: onboarding.step.number, margins: CGSize(width: 24, height: 16)) {
+                WatchingCat(mood: onboarding.step.mood, pointer: pointer)
+                    .frame(width: min(window.height * 0.3, 250))
+                StepNumber(step: onboarding.step)
+                    .padding(.bottom, 24)
+                step
             }
             StepBar(onboarding: onboarding, leave: leave)
+                .padding(.horizontal, 24)
         }
-        .padding(EdgeInsets(top: 0, leading: 24, bottom: 28, trailing: 24))
+        .padding(EdgeInsets(top: 28, leading: 0, bottom: 28, trailing: 0))
     }
 
     private var step: some View {
@@ -117,24 +116,6 @@ private struct StepNumber: View {
                         .foregroundStyle(.textMuted)
                 }
             }
-    }
-}
-
-private struct CenteredScroll<Content: View>: View {
-    private static var ringRoom: CGFloat { 6 }
-
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        GeometryReader { area in
-            ScrollView {
-                content
-                    .padding(.horizontal, Self.ringRoom)
-                    .frame(maxWidth: .infinity, minHeight: area.size.height)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .padding(.horizontal, -Self.ringRoom)
     }
 }
 

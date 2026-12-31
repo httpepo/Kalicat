@@ -4,6 +4,7 @@ import SwiftUI
 struct HelloStep: View {
     let onboarding: OnboardingModel
     let updates: UpdateModel
+    @Environment(\.isUnderTheOpening) private var isUnderTheOpening
 
     var body: some View {
         VStack(alignment: .leading, spacing: 23) {
@@ -16,7 +17,7 @@ struct HelloStep: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Button("Começar", action: onboarding.next)
                         .buttonStyle(.pill(.primary, .large))
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(isUnderTheOpening ? nil : .defaultAction)
                     Text("São 5 passos. Dá para mudar tudo depois, em Configurações.")
                         .lettering(.support)
                         .foregroundStyle(.textMuted)

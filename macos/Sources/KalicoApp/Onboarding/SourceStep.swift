@@ -29,7 +29,7 @@ struct SourceStep: View {
                     .focused($isFocused)
                     .focusEffectDisabled()
                     .onMoveCommand(perform: move)
-                    .onAppear { isFocused = true }
+                    .takesTheKeyboard { isFocused = true }
                     .accessibilityHidden(true)
             }
             .accessibilityElement(children: .contain)
