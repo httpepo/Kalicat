@@ -17,10 +17,10 @@ public enum Health: Equatable, Sendable {
             .first { $0.resolvingSymlinksInPath().path != home.resolvingSymlinksInPath().path }
         if let otherHome {
             self = .elsewhere(home: otherHome)
-        } else if let otherProgram = agents.compactMap(\.otherProgram).first {
-            self = .inAnotherApp(Self.app(of: URL(filePath: otherProgram, directoryHint: .notDirectory)))
         } else if agents.contains(where: { $0.state == .failed }) {
             self = .failed(stopped: stopped)
+        } else if let otherProgram = agents.compactMap(\.otherProgram).first {
+            self = .inAnotherApp(Self.app(of: URL(filePath: otherProgram, directoryHint: .notDirectory)))
         } else if stopped.count == agents.count {
             self = .off
         } else if !stopped.isEmpty {

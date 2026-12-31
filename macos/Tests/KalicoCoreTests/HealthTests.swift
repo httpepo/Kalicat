@@ -66,7 +66,7 @@ struct HealthTests {
             == .elsewhere(home: URL(filePath: other, directoryHint: .isDirectory)))
     }
 
-    @Test(arguments: ["running", "restarting", "failed"])
+    @Test(arguments: ["running", "restarting"])
     func theAppFromBeforeTheNewNameIsToldApart(_ state: String) throws {
         let agents = [
             agent("collect", state, otherProgram: formerEngine), agent("apply", state, otherProgram: formerEngine),
@@ -80,6 +80,19 @@ struct HealthTests {
         #expect(health.engineMessage == nil)
         #expect(try health.summary(status, phrasing())
             == "Quem busca e envia é /Applications/Kalico.app. Desligue e ligue de novo para este app assumir.")
+    }
+
+    @Test func aFailureOfTheAppFromBeforeAsksToTurnOffAndOn() throws {
+        let error = "Error: profile_rules.yaml: field disabled not found"
+        let status = try quietStatus(["agents": [
+            agent("collect", "failed", otherProgram: formerEngine, error: error),
+            agent("apply", "running", otherProgram: formerEngine),
+        ]])
+        let health = Health(status, home: home)
+
+        #expect(health.title == "A busca de vagas parou")
+        #expect(health.engineMessage == error)
+        #expect(try health.summary(status, phrasing()) == "Desligue e ligue o Kalicat de novo.")
     }
 
     @Test func anEngineOutsideAnAppIsNamedByItsPath() throws {

@@ -60,7 +60,7 @@ extension Health {
         case let .inAnotherApp(app):
             "Quem busca e envia é \(app.abbreviatedPath). Desligue e ligue de novo para este app assumir."
         case let .failed(stopped):
-            stopped.contains { $0.state == .off }
+            stopped.contains { $0.state == .off || $0.otherProgram != nil }
                 ? "Desligue e ligue o Kalicat de novo."
                 : "O Kalicat tenta de novo sozinho em alguns minutos."
         case .restarting:
