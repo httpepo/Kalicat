@@ -125,10 +125,13 @@ private struct Pill: View {
 }
 
 private struct PillLabelStyle: LabelStyle {
+    @Environment(\.textScale) private var scale
+
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 7) {
             configuration.icon
                 .imageScale(.medium)
+                .frame(minWidth: 15 * scale)
             configuration.title
         }
     }

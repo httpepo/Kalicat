@@ -25,17 +25,18 @@ private struct ActivityRow: View {
     @Environment(\.textScale) private var scale
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        let line = 18 * scale
+        HStack(alignment: .top, spacing: 10) {
             Text(phrasing.ago(entry.at))
                 .lettering(.support)
                 .monospacedDigit()
                 .foregroundStyle(.textMuted)
                 .fixedSize()
-                .frame(width: 62 * scale, alignment: .leading)
+                .frame(width: 62 * scale, height: line, alignment: .leading)
             Image(systemName: entry.symbol)
                 .symbolSize(13)
                 .foregroundStyle(entry.ink)
-                .frame(width: 18 * scale)
+                .frame(width: line, height: line)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.text(phrasing))
