@@ -143,10 +143,10 @@ func ExcludedReason(name string) string {
 
 // salary rejects a posting whose annual pay never reaches salary_floor for
 // its currency and workplace; postings without a readable salary pass, and so
-// does every posting when the floor is not required.
+// does every posting in a currency the floor is not required for.
 func (e *Engine) salary(p *job.Posting, region string) string {
 	s, ok := job.SalaryOf(p)
-	if !ok || !e.Rules.SalaryFloor.IsRequired() {
+	if !ok || !e.Rules.SalaryFloor.IsRequiredFor(s.Currency) {
 		return ""
 	}
 	floor, ok := e.Rules.SalaryFloor.For(region, s.Currency)

@@ -58,9 +58,11 @@ workplace_rules:
 # Minimum ANNUAL salary per currency (ISO 4217), compared with the top of the
 # posted range (monthly x12, hourly x2080). Hybrid counts as on-site.
 # Postings without a salary, or in a currency not listed, are not filtered;
-# with `required: false` none is, and better-paid ones only go first.
+# with `required: false` only those in a `required_for` currency are, and
+# better-paid ones go first.
 salary_floor:
   required: true
+  required_for: []
   remote:
     USD: 72000     # US$ 6k/month
     EUR: 72000     # EUR 6k/month
