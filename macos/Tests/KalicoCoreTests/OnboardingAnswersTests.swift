@@ -91,6 +91,7 @@ struct OnboardingAnswersTests {
 
         answers.key = "omlx-key-2"
         #expect(answers.keyState == .missing)
+        #expect(answers.server == .open)
     }
 
     @Test func aModelIsMissingUntilItIsDownloaded() async throws {

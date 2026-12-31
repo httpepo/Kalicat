@@ -4,6 +4,11 @@ import Observation
 @MainActor
 @Observable
 public final class OnboardingAnswers {
+    private struct KeyRefusal {
+        let key: String
+        let error: EngineError
+    }
+
     public typealias Checks = Result<[SetupCheck], EngineError>
 
     public enum Origin: Equatable, Sendable {
@@ -36,12 +41,14 @@ public final class OnboardingAnswers {
     public let owner: String?
     public let mail: MailConnection
     public let search: SearchRulesModel
+    public var key = ""
     public var newTerm = ""
     public var applicationsPerDay: Int
     private let connection: ModelConnection
     private var settings: EngineSettings
     private var hasKey: Bool
-    private var keyError: EngineError?
+    private var keyRefusal: KeyRefusal?
+    private var hasLookedForModel = false
     private var knownAddress: String?
 
     @ObservationIgnored private let engine: EngineClient
@@ -67,10 +74,6 @@ public final class OnboardingAnswers {
         knownAddress = settings.mail.isConfigured && settings.mail.hasPassword ? settings.mail.address : nil
     }
 
-    public var key = "" {
-        didSet { keyError = nil }
-    }
-
     public var address: String {
         didSet {
             if address != oldValue {
@@ -92,7 +95,7 @@ public final class OnboardingAnswers {
     }
 
     public var server: Server {
-        if let error = connection.error, keyError == nil {
+        if let error = connection.error, keyRefusal == nil {
             return connection.isChecking ? .looking : .failed(error)
         }
         return switch connection.list?.state {
@@ -103,8 +106,8 @@ public final class OnboardingAnswers {
     }
 
     public var keyState: Key {
-        if let keyError {
-            return .failed(keyError)
+        if let keyRefusal, keyRefusal.key == key {
+            return .failed(keyRefusal.error)
         }
         return switch connection.list?.state {
         case .ready: hasKey ? .stored : .unneeded
@@ -113,17 +116,23 @@ public final class OnboardingAnswers {
         }
     }
 
+    public var needsKey: Bool {
+        keyState != .stored && keyState != .unneeded
+    }
+
     public var canStoreKey: Bool {
         !key.isBlank && !connection.isChecking
     }
 
     public func storeKey() async {
         guard canStoreKey else { return }
-        if await connection.store(key: key) {
+        let sent = key
+        if await connection.store(key: sent) {
             hasKey = true
+            keyRefusal = nil
             key = ""
         } else {
-            keyError = connection.error
+            keyRefusal = connection.error.map { KeyRefusal(key: sent, error: $0) }
         }
     }
 
@@ -139,13 +148,25 @@ public final class OnboardingAnswers {
         connection.list?.current ?? settings.model.chatModel
     }
 
-    public var isRecommendedModel: Bool {
-        connection.list.map { $0.current == $0.recommended } ?? true
+    public var modelAdvice: String {
+        switch (hasLookedForModel, server, keyState) {
+        case (false, _, _):
+            connection.list.map { $0.current != $0.recommended } == true
+                ? "Baixe no oMLX." : "Baixe no oMLX. Usa cerca de 8,5 GB de memória."
+        case (true, .closed, _): "Abra o oMLX e verifique de novo."
+        case (true, _, .missing), (true, _, .refused): "Guarde a chave e verifique de novo."
+        case (true, _, _): "Ainda não apareceu no oMLX. Quando o download terminar, verifique de novo."
+        }
     }
 
     public func checkModel() async {
-        keyError = nil
+        keyRefusal = nil
         await connection.check()
+    }
+
+    public func lookForModel() async {
+        await checkModel()
+        hasLookedForModel = true
     }
 
     public var hasKnownPassword: Bool {
