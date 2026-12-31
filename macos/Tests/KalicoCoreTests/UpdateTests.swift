@@ -132,4 +132,59 @@ struct UpdateItemTests {
         #expect(failed.detail == "O download não terminou. Confira sua conexão e tente de novo.")
         #expect(failed.engineMessage == "The network connection was lost.")
     }
+
+    @Test func withHomebrewTheItemGivesTheCommand() throws {
+        let item = try Attention(Update(version: version("1.3.0"), channel: .homebrew))
+
+        #expect(item.detail == "Rode brew upgrade --cask kalicat no Terminal. Depois, abra o Kalicat de novo.")
+    }
+}
+
+struct UpdateSummaryTests {
+    private func summary(_ update: Update?, _ latest: UpdateAnswer? = nil) -> UpdateSummary {
+        UpdateSummary(update: update, latest: latest, version: "1.2.0")
+    }
+
+    @Test func theNewVersionComesWithTheOneYouHave() throws {
+        #expect(try summary(Update(version: version("1.3.0"))) == UpdateSummary(
+            title: "Kalicat 1.3.0 está disponível", detail: "Você tem a versão 1.2.0.",
+        ))
+
+        let downloading = try Update(version: version("1.3.0"), step: .downloading(fraction: 0.421))
+        #expect(summary(downloading).detail.hasPrefix("42"))
+    }
+
+    @Test func aFailureSaysWhyInTheWordsOfTheAppAndOfTheSystem() throws {
+        let check = UpdateError(.check, "HTTP 403")
+        let trust = UpdateError(.trust, "invalid signature")
+
+        #expect(summary(nil, .failed(check)) == UpdateSummary(
+            title: "Não foi possível procurar atualizações",
+            detail: "O GitHub não informou a versão mais nova. Confira sua conexão e tente de novo.",
+            reason: "HTTP 403",
+        ))
+        #expect(try summary(Update(version: version("1.3.0"), step: .failed(trust))) == UpdateSummary(
+            title: "Não foi possível instalar o Kalicat 1.3.0",
+            detail: "O arquivo baixado não é a versão assinada por quem fez este app. Nada foi instalado.",
+            reason: "invalid signature",
+        ))
+    }
+
+    @Test func withoutANewVersionTheLastLookIsTheAnswer() throws {
+        #expect(try summary(nil, .upToDate(version("1.2.0"))).detail == "Você tem a versão 1.2.0, a mais nova.")
+        #expect(summary(nil) == UpdateSummary(
+            title: "Kalicat 1.2.0", detail: "Procure para saber se há uma versão mais nova.",
+        ))
+    }
+}
+
+struct HomebrewTests {
+    @Test func onlyTheFolderOfTheCaskSaysThatTheAppCameFromHomebrew() throws {
+        let (one, other) = try (TemporaryFolder(), TemporaryFolder())
+        try write("", to: one.url.appending(path: "Caskroom/another/1.0/app"))
+        #expect(!Homebrew.hasKalicat(in: [one.url, other.url]))
+
+        try write("", to: other.url.appending(path: "Caskroom/kalicat/1.3.0/app"))
+        #expect(Homebrew.hasKalicat(in: [one.url, other.url]))
+    }
 }

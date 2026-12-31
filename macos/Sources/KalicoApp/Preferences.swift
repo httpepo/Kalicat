@@ -18,18 +18,11 @@ final class Preferences {
         }
     }
 
-    enum UpdateChannel: String, CaseIterable {
-        case app
-        case homebrew
-    }
-
     private enum Key: String {
         case theme
         case textSize
         case moreContrast
         case lessMotion
-        case updateChannel
-        case looksForUpdates
     }
 
     static let textSizes = [90, 100, 110, 125, 150]
@@ -54,26 +47,15 @@ final class Preferences {
         didSet { save(hasLessMotion, .lessMotion) }
     }
 
-    var updateChannel: UpdateChannel {
-        didSet { save(updateChannel.rawValue, .updateChannel) }
-    }
-
-    var looksForUpdates: Bool {
-        didSet { save(looksForUpdates, .looksForUpdates) }
-    }
-
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let text = { (key: Key) in defaults.string(forKey: key.rawValue) }
-        theme = text(.theme).flatMap(Theme.init) ?? .dark
-        updateChannel = text(.updateChannel).flatMap(UpdateChannel.init) ?? .app
+        theme = defaults.string(forKey: Key.theme.rawValue).flatMap(Theme.init) ?? .dark
         let size = defaults.integer(forKey: Key.textSize.rawValue)
         textSize = Self.textSizes.contains(size) ? size : Self.usualTextSize
         hasMoreContrast = defaults.bool(forKey: Key.moreContrast.rawValue)
         hasLessMotion = defaults.bool(forKey: Key.lessMotion.rawValue)
-        looksForUpdates = defaults.object(forKey: Key.looksForUpdates.rawValue) as? Bool ?? true
         applyTheme()
     }
 

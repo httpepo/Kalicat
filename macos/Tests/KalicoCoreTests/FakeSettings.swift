@@ -48,7 +48,8 @@ struct FakeSettings {
 
     var changes: [String] {
         let lines = (try? String(contentsOf: file("calls"), encoding: .utf8))?.components(separatedBy: "\n") ?? []
-        return lines.filter { $0.hasPrefix("settings set --json ") }.map { $0.replacing("settings set --json ", with: "") }
+        let command = "settings set --json "
+        return lines.filter { $0.hasPrefix(command) }.map { $0.replacing(command, with: "") }
     }
 
     func edit(_ text: String, into new: String) throws {

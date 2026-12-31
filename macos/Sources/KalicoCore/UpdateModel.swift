@@ -5,12 +5,30 @@ import os
 @MainActor
 @Observable
 public final class UpdateModel {
+    private enum Key {
+        static let channel = "updateChannel"
+        static let looksAlone = "looksForUpdates"
+    }
+
     private nonisolated static let log = Logger(subsystem: "com.jobengine.kalico", category: "update")
 
     public private(set) var update: Update?
     public private(set) var answer: UpdateAnswer?
-    private var isAsking = false
+    public private(set) var latest: UpdateAnswer?
+    public private(set) var isAsking = false
+    public let cameFromHomebrew: Bool
+    private var chosenChannel: UpdateChannel?
 
+    public var looksAlone: Bool {
+        didSet {
+            defaults.set(looksAlone, forKey: Key.looksAlone)
+            if looksAlone, !oldValue {
+                Task { await look() }
+            }
+        }
+    }
+
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let app: InstalledApp?
     @ObservationIgnored private let releases: Releases
     @ObservationIgnored private let interval: Duration
@@ -20,13 +38,35 @@ public final class UpdateModel {
     public init(
         app: InstalledApp?,
         releases: Releases,
+        cameFromHomebrew: Bool = false,
+        defaults: UserDefaults = .standard,
         interval: Duration = .seconds(6 * 60 * 60),
         quit: @escaping @MainActor () -> Void,
     ) {
         self.app = app
         self.releases = releases
+        self.cameFromHomebrew = cameFromHomebrew
+        self.defaults = defaults
         self.interval = interval
         self.quit = quit
+        chosenChannel = defaults.string(forKey: Key.channel).flatMap(UpdateChannel.init)
+        looksAlone = defaults.object(forKey: Key.looksAlone) as? Bool ?? true
+    }
+
+    public var channel: UpdateChannel {
+        get { cameFromHomebrew ? chosenChannel ?? .homebrew : .app }
+        set {
+            chosenChannel = newValue
+            defaults.set(newValue.rawValue, forKey: Key.channel)
+            if channel == .homebrew {
+                stopInstalling()
+            }
+            update?.channel = channel
+        }
+    }
+
+    public var releasesPage: URL? {
+        URL(string: releases.page)
     }
 
     public var canAsk: Bool {
@@ -44,20 +84,30 @@ public final class UpdateModel {
 
     public func follow() async {
         while !Task.isCancelled {
-            _ = await look()
+            if looksAlone {
+                await look()
+            }
             try? await Task.sleep(for: interval)
         }
     }
 
     public func ask() async {
-        guard canAsk else { return }
+        if await lookAgain() {
+            answer = latest
+        }
+    }
+
+    @discardableResult
+    public func lookAgain() async -> Bool {
+        guard canAsk else { return false }
         isAsking = true
-        answer = await look()
+        await look()
         isAsking = false
+        return true
     }
 
     public func start() {
-        guard let app, let update, !update.isBusy else { return }
+        guard let app, let update, update.channel == .app, !update.isBusy else { return }
         self.update?.step = .downloading(fraction: 0)
         work = Task { await install(update.version, over: app) }
     }
@@ -73,23 +123,32 @@ public final class UpdateModel {
         quit()
     }
 
-    private func look() async -> UpdateAnswer {
-        guard let app else { return .builtHere }
-        let answer: UpdateAnswer
+    private func look() async {
+        guard let app else {
+            latest = .builtHere
+            return
+        }
         do throws(UpdateError) {
-            answer = switch try await releases.latest() {
+            let answer: UpdateAnswer = switch try await releases.latest() {
             case nil: .nothingPublished
-            case let latest? where latest > app.version: .found(latest)
+            case let version? where version > app.version: .found(Update(version: version, channel: channel))
             case .some: .upToDate(app.version)
+            }
+            latest = answer
+            if update?.isBusy != true {
+                update = if case let .found(update) = answer { update } else { nil }
             }
         } catch {
             Self.log.error("\(String(describing: error), privacy: .public)")
-            return .failed(error)
+            latest = .failed(error)
         }
-        if update?.isBusy != true {
-            update = if case let .found(version) = answer { Update(version: version) } else { nil }
+    }
+
+    private func stopInstalling() {
+        cancel()
+        if update?.failure != nil {
+            update?.step = .available
         }
-        return answer
     }
 
     private func install(_ version: AppVersion, over app: InstalledApp) async {
