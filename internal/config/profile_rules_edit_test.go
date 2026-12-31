@@ -118,6 +118,42 @@ func TestEditProfileRulesChangesOnlyTheLinesOfTheEdit(t *testing.T) {
 	}
 }
 
+func TestEditProfileRulesKeepsTheCommentsInsideBrackets(t *testing.T) {
+	const source = `freshness: {same_day_only: true}
+stack_rules: {must_have_any: [Swift]}
+workplace_rules:
+  remote:
+    allowed_regions: [ # where
+      {country: Brazil, # home
+       block_terms: [PJ]}, # not PJ
+      {region: Worldwide # anywhere
+      }, # the end
+    ]
+`
+	turn := func(off bool) func(*ProfileRules) {
+		return func(r *ProfileRules) {
+			for i := range r.WorkplaceRules.Remote.AllowedRegions {
+				r.WorkplaceRules.Remote.AllowedRegions[i].Disabled = off
+			}
+		}
+	}
+	off, err := editRules(source, turn(true))
+	want := strings.NewReplacer("[PJ]}", "[PJ], disabled: true}", "Worldwide #", "Worldwide, disabled: true #").Replace(source)
+	if err != nil || off != want {
+		t.Errorf("both off: %v\n%s\nwant\n%s", err, off, want)
+	}
+	if on, err := editRules(off, turn(false)); err != nil || on != source {
+		t.Errorf("both on again: %v\n%s\nwant\n%s", err, on, source)
+	}
+	more, err := editRules(source, turn(true), func(r *ProfileRules) {
+		regions := &r.WorkplaceRules.Remote.AllowedRegions
+		*regions = append(*regions, RemoteRegion{Country: "Portugal"})
+	})
+	if err != nil || !strings.Contains(more, "# home") || !strings.Contains(more, "# anywhere") || !strings.Contains(more, `{country: "Portugal"}`) {
+		t.Errorf("both off and one more place: %v\n%s", err, more)
+	}
+}
+
 func TestEditProfileRulesTakesTheMarkOutOfAPlaceTurnedOn(t *testing.T) {
 	const head = "freshness: {same_day_only: true}\nstack_rules: {must_have_any: [Swift]}\nworkplace_rules:\n  remote:\n    allowed_regions:\n"
 	for name, c := range map[string]struct{ off, on string }{

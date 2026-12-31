@@ -688,9 +688,13 @@ func (e *cvEditor) flowList(n *yaml.Node, want reflect.Value) {
 		}
 		texts = append(texts, text)
 	}
-	left := nodes[head : len(nodes)-tail]
+	left, from := nodes[head:len(nodes)-tail], pair(have, want)
 	for len(left) > 0 && len(texts) > 0 {
-		e.replace(left[0], texts[0])
+		if from[head] == head && left[0].Kind == yaml.MappingNode {
+			e.value(left[0], have[head], want.Index(head), true)
+		} else {
+			e.replace(left[0], texts[0])
+		}
 		head, left, texts = head+1, left[1:], texts[1:]
 	}
 	switch {
