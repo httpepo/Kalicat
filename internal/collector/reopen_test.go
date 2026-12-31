@@ -67,6 +67,9 @@ func TestStoreKeepsTheTextTheRulesAccepted(t *testing.T) {
 	if j, _, err := col.store(ctx, &p); err != nil || j.Status != job.StatusSkippedRules {
 		t.Fatalf("in Canada: %+v %v", j, err)
 	}
+	if _, err := store.SQL().Exec(`UPDATE jobs SET audit_category = 'ALTA_ADERENCIA', audit_json = '{}'`); err != nil {
+		t.Fatal(err)
+	}
 	p.Title, p.Location, p.Locations, p.Countries = "Staff iOS Engineer", "Remote - Worldwide", []string{"Anywhere"}, nil
 	p.Description, p.Salary, p.Tags = "Native iOS app in Swift for a travel platform, from anywhere.", "$200k", []string{"swift"}
 	j, _, err := col.store(ctx, &p)
@@ -80,6 +83,9 @@ func TestStoreKeepsTheTextTheRulesAccepted(t *testing.T) {
 	if got.Title != p.Title || got.Location != p.Location || !slices.Equal(got.Locations, p.Locations) || len(got.Countries) != 0 ||
 		got.Description != p.Description || got.Salary != p.Salary || !slices.Equal(got.Tags, p.Tags) || got.ApplyURL != p.ApplyURL {
 		t.Errorf("stored = %+v, want the text the rules accepted", got.Posting)
+	}
+	if got.AuditCategory != "" || got.AuditJSON != "" {
+		t.Errorf("the audit of the old text stayed: %q %q", got.AuditCategory, got.AuditJSON)
 	}
 	if d := col.Rules.EvaluateIgnoringAge(ctx, &got.Posting); !d.Accept {
 		t.Errorf("the rules refuse the stored text: %s", d.Reason)

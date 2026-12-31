@@ -145,17 +145,19 @@ func (s *Store) TouchJob(ctx context.Context, id int64) error {
 }
 
 // Reopen puts a job the rules had skipped back in the pipeline (status NEW)
-// with the text, language, region and application e-mail of the new evaluation.
+// with the text, language, region and application e-mail of the new evaluation,
+// without the audit of its old text.
 func (s *Store) Reopen(ctx context.Context, j *job.Job) error {
 	now := s.Now().Unix()
 	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET status = ?, reason = '', title = ?, location = ?, locations_json = ?,
 		countries_json = ?, workplace = ?, description_html = ?, description = ?, requirements = ?, company_info = ?,
-		salary = ?, tags_json = ?, language = ?, region = ?, apply_email = ?, last_seen_at = ?, updated_at = ? WHERE id = ?`,
+		salary = ?, tags_json = ?, language = ?, region = ?, apply_email = ?, audit_category = '', audit_json = '',
+		last_seen_at = ?, updated_at = ? WHERE id = ?`,
 		string(job.StatusNew), j.Title, j.Location, encodeList(j.Locations), encodeList(j.Countries), string(j.Workplace),
 		j.DescriptionHTML, j.Description, j.Requirements, j.CompanyInfo, j.Salary, encodeList(j.Tags), j.Language, j.Region,
 		j.ApplyEmail, now, now, j.ID)
 	if err == nil {
-		j.Status, j.Reason = job.StatusNew, ""
+		j.Status, j.Reason, j.AuditCategory, j.AuditJSON = job.StatusNew, "", "", ""
 	}
 	return err
 }
