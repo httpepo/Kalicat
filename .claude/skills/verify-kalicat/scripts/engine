@@ -1,0 +1,24 @@
+#!/bin/zsh
+set -eu
+run="${KALICAT_VERIFY_RUN:?start it through kalicat-verify engine}"
+stand_ins="${0:A:h}/stand-ins"
+export HOME="$run/user"
+export PATH="$stand_ins:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+if [[ "$(whence -p launchctl)" != "$stand_ins/launchctl" ]]; then
+  print -u2 "$stand_ins/launchctl is missing or cannot run, and the real launchctl would start real agents"
+  exit 70
+fi
+
+for word in "$@"; do
+  case "$word" in
+    -*) continue ;;
+    collect|apply|cycle)
+      print -u2 "a test copy never runs $word, because it talks to real job sites and companies"
+      exit 64
+      ;;
+  esac
+  break
+done
+
+exec "$run/Kalicat.app/Contents/Helpers/job-engine" "$@"
