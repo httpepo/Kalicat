@@ -209,20 +209,19 @@ func (s *Store) Requeue(ctx context.Context, id int64, r Requeueing) (int, error
 	return requeues, err
 }
 
-// Reopening is the status a job leaves for matching, why it goes back and the
-// language and region its new evaluation gave.
+// Reopening is why a REJECTED job goes back to matching and the language and
+// region its new evaluation gave.
 type Reopening struct {
-	From                     job.Status
 	Reason, Language, Region string
 }
 
-// MatchAgain sends a job that is still in r.From back to matching (NEW),
+// ReopenRejected sends a job that is still REJECTED back to matching (NEW),
 // without its old audit, and returns how many times it was reopened.
-func (s *Store) MatchAgain(ctx context.Context, id int64, r Reopening) (int, error) {
+func (s *Store) ReopenRejected(ctx context.Context, id int64, r Reopening) (int, error) {
 	var reopens int
 	err := s.db.QueryRowContext(ctx, `UPDATE jobs SET status = ?, reason = ?, language = ?, region = ?, audit_category = '',
 		audit_json = '', reopens = reopens + 1, updated_at = ? WHERE id = ? AND status = ? RETURNING reopens`,
-		string(job.StatusNew), r.Reason, r.Language, r.Region, s.Now().Unix(), id, string(r.From)).Scan(&reopens)
+		string(job.StatusNew), r.Reason, r.Language, r.Region, s.Now().Unix(), id, string(job.StatusRejected)).Scan(&reopens)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrStatusChanged
 	}
@@ -329,6 +328,7 @@ type UnsentJob struct {
 	Reason                           string
 	Company, Title, Location, Source string
 	ApplyURL, URL, ApplyEmail        string
+	AuditCategory                    string
 	PostedAt                         time.Time
 }
 
@@ -342,7 +342,7 @@ func (s *Store) UnsentJobs(ctx context.Context, since time.Time, statuses, atAny
 		args = append(args, string(st))
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, status, reason, company, title, location, source, apply_url, url, apply_email,
-		`+effectivePublished+` AS posted_at FROM jobs WHERE status IN (`+placeholders(len(statuses))+`)
+		audit_category, `+effectivePublished+` AS posted_at FROM jobs WHERE status IN (`+placeholders(len(statuses))+`)
 		AND (first_seen_at >= ? OR status IN (`+placeholders(len(atAnyAge))+`)) ORDER BY posted_at DESC, id DESC`, args...)
 	if err != nil {
 		return nil, err
@@ -354,7 +354,7 @@ func (s *Store) UnsentJobs(ctx context.Context, since time.Time, statuses, atAny
 		var status string
 		var posted int64
 		if err := rows.Scan(&j.ID, &status, &j.Reason, &j.Company, &j.Title, &j.Location, &j.Source, &j.ApplyURL, &j.URL,
-			&j.ApplyEmail, &posted); err != nil {
+			&j.ApplyEmail, &j.AuditCategory, &posted); err != nil {
 			return nil, err
 		}
 		j.Status, j.PostedAt = job.Status(status), time.Unix(posted, 0)

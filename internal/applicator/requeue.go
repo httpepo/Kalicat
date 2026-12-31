@@ -35,23 +35,27 @@ const requeueCVKey = "requeue:cv"
 var queueAgain = []job.Status{job.StatusFailed, job.StatusGapPartial, job.StatusReviewGeo, job.StatusSkippedTextareas,
 	job.StatusSkippedLowConfidence}
 
-var matchAgain = []job.Status{job.StatusRejected, job.StatusSkippedRules}
-
 // Unconfirmed reports a failure after the submit click: the application may
 // have reached the company, so only `requeue <id>` sends it again, once
 // someone has checked the mailbox or the ATS.
 func Unconfirmed(reason string) bool { return strings.HasPrefix(reason, unconfirmedPrefix) }
 
-func CanRequeue(st job.Status) bool {
-	return slices.Contains(matchAgain, st) || slices.Contains(queueAgain, st)
+func CanRequeue(j *job.Job) bool {
+	return j.Status == job.StatusRejected || slices.Contains(queueAgain, j.Status) || leftTheQueue(j)
+}
+
+func leftTheQueue(j *job.Job) bool {
+	return j.Status == job.StatusSkippedRules && j.AuditCategory != "" && j.AuditCategory != matcher.Rejeitada &&
+		!strings.HasPrefix(j.Reason, stalePrefix)
 }
 
 // Requeuer puts FAILED jobs back in the queue after a fix, and, by id, the
-// jobs held for a review or for answers (queueAgain). The current profile
+// jobs held for a review or for answers (queueAgain) and the approved ones that
+// the rules took out of the queue. The current profile
 // rules and negative gate are checked again, age apart, and a missing or
 // unusable resume is compiled again; the daemon then applies with every
-// pre-flight check but the age. REJECTED and SKIPPED_RULES jobs go back to matching
-// instead (NEW), after the profile rules alone, so the next match runs the gate, the
+// pre-flight check but the age. REJECTED jobs go back to matching instead
+// (NEW), after the profile rules alone, so the next match runs the gate, the
 // coverage, the auditor and the resume again, age apart too.
 type Requeuer struct {
 	Store      *db.Store
@@ -180,11 +184,12 @@ func anyRefused(results []Requeued) bool {
 
 func (q *Requeuer) requeue(ctx context.Context, j *job.Job) Requeued {
 	res := unchanged(j, "")
-	if !CanRequeue(j.Status) {
-		res.Err = fmt.Errorf("job #%d is %s: requeue takes %s, REJECTED and SKIPPED_RULES jobs", j.ID, j.Status, statusList(queueAgain))
+	if !CanRequeue(j) {
+		res.Err = fmt.Errorf("job #%d is %s: requeue takes %s, REJECTED and approved SKIPPED_RULES jobs", j.ID, j.Status,
+			statusList(queueAgain))
 		return res
 	}
-	if slices.Contains(matchAgain, j.Status) {
+	if j.Status == job.StatusRejected {
 		return q.reopen(ctx, j, "requeued after: ")
 	}
 	if why := q.refusal(ctx, j); why != "" {
@@ -211,20 +216,20 @@ func (q *Requeuer) requeue(ctx context.Context, j *job.Job) Requeued {
 	return res
 }
 
-// reopen sends a job back to matching (NEW) with its reason after
+// reopen sends a REJECTED job back to matching (NEW) with its reason after
 // prefix, unless the current profile rules refuse it (age apart): the gate,
 // the coverage and the auditor are the next match's.
 func (q *Requeuer) reopen(ctx context.Context, j *job.Job, prefix string) Requeued {
 	res := unchanged(j, "")
 	d := q.Rules.EvaluateIgnoringAge(ctx, &j.Posting)
 	if !d.Accept {
-		if res.Err = q.Store.SetStatusFrom(ctx, j.ID, j.Status, job.StatusSkippedRules, d.Reason); res.Err == nil {
+		if res.Err = q.Store.SetStatusFrom(ctx, j.ID, job.StatusRejected, job.StatusSkippedRules, d.Reason); res.Err == nil {
 			res.Status, res.Detail = job.StatusSkippedRules, d.Reason
 		}
 		return res
 	}
-	n, err := q.Store.MatchAgain(ctx, j.ID,
-		db.Reopening{From: j.Status, Reason: textutil.Truncate(prefix+j.Reason, 500), Language: d.Language, Region: d.Region})
+	n, err := q.Store.ReopenRejected(ctx, j.ID,
+		db.Reopening{Reason: textutil.Truncate(prefix+j.Reason, 500), Language: d.Language, Region: d.Region})
 	if err != nil {
 		res.Err = err
 		return res

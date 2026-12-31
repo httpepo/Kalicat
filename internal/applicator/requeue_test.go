@@ -136,7 +136,7 @@ func TestRequeueRefusesJobsInOtherStatuses(t *testing.T) {
 	ctx := context.Background()
 	q, store, b := newRequeuer(t)
 	j := failedJob(t, q, "Senior iOS Engineer", "browser: chrome not found")
-	for _, st := range []job.Status{job.StatusQueued, job.StatusSubmitted, job.StatusSkippedCaptcha} {
+	for _, st := range []job.Status{job.StatusQueued, job.StatusSubmitted, job.StatusSkippedRules, job.StatusSkippedCaptcha} {
 		if err := store.SetStatus(ctx, j.ID, st, "as it was"); err != nil {
 			t.Fatal(err)
 		}
@@ -441,22 +441,33 @@ func TestRequeueSendsRejectedJobsBackToMatching(t *testing.T) {
 	}
 }
 
-func TestRequeueEvaluatesAgainAJobTheRulesHadRefused(t *testing.T) {
+func TestRequeueTakesBackWhatTheRulesTookOutOfTheQueue(t *testing.T) {
+	const outside = "remote: US is outside the allowed regions"
 	ctx := context.Background()
 	q, store, _ := newRequeuer(t)
 	j := heldJob(t, q, "Senior iOS Engineer", job.StatusSkippedRules)
 	regions := q.Rules.Rules.WorkplaceRules.Remote.AllowedRegions
-	for _, off := range []bool{true, false} {
+	for _, c := range []struct {
+		what, category, reason string
+		off, refused           bool
+		want                   job.Status
+	}{
+		{what: "never approved", reason: outside, refused: true, want: job.StatusSkippedRules},
+		{what: "rejected by the auditor", category: matcher.Rejeitada, reason: outside, refused: true, want: job.StatusSkippedRules},
+		{what: "too old", category: matcher.AltaAderencia, reason: "stale: posted 60h ago (> 48h)", refused: true, want: job.StatusSkippedRules},
+		{what: "place still off", category: matcher.AltaAderencia, reason: outside, off: true, want: job.StatusSkippedRules},
+		{what: "place on again", category: matcher.AltaAderencia, reason: outside, want: job.StatusQueued},
+	} {
+		if _, err := store.SQL().Exec(`UPDATE jobs SET audit_category = ?, reason = ? WHERE id = ?`, c.category, c.reason, j.ID); err != nil {
+			t.Fatal(err)
+		}
 		for i := range regions {
-			regions[i].Disabled = off
+			regions[i].Disabled = c.off
 		}
 		got := q.RequeueIDs(ctx, []int64{j.ID})[0]
-		after := stored(t, store, j.ID)
-		if off && (got.Err != nil || got.Status != job.StatusSkippedRules || !strings.HasPrefix(after.Reason, "remote:") || after.Reopens != 0) {
-			t.Errorf("with every place off: requeue = %+v; job is %s %q, reopens %d", got, after.Status, after.Reason, after.Reopens)
-		}
-		if !off && (got.Err != nil || after.Status != job.StatusNew || !strings.HasPrefix(after.Reason, "requeued after: remote:") || after.Reopens != 1) {
-			t.Errorf("with the places on: requeue = %+v; job is %s %q, reopens %d", got, after.Status, after.Reason, after.Reopens)
+		if after := stored(t, store, j.ID); (got.Err != nil) != c.refused || after.Status != c.want || CanRequeue(&job.Job{
+			Status: job.StatusSkippedRules, AuditCategory: c.category, Reason: c.reason}) == c.refused {
+			t.Errorf("%s: requeue = %+v; job is %s %q", c.what, got, after.Status, after.Reason)
 		}
 	}
 }
@@ -816,7 +827,7 @@ func TestReopenedJobFailuresCountForTheBreaker(t *testing.T) {
 	if err := r.Store.SetStatus(ctx, j.ID, job.StatusRejected, "coverage 60% < 75% (missing XCTest); tversky 0.49"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Store.MatchAgain(ctx, j.ID, db.Reopening{From: job.StatusRejected, Reason: "reevaluated after master_cv.yaml changed"}); err != nil {
+	if _, err := r.Store.ReopenRejected(ctx, j.ID, db.Reopening{Reason: "reevaluated after master_cv.yaml changed"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Store.SetStatus(ctx, j.ID, job.StatusQueued, "approved by the auditor"); err != nil {
