@@ -7,6 +7,7 @@ struct BoardColumns: View {
         static let trailing: CGFloat = 12
         static let spacing: CGFloat = 8
         static let minimumWidth: CGFloat = 200
+        static let detailsWidth: CGFloat = 364
     }
 
     let board: BoardModel
@@ -16,7 +17,9 @@ struct BoardColumns: View {
 
     var body: some View {
         let cards = Dictionary(grouping: board.cards, by: \.column)
+        let openCard = board.selectedCard
         GeometryReader { space in
+            let details = detailsWidth(in: space.size.width)
             ScrollViewReader { scroller in
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: Metrics.spacing) {
@@ -28,20 +31,30 @@ struct BoardColumns: View {
                     .padding(.leading, Metrics.leading)
                     .padding(.trailing, Metrics.trailing)
                 }
+                .contentMargins(
+                    .trailing, openCard == nil ? 0 : details + Metrics.trailing + Metrics.spacing, for: .scrollContent,
+                )
                 .contentShape(.rect)
                 .onTapGesture { board.select(nil) }
                 .focusable()
                 .focused($isFocused)
                 .focusEffectDisabled()
                 .onMoveCommand { direction in board.selectNext(.init(direction)) }
-                .onExitCommand { board.select(nil) }
                 .onChange(of: board.selection) {
                     isFocused = true
                     reveal(board.selectedCard, scroller)
                 }
-                .onChange(of: board.selectedCard?.column) { reveal(board.selectedCard, scroller) }
+                .onChange(of: openCard?.column) { reveal(board.selectedCard, scroller) }
                 .onChange(of: space.size.width) { reveal(board.selectedCard, scroller) }
             }
+            .overlay(alignment: .trailing) {
+                if let openCard {
+                    CardDetails(card: openCard, board: board, phrasing: phrasing)
+                        .frame(width: details)
+                        .padding([.bottom, .trailing], Metrics.trailing)
+                }
+            }
+            .onExitCommand { board.select(nil) }
         }
     }
 
@@ -56,6 +69,10 @@ struct BoardColumns: View {
         let columns = CGFloat(Board.Column.allCases.count)
         let available = width - Metrics.leading - Metrics.trailing - (columns - 1) * Metrics.spacing
         return max(available / columns, Metrics.minimumWidth * scale)
+    }
+
+    private func detailsWidth(in width: CGFloat) -> CGFloat {
+        min(Metrics.detailsWidth * scale, width - 2 * Metrics.trailing)
     }
 }
 
@@ -104,6 +121,8 @@ private struct BoardColumn: View {
             board.drop(dragged, on: column)
         } isTargeted: { isTargeted = $0 }
         .dropConfiguration { _ in DropConfiguration(operation: .move) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(column.title)
     }
 
     private var title: some View {
@@ -130,18 +149,6 @@ private struct BoardColumn: View {
 
     private func toggle(_ card: Board.Card) {
         board.select(board.selection == card.id ? nil : card.id)
-    }
-}
-
-extension Board.Column {
-    var mood: EyeMood {
-        switch self {
-        case .sent: .open(0.24)
-        case .confirmed: .open(0.48)
-        case .interview: .open(0.74)
-        case .offer: .open(1)
-        case .closed: .asleep
-        }
     }
 }
 

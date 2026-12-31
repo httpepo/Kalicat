@@ -1,13 +1,14 @@
 import SwiftUI
 
 extension View {
-    func fieldBox(height: CGFloat = 36) -> some View {
-        modifier(FieldBox(height: height))
+    func fieldBox(height: CGFloat = 36, hasProblem: Bool = false) -> some View {
+        modifier(FieldBox(height: height, hasProblem: hasProblem))
     }
 }
 
 private struct FieldBox: ViewModifier {
     let height: CGFloat
+    let hasProblem: Bool
     @FocusState private var isFocused: Bool
     @Environment(\.textScale) private var scale
 
@@ -19,12 +20,18 @@ private struct FieldBox: ViewModifier {
             .focused($isFocused)
             .padding(.horizontal, 12)
             .frame(minHeight: height * scale)
-            .background(.card, in: shape)
-            .overlay {
-                shape.strokeBorder(isFocused ? .accentText : .lineStrong, lineWidth: isFocused ? 2 : 1)
-            }
+            .background(hasProblem ? .dangerSoft : .card, in: shape)
+            .overlay { shape.strokeBorder(edge, lineWidth: isFocused ? 2 : 1) }
             .contentShape(shape)
             .onTapGesture { isFocused = true }
+    }
+
+    private var edge: Ink {
+        if isFocused {
+            .accentText
+        } else {
+            hasProblem ? .danger : .lineStrong
+        }
     }
 }
 

@@ -6,88 +6,167 @@ struct CardDetails: View {
     let card: Board.Card
     let board: BoardModel
     let phrasing: Phrasing
-    @State private var isConfirmingRemoval = false
+    @State private var question: Question?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.textScale) private var scale
 
     var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 10) {
-                    Monogram(name: card.company)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(card.company)
-                            .font(.headline)
-                        Text(card.title)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+        GeometryReader { space in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    header
+                    BoardField(title: "Etapa") {
+                        StagePicker(stage: Binding(get: { card.column }, set: { board.move(card.id, to: $0) }))
                     }
-                }
-                .readAsOneText()
-            }
-            Section {
-                Picker("Etapa", selection: Binding(get: { card.column }, set: { board.move(card.id, to: $0) })) {
-                    ForEach(Board.Column.allCases) { column in
-                        Text(column.title)
+                    facts
+                    if card.expired {
+                        Text("Expirou: passou 1 mês sem novidade. Se a empresa responder, o cartão muda sozinho.")
+                            .lettering(.support)
+                            .foregroundStyle(.textSecondary)
                     }
-                }
-                LabeledContent("Enviado", value: phrasing.ago(card.appliedAt))
-                LabeledContent("Confirmado por e-mail", value: card.confirmation(phrasing))
-                LabeledContent("Canal", value: card.channelName)
-                LabeledContent("Local", value: card.place)
-            } footer: {
-                if card.expired {
-                    Text("Expirou: passou 1 mês sem novidade. Se a empresa responder, o cartão muda sozinho.")
-                }
-            }
-            if let reply = card.reply {
-                Section {
-                    LabeledContent(reply.kind.title, value: phrasing.ago(reply.receivedAt))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(reply.subject)
-                        Text(reply.sender)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    if let reply = card.reply {
+                        BoardField(title: "Resposta da empresa", spacing: 8) {
+                            CompanyReply(reply: reply, phrasing: phrasing)
+                        }
                     }
-                    .textSelection(.enabled)
-                } header: {
-                    Text("Resposta da empresa")
-                } footer: {
-                    Text("A mensagem está no e-mail do Kalicat. Se ele entendeu errado, mude a etapa.")
+                    BoardField(title: "Anotação", spacing: 8) {
+                        NoteEditor(
+                            text: Binding(get: { board.note(of: card) }, set: { board.write($0, on: card) }),
+                            onEnd: board.finishNote,
+                        )
+                        .id(card.id)
+                    }
+                    Spacer(minLength: 0)
+                    actions
                 }
+                .padding(19)
+                .frame(minHeight: space.size.height)
             }
-            Section("Anotação") {
-                NoteEditor(
-                    text: Binding(get: { board.note(of: card) }, set: { board.write($0, on: card) }),
-                    onEnd: board.finishNote,
-                )
-                .id(card.id)
+            .scrollIndicators(.never)
+        }
+        .card(radius: 18, edge: .lineStrong)
+        .background {
+            RoundedRectangle(cornerRadius: 18)
+                .fill(.card)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.18), radius: 30, y: 20)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Detalhes da candidatura")
+        .asks($question)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Monogram(name: card.company, size: 42)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(card.company)
+                    .lettering(.title)
+                    .foregroundStyle(.title)
+                Text(card.title)
+                    .lettering(.body)
+                    .foregroundStyle(.textSecondary)
             }
-            Section {
-                let posting = card.link.flatMap(EngineLinks.web)
-                let resume = board.resume(of: card)
+            .readAsOneText()
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Fechar detalhes", systemImage: "xmark") { board.select(nil) }
+                .symbolSize(11)
+                .buttonStyle(.icon(size: 28))
+        }
+    }
+
+    private var facts: some View {
+        VStack(spacing: 2) {
+            fact("Enviado", phrasing.ago(card.appliedAt))
+            fact("Confirmado por e-mail", card.confirmation(phrasing))
+            fact("Canal", card.channelName)
+            fact("Local", card.place)
+        }
+    }
+
+    private func fact(_ title: String, _ value: String) -> some View {
+        HStack(spacing: 16) {
+            Text(title)
+                .foregroundStyle(.textSecondary)
+            Spacer(minLength: 0)
+            Text(value)
+                .monospacedDigit()
+                .foregroundStyle(.text)
+                .multilineTextAlignment(.trailing)
+        }
+        .lettering(.body)
+        .frame(minHeight: 28 * scale)
+        .readAsOneText()
+    }
+
+    private var actions: some View {
+        let posting = card.link.flatMap(EngineLinks.web)
+        let resume = board.resume(of: card)
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
                 Button("Abrir a vaga", systemImage: "arrow.up.right.square") { open(posting) }
                     .disabled(posting == nil)
-                Button("Ver o currículo enviado", systemImage: "doc.richtext") { open(resume) }
+                Button("Ver o currículo", systemImage: "doc.text") { open(resume) }
                     .disabled(resume == nil)
-                if card.addedByHand {
-                    Button("Remover", systemImage: "trash", role: .destructive) { isConfirmingRemoval = true }
-                        .confirmationDialog(
-                            "Remover a candidatura para \(card.company)?", isPresented: $isConfirmingRemoval,
-                        ) {
-                            Button("Remover", role: .destructive) { board.remove(card) }
-                            Button("Cancelar", role: .cancel) {}
-                        } message: {
-                            Text("O Kalicat esquece essa candidatura e pode enviar seu currículo para essa empresa.")
-                        }
-                }
+            }
+            .buttonStyle(.pill(fillsWidth: true))
+            if card.addedByHand {
+                Button("Remover candidatura", systemImage: "trash", role: .destructive) { question = removal }
+                    .buttonStyle(.pill(.destructive, fillsWidth: true))
             }
         }
-        .formStyle(.grouped)
-        .inspectorColumnWidth(min: 250, ideal: 270)
+    }
+
+    private var removal: Question {
+        Question(
+            title: "Remover a candidatura para \(card.company)?",
+            message: "O Kalicat esquece essa candidatura e pode enviar seu currículo para essa empresa.",
+            answer: "Remover", isDestructive: true,
+        ) { board.remove(card) }
     }
 
     private func open(_ target: URL?) {
         if let target {
             NSWorkspace.shared.open(target)
         }
+    }
+}
+
+private struct CompanyReply: View {
+    let reply: Board.Reply
+    let phrasing: Phrasing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 7) {
+                Image(systemName: "envelope")
+                    .symbolSize(11)
+                    .accessibilityHidden(true)
+                Text(reply.kind.title)
+                    .lettering(.name)
+                Spacer(minLength: 0)
+                Text(phrasing.ago(reply.receivedAt))
+                    .lettering(.support)
+                    .monospacedDigit()
+                    .foregroundStyle(.textSecondary)
+            }
+            .foregroundStyle(reply.ink)
+            Text(reply.subject)
+                .lettering(.body)
+                .foregroundStyle(.text)
+            Text(reply.sender)
+                .lettering(.support)
+                .foregroundStyle(.textSecondary)
+        }
+        .textSelection(.enabled)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.raised, in: .rect(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Resposta da empresa")
+        Text("A mensagem está no e-mail do Kalicat. Se ele entendeu errado, mude a etapa.")
+            .lettering(.support)
+            .foregroundStyle(.textMuted)
     }
 }

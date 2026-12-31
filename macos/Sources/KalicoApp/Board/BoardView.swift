@@ -30,22 +30,13 @@ struct BoardView: View {
                 emptyBoard
             } else if board.isLoaded || board.readError == nil {
                 TimelineView(.everyMinute) { minute in
-                    columns(Phrasing(now: minute.date))
+                    BoardColumns(board: board, phrasing: Phrasing(now: minute.date))
                 }
             }
         }
         .sheet(isPresented: $isAdding) {
             AddApplicationSheet(board: board)
         }
-    }
-
-    private func columns(_ phrasing: Phrasing) -> some View {
-        BoardColumns(board: board, phrasing: phrasing)
-            .inspector(isPresented: isInspecting) {
-                if let card = board.selectedCard {
-                    CardDetails(card: card, board: board, phrasing: phrasing)
-                }
-            }
     }
 
     private var emptyBoard: some View {
@@ -79,16 +70,5 @@ struct BoardView: View {
         Button("Tentar de novo") {
             Task { await board.refresh() }
         }
-    }
-
-    private var isInspecting: Binding<Bool> {
-        Binding(
-            get: { board.selectedCard != nil },
-            set: { isPresented in
-                if !isPresented {
-                    board.select(nil)
-                }
-            },
-        )
     }
 }

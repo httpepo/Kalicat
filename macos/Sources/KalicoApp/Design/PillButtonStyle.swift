@@ -40,15 +40,18 @@ struct PillButtonStyle: ButtonStyle {
 
     let role: Role
     let size: Size
+    let fillsWidth: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        Pill(configuration: configuration, role: role, size: size)
+        Pill(configuration: configuration, role: role, size: size, fillsWidth: fillsWidth)
     }
 }
 
 extension ButtonStyle where Self == PillButtonStyle {
-    static func pill(_ role: PillButtonStyle.Role = .secondary, _ size: PillButtonStyle.Size = .regular) -> Self {
-        PillButtonStyle(role: role, size: size)
+    static func pill(
+        _ role: PillButtonStyle.Role = .secondary, _ size: PillButtonStyle.Size = .regular, fillsWidth: Bool = false,
+    ) -> Self {
+        PillButtonStyle(role: role, size: size, fillsWidth: fillsWidth)
     }
 }
 
@@ -56,6 +59,7 @@ private struct Pill: View {
     let configuration: ButtonStyleConfiguration
     let role: PillButtonStyle.Role
     let size: PillButtonStyle.Size
+    let fillsWidth: Bool
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.textScale) private var scale
@@ -67,10 +71,10 @@ private struct Pill: View {
             .lineLimit(1)
             .foregroundStyle(ink)
             .padding(.horizontal, size.margin)
-            .frame(minHeight: size.height * scale)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: size.height * scale)
             .background { Capsule().fill(fill) }
             .overlay { Capsule().strokeBorder(edge) }
-            .fixedSize()
+            .fixedSize(horizontal: !fillsWidth, vertical: true)
             .contentShape(.capsule)
             .focusRing(.capsule)
             .onHover { isHovered = $0 }

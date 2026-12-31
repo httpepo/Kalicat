@@ -2,27 +2,44 @@ import KalicoCore
 import SwiftUI
 
 struct NoteEditor: View {
+    private static let lineHeight: CGFloat = 18
+    private static let innerMargin: CGFloat = 5
+
     @Binding var text: String
+    var lines = 3
     var onEnd: () -> Void = {}
     @FocusState private var isFocused: Bool
+    @Environment(\.textScale) private var scale
 
     var body: some View {
+        let warning = BoardNote.warning(text)
         VStack(alignment: .leading, spacing: 6) {
             TextEditor(text: $text)
-                .font(.body)
+                .lettering(.body)
                 .scrollContentBackground(.hidden)
-                .frame(height: 96)
                 .accessibilityLabel("Anotação")
+                .padding(.horizontal, -Self.innerMargin)
+                .frame(height: CGFloat(lines) * Self.lineHeight * scale)
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        FieldPrompt("Escreva o que quiser lembrar")
+                            .lettering(.body)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.vertical, 12)
+                .fieldBox(hasProblem: warning != nil)
                 .focused($isFocused)
                 .onChange(of: isFocused) {
                     if !isFocused {
                         onEnd()
                     }
                 }
-            if let warning = BoardNote.warning(text) {
+            if let warning {
                 Text(warning)
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                    .lettering(.support)
+                    .foregroundStyle(.danger)
             }
         }
     }
