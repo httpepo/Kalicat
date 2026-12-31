@@ -56,7 +56,6 @@ private struct RootView: View {
                 MainWindow(model: model)
             }
         }
-        .accessibilityHidden(model.isOpening)
         .overlay {
             if model.isOpening {
                 OpeningView(isReady: model.isOnboarding || model.hasFirstAnswer) { model.isOpening = false }

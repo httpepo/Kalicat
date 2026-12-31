@@ -1,5 +1,6 @@
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general
+    case search
     case look
     case model
     case access
@@ -13,6 +14,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: "Geral"
+        case .search: "Busca"
         case .look: "Aparência"
         case .model: "Modelo de IA"
         case .access: "Acessos"
@@ -24,6 +26,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "power"
+        case .search: "magnifyingglass"
         case .look: "circle.lefthalf.filled"
         case .model: "cpu"
         case .access: "key"

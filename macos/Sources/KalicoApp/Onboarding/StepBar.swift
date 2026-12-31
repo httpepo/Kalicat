@@ -17,6 +17,11 @@ struct StepBar: View {
                     SearchingLabel(work)
                 }
                 Spacer()
+                if case let .summary(answers, checks) = onboarding.step, answers.summary(checks).canTurnOn {
+                    Button("Entrar sem ligar") { leave(.status) }
+                        .buttonStyle(.pill(.quiet, .large))
+                        .disabled(onboarding.isWorking)
+                }
                 mainButton
             }
         }

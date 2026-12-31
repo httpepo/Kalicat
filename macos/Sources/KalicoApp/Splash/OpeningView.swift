@@ -21,6 +21,7 @@ struct OpeningView: View {
         .keyboardShortcut(.cancelAction)
         .accessibilityLabel("Abrindo o Kalicat")
         .accessibilityHint("Pula a abertura")
+        .accessibilityAddTraits(.isModal)
         .onChange(of: isReady, initial: true) {
             if isReady {
                 readyAt = Date.now.timeIntervalSince(start)

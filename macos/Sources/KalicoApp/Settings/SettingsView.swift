@@ -22,6 +22,7 @@ struct SettingsView: View {
         Group {
             switch page {
             case .general: GeneralPage(model: model)
+            case .search: SearchPage(model: model)
             case .look: LookPage()
             case .model: ModelPage(model: model)
             case .access: AccessPage(model: model)
