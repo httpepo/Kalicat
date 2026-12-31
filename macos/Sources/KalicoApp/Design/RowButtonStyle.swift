@@ -1,18 +1,28 @@
 import SwiftUI
 
-struct RowButtonStyle: ButtonStyle {
+struct RowButtonStyle: PrimitiveButtonStyle {
     let radius: CGFloat
     var isSelected = false
     var hover: Ink = .card
 
     func makeBody(configuration: Configuration) -> some View {
-        Row(configuration: configuration, style: self)
+        Button(configuration)
+            .buttonStyle(RowLook(style: self))
+            .focusRing(.rect(cornerRadius: radius))
     }
 }
 
-extension ButtonStyle where Self == RowButtonStyle {
+extension PrimitiveButtonStyle where Self == RowButtonStyle {
     static func row(radius: CGFloat, isSelected: Bool = false, hover: Ink = .card) -> Self {
         RowButtonStyle(radius: radius, isSelected: isSelected, hover: hover)
+    }
+}
+
+private struct RowLook: ButtonStyle {
+    let style: RowButtonStyle
+
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration, style: style)
     }
 }
 
@@ -26,7 +36,6 @@ private struct Row: View {
         configuration.label
             .background { shape.fill(fill) }
             .contentShape(shape)
-            .focusRing(shape)
             .onHover { isHovered = $0 }
             .environment(\.isRowHovered, isHovered)
     }

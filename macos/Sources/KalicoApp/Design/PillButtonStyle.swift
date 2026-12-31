@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PillButtonStyle: ButtonStyle {
+struct PillButtonStyle: PrimitiveButtonStyle {
     enum Role {
         case primary
         case secondary
@@ -43,15 +43,25 @@ struct PillButtonStyle: ButtonStyle {
     let fillsWidth: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        Pill(configuration: configuration, role: role, size: size, fillsWidth: fillsWidth)
+        Button(configuration)
+            .buttonStyle(PillLook(style: self))
+            .focusRing(.capsule)
     }
 }
 
-extension ButtonStyle where Self == PillButtonStyle {
+extension PrimitiveButtonStyle where Self == PillButtonStyle {
     static func pill(
         _ role: PillButtonStyle.Role = .secondary, _ size: PillButtonStyle.Size = .regular, fillsWidth: Bool = false,
     ) -> Self {
         PillButtonStyle(role: role, size: size, fillsWidth: fillsWidth)
+    }
+}
+
+private struct PillLook: ButtonStyle {
+    let style: PillButtonStyle
+
+    func makeBody(configuration: Configuration) -> some View {
+        Pill(configuration: configuration, role: style.role, size: style.size, fillsWidth: style.fillsWidth)
     }
 }
 
@@ -76,7 +86,6 @@ private struct Pill: View {
             .overlay { Capsule().strokeBorder(edge) }
             .fixedSize(horizontal: !fillsWidth, vertical: true)
             .contentShape(.capsule)
-            .focusRing(.capsule)
             .onHover { isHovered = $0 }
     }
 
@@ -125,19 +134,29 @@ private struct PillLabelStyle: LabelStyle {
     }
 }
 
-struct IconButtonStyle: ButtonStyle {
+struct IconButtonStyle: PrimitiveButtonStyle {
     var size: CGFloat = 24
 
     func makeBody(configuration: Configuration) -> some View {
-        IconPill(configuration: configuration, size: size)
+        Button(configuration)
+            .buttonStyle(IconLook(size: size))
+            .focusRing(.circle)
     }
 }
 
-extension ButtonStyle where Self == IconButtonStyle {
+extension PrimitiveButtonStyle where Self == IconButtonStyle {
     static var icon: Self { IconButtonStyle() }
 
     static func icon(size: CGFloat) -> Self {
         IconButtonStyle(size: size)
+    }
+}
+
+private struct IconLook: ButtonStyle {
+    let size: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        IconPill(configuration: configuration, size: size)
     }
 }
 
@@ -156,7 +175,6 @@ private struct IconPill: View {
             .frame(width: size * scale, height: size * scale)
             .background { Circle().fill(isHovered && isEnabled ? AnyShapeStyle(.raised) : AnyShapeStyle(.clear)) }
             .contentShape(.circle)
-            .focusRing(.circle)
             .onHover { isHovered = $0 }
     }
 }
@@ -169,10 +187,11 @@ extension View {
 
 private struct FocusRing<Outline: InsettableShape>: ViewModifier {
     let shape: Outline
-    @Environment(\.isFocused) private var isFocused
+    @FocusState private var isFocused: Bool
 
     func body(content: Content) -> some View {
         content
+            .focused($isFocused)
             .focusEffectDisabled()
             .overlay {
                 if isFocused {

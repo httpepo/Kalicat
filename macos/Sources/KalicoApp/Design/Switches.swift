@@ -8,6 +8,7 @@ struct GlowToggleStyle: ToggleStyle {
             configuration.label
         }
         .buttonStyle(GlowSwitchStyle(isOn: configuration.isOn))
+        .focusRing(.capsule)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }
@@ -35,7 +36,6 @@ private struct GlowSwitchStyle: ButtonStyle {
             .frame(width: 44, height: 24)
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(.capsule)
-            .focusRing(.capsule)
             .animation(.easeOut(duration: 0.18), value: isOn)
     }
 }
@@ -50,6 +50,7 @@ struct EyeSwitchStyle: ToggleStyle {
             configuration.label
         }
         .buttonStyle(EyeKnobStyle(isOn: configuration.isOn, mood: mood))
+        .focusRing(.capsule)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }
@@ -81,7 +82,6 @@ private struct EyeKnobStyle: ButtonStyle {
             .frame(width: 76, height: 40)
             .opacity(isEnabled ? 1 : 0.6)
             .contentShape(.capsule)
-            .focusRing(.capsule)
             .animation(.lid(0.28), value: isOn)
     }
 
