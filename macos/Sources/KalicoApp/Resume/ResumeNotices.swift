@@ -6,6 +6,13 @@ struct ResumeNotices: View {
     let openFile: () -> Void
 
     var body: some View {
+        if resume.disk != .asLoaded || resume.refusal != nil || !resume.problems.isEmpty {
+            notices
+                .padding(.bottom, 10)
+        }
+    }
+
+    private var notices: some View {
         VStack(spacing: 8) {
             diskNotice
             if case let .failed(error) = resume.refusal {
@@ -25,6 +32,7 @@ struct ResumeNotices: View {
                 ProblemsCard(resume: resume, openFile: openFile)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -78,19 +86,7 @@ private struct ProblemsCard: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         ForEach(Array(resume.problems.enumerated()), id: \.offset) { _, problem in
-                            HStack(spacing: 12) {
-                                Text(problem.text)
-                                    .lettering(.body)
-                                    .foregroundStyle(.text)
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                if let spot = problem.spot {
-                                    Button(spot.section.title) { resume.show(spot) }
-                                        .accessibilityLabel("Ir para \(spot.section.title)")
-                                } else {
-                                    Button("Abrir o arquivo", action: openFile)
-                                }
-                            }
+                            ProblemRow(resume: resume, problem: problem, openFile: openFile)
                         }
                     }
                     .buttonStyle(.pill(.secondary, .small))
@@ -102,5 +98,44 @@ private struct ProblemsCard: View {
         }
         .padding(16)
         .card(radius: 14)
+    }
+}
+
+private struct ProblemRow: View {
+    let resume: ResumeModel
+    let problem: ResumeProblem
+    let openFile: () -> Void
+    @Environment(\.textScale) private var scale
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                text
+                    .frame(minWidth: 0, idealWidth: 130 * scale, maxWidth: .infinity, alignment: .leading)
+                fix
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                text
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                fix
+            }
+        }
+    }
+
+    private var text: some View {
+        Text(problem.text)
+            .lettering(.body)
+            .foregroundStyle(.text)
+            .textSelection(.enabled)
+    }
+
+    @ViewBuilder
+    private var fix: some View {
+        if let spot = problem.spot {
+            Button(spot.section.title) { resume.show(spot) }
+                .accessibilityLabel("Ir para \(spot.section.title)")
+        } else {
+            Button("Abrir o arquivo", action: openFile)
+        }
     }
 }

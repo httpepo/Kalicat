@@ -133,7 +133,7 @@ struct NamesTextTests {
 }
 
 struct YearsPhraseTests {
-    @Test(arguments: [(8, "8 anos"), (2, "2 anos"), (1, "1 ano"), (nil, nil)] as [(Double?, String?)])
+    @Test(arguments: [(8, "8 anos"), (2.5, "2,5 anos"), (1, "1 ano"), (nil, nil)] as [(Double?, String?)])
     func theYearsOfASkillAreInWords(_ years: Double?, _ phrase: String?) {
         var skill = Resume.Skill()
         skill.years = years

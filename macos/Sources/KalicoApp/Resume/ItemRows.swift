@@ -53,6 +53,11 @@ struct ItemPart<Value: ItemValue>: @MainActor Equatable {
         ResumePart(resume: resume, path: list.appending(path: \.[id: item.id]), value: item.value)
     }
 
+    func choose() {
+        places?.hold(.item(id))
+        resume.choose(id)
+    }
+
     fileprivate func drag(_ drag: DragGesture.Value) {
         let others = resume.draft[keyPath: list].dropLast().map(\.id)
         guard let index = others.firstIndex(of: item.id) else { return }
@@ -86,7 +91,10 @@ private struct ItemRow<Value: ItemValue, Row: View>: View, @MainActor Equatable 
 
 extension View {
     func movesItem(_ part: ItemPart<some ItemValue>) -> some View {
-        simultaneousGesture(DragGesture(minimumDistance: 3, coordinateSpace: .document).onChanged(part.drag))
+        let drag = DragGesture(minimumDistance: 3, coordinateSpace: .document)
+            .onChanged(part.drag)
+            .onEnded { _ in part.choose() }
+        return simultaneousGesture(drag)
             .help("Arraste para mudar a ordem, ou use ⌃⌘↑ e ⌃⌘↓")
             .accessibilityAction(named: "Mover para cima") { part.resume.move(part.id, by: -1) }
             .accessibilityAction(named: "Mover para baixo") { part.resume.move(part.id, by: 1) }

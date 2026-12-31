@@ -84,7 +84,9 @@ struct ExperienceSection: View, @MainActor Equatable {
                         part: part, name: "Empresa", detail: "Cargo", key: .title, detailText: position.title,
                         lettering: .reading, height: 26,
                     ) {
-                        PeriodButton(part: part, period: Resume.period(from: position.value.start, to: position.value.end))
+                        PeriodButton(
+                            part: part, period: Resume.period(from: position.value.start, to: position.value.end),
+                        )
                     }
                     ItemList(
                         list: position.bullets, layout: RowLayout(spacing: 9), isInChosenEntry: part.isChosen,
@@ -106,8 +108,10 @@ struct ProjectsSection: View, @MainActor Equatable {
         DocumentSection(section: .projects, note: "Cada currículo mostra os projetos mais próximos da vaga.") {
             EntryList(list: projects) { part in
                 EntryBlock(part: part, new: "projeto", padding: 5) {
-                    EntryHeader(part: part, name: "Projeto", detail: "Sua função", key: .role,
-                                detailText: part.value.role.orEmpty)
+                    EntryHeader(
+                        part: part, name: "Projeto", detail: "Sua função", key: .role,
+                        detailText: part.value.role.orEmpty,
+                    )
                     DocumentText(
                         title: "Resumo do projeto", field: ResumeField(.summary, of: part.id),
                         text: part.value.summary, ink: .textSecondary, fillsWidth: true,
@@ -128,7 +132,8 @@ struct EducationSection: View, @MainActor Equatable {
                 let degree = part.value
                 EntryBlock(part: part, new: "formação", padding: 5) {
                     EntryHeader(
-                        part: part, name: "Instituição", detail: "Curso", key: .degree, detailText: degree.degree.orEmpty,
+                        part: part, name: "Instituição", detail: "Curso", key: .degree,
+                        detailText: degree.degree.orEmpty,
                     )
                     PeriodLine(part: part, period: Resume.period(from: degree.value.start, to: degree.value.end))
                 }

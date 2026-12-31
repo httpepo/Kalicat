@@ -142,9 +142,8 @@ final class EditableTextView: NSTextView {
         super.draw(dirtyRect)
         guard string.isEmpty, let style, let painter = Self.ruler.layoutManager else { return }
         _ = Self.ruler.lay(prompt, style, within: bounds.width)
-        let whole = NSRange(location: 0, length: (prompt as NSString).length)
-        Self.ruler.textStorage?.addAttribute(.foregroundColor, value: style.promptInk, range: whole)
-        painter.drawGlyphs(forGlyphRange: painter.glyphRange(forCharacterRange: whole, actualCharacterRange: nil), at: .zero)
+        Self.ruler.textColor = style.promptInk
+        painter.drawGlyphs(forGlyphRange: NSRange(location: 0, length: painter.numberOfGlyphs), at: .zero)
     }
 
     private var isFirstResponder: Bool {

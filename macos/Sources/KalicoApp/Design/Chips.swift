@@ -40,12 +40,13 @@ private struct ChipShape: ViewModifier {
     @Environment(\.textScale) private var scale
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: height * scale / 2)
         content
             .padding(.horizontal, margin)
             .frame(minHeight: height * scale)
-            .background { RoundedRectangle(cornerRadius: height * scale / 2).fill(fill) }
+            .background { shape.fill(fill) }
             .overlay {
-                RoundedRectangle(cornerRadius: height * scale / 2)
+                shape
                     .strokeBorder(edge, style: StrokeStyle(lineWidth: 1, dash: look == .new ? [3, 2] : []))
             }
     }

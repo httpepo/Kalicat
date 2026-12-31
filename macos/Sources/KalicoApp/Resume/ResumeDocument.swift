@@ -49,7 +49,7 @@ struct ResumeDocument: View {
                 offset: space.contentOffset.y, viewport: space.containerSize.height, content: space.contentSize.height,
             )
         } action: { old, new in
-            places.scroll = new
+            places.follow(new)
             guard new.offset != old.offset else { return }
             resume.offset = new.offset
             if places.mark.follows(new.offset) {
@@ -62,8 +62,14 @@ struct ResumeDocument: View {
             }
         }
         .onAppear {
+            places.keepsInPlace = { position.scrollTo(y: $0) }
             if resume.sought == nil {
                 position.scrollTo(y: resume.offset)
+            }
+        }
+        .onChange(of: resume.focus) {
+            if let focus = resume.focus {
+                places.hold(focus.place == .document ? .field(focus) : focus.item.map { .item($0) } ?? .field(focus))
             }
         }
         .onChange(of: resume.sought, initial: true) {

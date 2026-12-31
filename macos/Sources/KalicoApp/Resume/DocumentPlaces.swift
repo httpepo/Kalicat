@@ -3,12 +3,32 @@ import SwiftUI
 
 final class DocumentPlaces {
     var mark = SectionMark()
-    var scroll = ResumeScroll()
+    var keepsInPlace: (CGFloat) -> Void = { _ in }
+    private(set) var scroll = ResumeScroll()
+    private var held: (target: ResumeTarget, height: CGFloat)?
     private var frames: [ResumeTarget: CGRect] = [:]
 
     subscript(target: ResumeTarget) -> CGRect? {
-        get { frames[target] }
-        set { frames[target] = newValue }
+        frames[target]
+    }
+
+    func put(_ target: ResumeTarget, at frame: CGRect) {
+        frames[target] = frame
+        if let held, held.target == target {
+            self.held = nil
+            keepsInPlace(scroll.offset(startingAt: frame.minY - held.height))
+        }
+    }
+
+    func hold(_ target: ResumeTarget) {
+        held = frames[target].map { (target, $0.minY - scroll.offset) }
+    }
+
+    func follow(_ scroll: ResumeScroll) {
+        if scroll.offset != self.scroll.offset {
+            held = nil
+        }
+        self.scroll = scroll
     }
 
     var sectionInView: ResumeSection {
@@ -46,6 +66,6 @@ private struct HasPlace: ViewModifier {
     @Environment(\.documentPlaces) private var places
 
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self, of: { $0.frame(in: .document) }, action: { places?[target] = $0 })
+        content.onGeometryChange(for: CGRect.self, of: { $0.frame(in: .document) }) { places?.put(target, at: $0) }
     }
 }

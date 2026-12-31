@@ -31,7 +31,8 @@ struct DocumentText: View {
 }
 
 struct PropertyField: View {
-    static let titleWidth: CGFloat = 104
+    static let spacing: CGFloat = 8
+    static let leastWidth: CGFloat = 90
 
     let title: String
     let field: ResumeField
@@ -39,26 +40,52 @@ struct PropertyField: View {
     var prompt = ""
     var accepts: (String) -> Bool = { _ in true }
     @Environment(\.textScale) private var scale
+    @Environment(\.propertyTitlesAreAbove) private var isTitleAbove
+
+    static func titleWidth(at scale: CGFloat) -> CGFloat {
+        104 * min(scale, 1.25)
+    }
 
     var body: some View {
-        let isInUse = text.resume.focus == field
-        HStack(alignment: .top, spacing: 8) {
-            Text(title)
-                .lettering(.body)
-                .foregroundStyle(.textSecondary)
-                .padding(.vertical, 5)
-                .frame(width: Self.titleWidth * min(scale, 1.25), alignment: .leading)
-                .accessibilityHidden(true)
-            EditableText(
-                title: title, field: field, text: text, isInUse: isInUse, prompt: prompt, fillsWidth: true,
-                accepts: accepts,
-            )
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .lightsUp(isInUse: isInUse)
+        if isTitleAbove {
+            VStack(alignment: .leading, spacing: 0) {
+                name
+                value
+                    .padding(.horizontal, -8)
+            }
+            .padding(.bottom, 8)
+        } else {
+            HStack(alignment: .top, spacing: Self.spacing) {
+                name
+                    .padding(.vertical, 5)
+                    .frame(width: Self.titleWidth(at: scale), alignment: .leading)
+                value
+            }
+            .frame(minHeight: 34 * scale)
         }
-        .frame(minHeight: 34 * scale)
     }
+
+    private var name: some View {
+        Text(title)
+            .lettering(.body)
+            .foregroundStyle(.textSecondary)
+            .accessibilityHidden(true)
+    }
+
+    private var value: some View {
+        let isInUse = text.resume.focus == field
+        return EditableText(
+            title: title, field: field, text: text, isInUse: isInUse, prompt: prompt, fillsWidth: true,
+            accepts: accepts,
+        )
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .lightsUp(isInUse: isInUse)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var propertyTitlesAreAbove = false
 }
 
 extension View {
@@ -74,7 +101,9 @@ private struct LightsUp: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(isHovered || isInUse ? AnyShapeStyle(.card) : AnyShapeStyle(.clear), in: .rect(cornerRadius: radius))
+            .background(
+                isHovered || isInUse ? AnyShapeStyle(.card) : AnyShapeStyle(.clear), in: .rect(cornerRadius: radius),
+            )
             .overlay {
                 if isInUse {
                     RoundedRectangle(cornerRadius: radius + 1)

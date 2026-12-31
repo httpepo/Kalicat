@@ -12,18 +12,19 @@ struct ResumeView: View {
             ScreenHeader(title: Screen.resume.title) {
                 ResumeState(resume: resume)
             } trailing: {
-                HStack(spacing: 8) {
-                    Button("Descartar alterações", systemImage: "arrow.counterclockwise") {
-                        resume.isAskingToReload = true
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        discardButton
+                            .buttonStyle(.pill())
+                        saveButton
                     }
-                    .buttonStyle(.pill())
-                    .disabled(!resume.hasChanges)
-                    Button("Salvar") {
-                        Task { await resume.save() }
+                    HStack(spacing: 8) {
+                        discardButton
+                            .symbolSize(14, .semibold)
+                            .buttonStyle(.icon(size: 32))
+                            .help("Descartar alterações")
+                        saveButton
                     }
-                    .buttonStyle(.pill(.primary))
-                    .keyboardShortcut("s")
-                    .disabled(!resume.hasChanges || resume.isSaving)
                 }
             }
             content
@@ -32,6 +33,20 @@ struct ResumeView: View {
             ReloadDialog(resume: resume, openFile: openFile)
         }
         .onChange(of: resume.notice) { tell() }
+    }
+
+    private var discardButton: some View {
+        Button("Descartar alterações", systemImage: "arrow.counterclockwise") { resume.isAskingToReload = true }
+            .disabled(!resume.hasChanges)
+    }
+
+    private var saveButton: some View {
+        Button("Salvar") {
+            Task { await resume.save() }
+        }
+        .buttonStyle(.pill(.primary))
+        .keyboardShortcut("s")
+        .disabled(!resume.hasChanges || resume.isSaving)
     }
 
     @ViewBuilder
@@ -74,14 +89,12 @@ private struct ResumeState: View {
     let resume: ResumeModel
 
     var body: some View {
-        if resume.isSaving {
-            Text("Salvando…")
+        if resume.isSaving || resume.hasChanges {
+            Text(resume.isSaving ? "Salvando…" : "Alterações não salvas")
                 .lettering(.name)
-                .foregroundStyle(.textSecondary)
-        } else if resume.hasChanges {
-            Text("Alterações não salvas")
-                .lettering(.name)
-                .foregroundStyle(.accentText)
+                .foregroundStyle(resume.isSaving ? .textSecondary : .accentText)
+                .lineLimit(1)
+                .layoutPriority(1)
         }
     }
 }
@@ -98,12 +111,13 @@ private struct ResumeColumns: View {
     let missing: [EngineStatus.MissingSkill]
     let width: CGFloat
     let openFile: () -> Void
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         HStack(spacing: 0) {
             if hasIndex {
                 ResumeIndex(resume: resume)
-                    .frame(width: Self.indexWidth)
+                    .frame(width: indexWidth)
             }
             VStack(spacing: 0) {
                 ResumeNotices(resume: resume, openFile: openFile)
@@ -111,14 +125,22 @@ private struct ResumeColumns: View {
                 ResumeDocument(resume: resume, margin: margin)
             }
             .focusSection()
-            ResumeProperties(resume: resume, missing: missing)
+            ResumeProperties(resume: resume, missing: missing, width: propertiesWidth)
                 .frame(width: propertiesWidth)
                 .focusSection()
         }
     }
 
+    private var stretch: CGFloat {
+        min(scale, 1.25)
+    }
+
     private var hasIndex: Bool {
-        width > Self.leastWithIndex
+        width > Self.leastWithIndex * stretch
+    }
+
+    private var indexWidth: CGFloat {
+        Self.indexWidth * stretch
     }
 
     private var margin: CGFloat {
@@ -126,9 +148,9 @@ private struct ResumeColumns: View {
     }
 
     private var propertiesWidth: CGFloat {
-        let wanted = Self.documentWidth + Self.propertiesWidth
-        let missing = max(wanted + (hasIndex ? Self.indexWidth : 0) - width, 0)
-        return max(Self.leastPropertiesWidth, Self.propertiesWidth * (1 - missing / wanted))
+        let wanted = (Self.documentWidth + Self.propertiesWidth) * stretch
+        let missing = max(wanted + (hasIndex ? indexWidth : 0) - width, 0)
+        return max(Self.leastPropertiesWidth, Self.propertiesWidth * stretch * (1 - missing / wanted))
     }
 }
 

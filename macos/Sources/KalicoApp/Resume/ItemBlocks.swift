@@ -30,7 +30,7 @@ struct EntryBlock<Value: ItemValue, Content: View>: View {
                     }
                 }
                 .contentShape(shape)
-                .onTapGesture { part.resume.choose(part.id) }
+                .onTapGesture(perform: part.choose)
                 .onHover { isHovered = $0 }
                 .padding(.horizontal, -Self.margin)
         }

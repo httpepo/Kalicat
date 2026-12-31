@@ -16,11 +16,11 @@ struct TextChip: View {
     let new: String
     var size = Size.regular
     @State private var isHovered = false
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         let field = ResumeField(.text, of: part.id)
         let isInUse = part.resume.focus == field
-        let hasControls = !part.isSpare && (isHovered || isInUse)
         HStack(spacing: 5) {
             if part.isSpare {
                 PlusMark()
@@ -32,15 +32,15 @@ struct TextChip: View {
             )
         }
         .chipShape(part.isSpare ? .new : .outlined, height: size.height, margin: size.margin)
-        .lightsUp(isInUse: isInUse, radius: size.height / 2)
+        .lightsUp(isInUse: isInUse, radius: size.height * scale / 2)
         .overlay(alignment: .leading) {
             if !part.isSpare {
-                ChipGrip(part: part, width: size.margin, isShown: hasControls)
+                ChipGrip(part: part, width: size.margin, isShown: isHovered)
             }
         }
         .overlay(alignment: .trailing) {
             if !part.isSpare {
-                ChipRemoval(part: part, width: size.margin, isShown: hasControls)
+                ChipRemoval(part: part, width: size.margin, isShown: isHovered)
             }
         }
         .contentShape(.capsule)
@@ -87,7 +87,7 @@ struct SkillChip: View {
             AddChip(title: "habilidade") { part.resume.fillIn(part.id) }
         } else {
             let skill = part.item.value
-            Button { part.resume.choose(part.id) } label: {
+            Button(action: part.choose) {
                 HStack(spacing: 6) {
                     Text(skill.name.isEmpty ? "Nova habilidade" : skill.name)
                         .lettering(.body, part.isChosen ? .semibold : .regular)
@@ -112,6 +112,7 @@ struct AddChip: View {
     let title: String
     let add: () -> Void
     @State private var isHovered = false
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         Button(action: add) {
@@ -122,7 +123,9 @@ struct AddChip: View {
             }
             .foregroundStyle(isHovered ? .title : .textSecondary)
             .chipShape(.new, height: 28, margin: 13)
-            .background(isHovered ? AnyShapeStyle(.accentSoft) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 14))
+            .background(
+                isHovered ? AnyShapeStyle(.accentSoft) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 14 * scale),
+            )
         }
         .buttonStyle(ChipButtonStyle())
         .onHover { isHovered = $0 }
@@ -131,10 +134,12 @@ struct AddChip: View {
 }
 
 private struct PlusMark: View {
+    @Environment(\.textScale) private var scale
+
     var body: some View {
         Image(systemName: "plus")
             .symbolSize(10, .semibold)
-            .frame(width: 13)
+            .frame(width: 13 * scale)
             .accessibilityHidden(true)
     }
 }
