@@ -302,6 +302,42 @@ func missingInReason(reason string) []string {
 	return strings.Split(m[1], ", ")
 }
 
+var gateMissing = regexp.MustCompile(`^` + negativeGatePrefix + `the (?:title requires|requirements demand) (.+)$`)
+
+func Missing(j *job.Job, ont *Ontology, cv *config.MasterCV, ignoredGaps []string) []string {
+	var v Verdict
+	json.Unmarshal([]byte(j.AuditJSON), &v)
+	said := slices.Concat(v.MissingSkills, v.Missing)
+	if len(said) == 0 {
+		said = missingInReason(j.Reason)
+	}
+	if gate := gateMissing.FindStringSubmatch(j.Reason); gate != nil {
+		said = append(said, gate[1])
+	}
+	settled := map[string]bool{}
+	if cv != nil {
+		settled = CandidateSkills(ont, cv)
+	}
+	for _, g := range ignoredGaps {
+		if canon, ok := ont.Canonical(g); ok {
+			settled[canon] = true
+		}
+	}
+	var missing []string
+	for _, name := range said {
+		if canon, ok := ont.Canonical(name); ok {
+			name = canon
+		}
+		padded := textutil.Padded(name)
+		_, ignored := textutil.ContainsAnyPhrase(padded, ignoredGaps)
+		listed := slices.ContainsFunc(missing, func(m string) bool { return textutil.ContainsPhrase(textutil.Padded(m), name) })
+		if strings.TrimSpace(padded) != "" && !settled[name] && !ignored && !listed {
+			missing = append(missing, strings.TrimSpace(name))
+		}
+	}
+	return missing
+}
+
 type MissingSkill struct {
 	Name string
 	Jobs int

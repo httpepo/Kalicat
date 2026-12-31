@@ -96,6 +96,7 @@ commands each job accepts: requeue, mark-applied or both.`,
 	}
 	cmd.Flags().IntVar(&days, "days", 30, "list the jobs first seen in this many days")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the list as JSON")
+	cmd.AddCommand(newJobsShowCmd(g))
 	return cmd
 }
 

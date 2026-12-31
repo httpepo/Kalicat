@@ -30,41 +30,114 @@ func HTMLToText(s string) string {
 	if !strings.ContainsAny(s, "<&") {
 		return CleanLines(s)
 	}
-	z := xhtml.NewTokenizer(strings.NewReader(s))
 	var b strings.Builder
+	walkHTML(s, func(text string) { b.WriteString(text) }, func(tag string, opens bool) {
+		switch {
+		case tag == "li" && opens:
+			b.WriteString("\n- ")
+		case blockTags[tag]:
+			b.WriteString("\n")
+		}
+	})
+	return dropBlankLines(CleanLines(b.String()))
+}
+
+func walkHTML(s string, onText func(text string), onTag func(tag string, opens bool)) {
+	z := xhtml.NewTokenizer(strings.NewReader(s))
 	skip := 0
 	for {
 		tt := z.Next()
 		switch tt {
 		case xhtml.ErrorToken:
-			return dropBlankLines(CleanLines(b.String()))
+			return
 		case xhtml.TextToken:
 			if skip == 0 {
-				b.WriteString(strings.ReplaceAll(string(z.Text()), "\n", " "))
+				onText(strings.ReplaceAll(string(z.Text()), "\n", " "))
 			}
 		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
 			name, _ := z.TagName()
-			tag := string(name)
-			switch {
-			case tag == "script" || tag == "style":
-				if tt == xhtml.StartTagToken {
-					skip++
-				}
-			case tag == "li":
-				b.WriteString("\n- ")
-			case blockTags[tag]:
-				b.WriteString("\n")
+			if tag := string(name); tag != "script" && tag != "style" {
+				onTag(tag, true)
+			} else if tt == xhtml.StartTagToken {
+				skip++
 			}
 		case xhtml.EndTagToken:
 			name, _ := z.TagName()
-			tag := string(name)
-			if (tag == "script" || tag == "style") && skip > 0 {
+			if tag := string(name); tag != "script" && tag != "style" {
+				onTag(tag, false)
+			} else if skip > 0 {
 				skip--
-			} else if blockTags[tag] {
-				b.WriteString("\n")
 			}
 		}
 	}
+}
+
+var (
+	invisible  = strings.NewReplacer("\u200b", "", "\ufeff", "", "\u00ad", "")
+	listMarker = regexp.MustCompile(`^[-*•·▪◦‣●–]\s+`)
+)
+
+func Paragraphs(markup, plain string) string {
+	if !strings.Contains(markup, "<") {
+		markup = html.UnescapeString(markup)
+	}
+	var b strings.Builder
+	marker := ""
+	walkHTML(markup, func(text string) {
+		if strings.TrimSpace(text) != "" {
+			b.WriteString(marker)
+			marker = ""
+		}
+		b.WriteString(text)
+	}, func(tag string, opens bool) {
+		switch {
+		case tag == "br":
+			b.WriteString("\n")
+		case tag == "td" || tag == "th":
+			b.WriteString(" ")
+		case blockTags[tag]:
+			b.WriteString("\n\n")
+		}
+		if tag == "li" {
+			marker = ""
+			if opens {
+				marker = "- "
+			}
+		}
+	})
+	if text := separate(b.String()); text != "" {
+		return text
+	}
+	plain = CleanLines(plain)
+	if !strings.Contains(plain, "\n\n") {
+		plain = strings.ReplaceAll(plain, "\n", "\n\n")
+	}
+	return separate(plain)
+}
+
+func separate(text string) string {
+	var b strings.Builder
+	afterItem, afterBlank := false, false
+	for line := range strings.SplitSeq(CleanLines(invisible.Replace(text)), "\n") {
+		if line == "" {
+			afterBlank = true
+			continue
+		}
+		item := listMarker.MatchString(line)
+		if item {
+			line = listMarker.ReplaceAllString(line, "- ")
+		}
+		switch {
+		case b.Len() == 0:
+		case item && afterItem, !item && !afterBlank:
+			b.WriteString("\n")
+		default:
+			b.WriteString("\n\n")
+		}
+		b.WriteString(line)
+		afterItem, afterBlank = item, false
+	}
+	return b.String()
 }
 
 // dropBlankLines removes empty lines: in HTML every block boundary already

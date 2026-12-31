@@ -67,4 +67,24 @@ struct EngineContractTests {
         sent["schema"] = 1
         #expect(try sent as NSDictionary == JSONSerialization.jsonObject(with: golden) as? NSDictionary)
     }
+    @Test func decodesTheDetailsOfAJob() throws {
+        let job = try JobDetails.decode(Golden.data("job"))
+
+        #expect(job.id == 1)
+        #expect(job.workplace == .remote)
+        #expect(job.locations == ["Remote", "Americas"])
+        #expect(job.salary == .init(
+            text: "US$ 130,000 - US$ 160,000 per year", currency: "USD", min: 130_000, max: 160_000, period: .year,
+        ))
+        #expect(job.description.components(separatedBy: "\n\n") == [
+            "You will own payments in our iOS app, from the cart to the receipt.",
+            "What we expect",
+            "- Solid Swift & SwiftUI\n- Some StoreKit, and XCTest\n- Three years with Kotlin",
+            "We work remotely across the Americas.",
+        ])
+        #expect(job.skills == .init(
+            matched: ["SwiftUI", "Swift", "Automated tests", "In-app purchases"], missing: ["Kotlin", "GraphQL"],
+        ))
+        #expect(job.summary == "Strong Swift and payments, no Kotlin.")
+    }
 }

@@ -141,6 +141,7 @@ says when one of them is missing.
 ./bin/job-engine status                  # quota, pipeline, queue, failed jobs, applications, sources, breakers
 ./bin/job-engine status --review         # jobs the auditor left for you (REVIEW_GEO, GAP_PARTIAL)
 ./bin/job-engine jobs                    # every job without an application and why (--days 30)
+./bin/job-engine jobs show 42            # what job 42 says, the skills you have for it and what is missing
 ./bin/job-engine applications            # the applications sent, each in its column of the board
 ./bin/job-engine applications move 3 interview   # or: note 3, add --company ... --title ..., remove 3
 ./bin/job-engine pause                   # hold the next applications; collect and match go on
