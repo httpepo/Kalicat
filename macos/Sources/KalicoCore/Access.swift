@@ -90,8 +90,8 @@ extension EngineSettings.Browser {
 }
 
 extension EngineSettings {
-    public var missingSecrets: String? {
-        switch (model.hasKey, mail.hasPassword || !mail.isConfigured) {
+    public func missingSecrets(modelAsksForKey: Bool) -> String? {
+        switch (model.hasKey || !modelAsksForKey, mail.hasPassword || !mail.isConfigured) {
         case (true, true): nil
         case (false, true): "Falta a chave do oMLX"
         case (true, false): "Falta a senha do e-mail"

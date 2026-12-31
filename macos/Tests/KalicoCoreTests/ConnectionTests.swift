@@ -247,11 +247,13 @@ struct AccessTests {
     }
 
     @Test func theKeychainSaysWhichSecretIsMissing() throws {
-        #expect(try settings().missingSecrets == nil)
-        #expect(try settings(hasKey: false).missingSecrets == "Falta a chave do oMLX")
-        #expect(try settings(hasPassword: false).missingSecrets == "Falta a senha do e-mail")
-        #expect(try settings(hasKey: false, hasPassword: false).missingSecrets == "Faltam a chave e a senha")
-        #expect(try settings(hasMailbox: false, hasPassword: false).missingSecrets == nil)
+        #expect(try settings().missingSecrets(modelAsksForKey: true) == nil)
+        #expect(try settings(hasKey: false).missingSecrets(modelAsksForKey: true) == "Falta a chave do oMLX")
+        #expect(try settings(hasKey: false).missingSecrets(modelAsksForKey: false) == nil)
+        #expect(try settings(hasPassword: false).missingSecrets(modelAsksForKey: true) == "Falta a senha do e-mail")
+        #expect(try settings(hasKey: false, hasPassword: false).missingSecrets(modelAsksForKey: true)
+            == "Faltam a chave e a senha")
+        #expect(try settings(hasMailbox: false, hasPassword: false).missingSecrets(modelAsksForKey: true) == nil)
     }
 
     @Test func aProgramIsWhatTheSetupCheckFound() throws {

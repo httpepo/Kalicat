@@ -5,6 +5,7 @@ import SwiftUI
 struct AccessPage: View {
     let model: KalicoModel
     @State private var background = BackgroundAccess.read(in: .homeDirectory)
+    @Environment(ModelConnection.self) private var server
 
     var body: some View {
         SettingsColumn(page: .access, lead: "O que o Kalicat usa neste Mac, e para quê.") {
@@ -26,6 +27,11 @@ struct AccessPage: View {
                 }
             }
         }
+        .task {
+            if server.list == nil {
+                await server.check()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             background = .read(in: .homeDirectory)
             if Program.all.contains(where: { $0.state(in: model.setup) == .missing }) {
@@ -38,9 +44,10 @@ struct AccessPage: View {
         AccessRow(
             symbol: "key", title: "Chaves do Mac", detail: "Guardam a senha do e-mail e a chave do oMLX.",
         ) {
-            if let missing = current.missingSecrets {
+            let asksForKey = server.list?.state == .unauthorized
+            if let missing = current.missingSecrets(modelAsksForKey: asksForKey) {
                 StateLabel(missing, current.mail.isConfigured && !current.mail.hasPassword ? .problem : .missing)
-                if !current.model.hasKey {
+                if asksForKey, !current.model.hasKey {
                     Button("Abrir Modelo de IA") { model.settingsPage = .model }
                 }
             } else {
