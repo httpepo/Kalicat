@@ -504,6 +504,19 @@ struct JobsModelTests {
         #expect(model.rows.map(\.id) == [1, 2])
     }
 
+    @Test func aChangeOfTheRulesIsReadToo() async throws {
+        let rules = KalicoHome(folder: folder.url).url(of: .profileRules)
+        try write("title_must_have_any: []", to: rules)
+        try list(vela, cedar)
+        await model.refresh()
+
+        try write("title_must_have_any: [iOS]", to: rules)
+        try list(vela)
+        await model.refreshIfChanged()
+
+        #expect(model.rows.map(\.id) == [1])
+    }
+
     @Test func aChangeThatLandsDuringAReadIsReadNext() async throws {
         try write("one", to: folder.url.appending(path: "data/jobs.db"))
         try list(vela)

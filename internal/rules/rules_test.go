@@ -517,6 +517,33 @@ func TestEvaluateIgnoringAge(t *testing.T) {
 	}
 }
 
+func TestAPlaceTakesOnlyItsLanguages(t *testing.T) {
+	e, now := engine(t, "")
+	e.Lang = &Lingua{}
+	texts := map[string]string{
+		"bg": "Търсим разработчик на мобилни приложения. Изисквания: опит със Swift и SwiftUI, умение за работа в екип.",
+		"el": "Αναζητούμε προγραμματιστή εφαρμογών για κινητά. Απαιτήσεις: εμπειρία σε Swift και SwiftUI, ομαδική εργασία.",
+		"en": "We are looking for a developer of mobile apps. Requirements: experience with Swift and SwiftUI, teamwork.",
+		"fi": "Etsimme kehittäjää mobiilisovellusten tekemiseen. Vaatimukset: kokemusta Swift- ja SwiftUI-kielistä, tiimityötaidot.",
+		"ja": "モバイルアプリの開発者を募集しています。SwiftとSwiftUIの経験が必要です。",
+		"nb": "Vi ser etter en utvikler av mobilapper. Krav: erfaring med Swift og SwiftUI, og du liker å jobbe hjemmefra i et lite team.",
+		"ru": "Мы ищем разработчика мобильных приложений. Требования: опыт работы со Swift и SwiftUI, умение работать в команде.",
+		"sr": "Tražimo programera mobilnih aplikacija. Uslovi: iskustvo u jezicima Swift i SwiftUI, rad na daljinu sa malim timom.",
+		"uk": "Ми шукаємо розробника мобільних застосунків. Вимоги: досвід роботи зі Swift та SwiftUI, вміння працювати в команді.",
+	}
+	for written, text := range texts {
+		for wanted := range texts {
+			e.Rules.WorkplaceRules.Remote.AllowedRegions = []config.RemoteRegion{{Region: "Europe", AllowedLanguages: []string{wanted}}}
+			p := posting("iOS Developer", "Remote - Europe", job.Remote, now.Add(-time.Hour))
+			p.Description = text
+			d := e.Evaluate(t.Context(), p, now)
+			if d.Accept != (written == wanted) || !d.Accept && !strings.Contains(d.Reason, "language") {
+				t.Errorf("a posting in %q where only %q is accepted: accept=%v reason=%q", written, wanted, d.Accept, d.Reason)
+			}
+		}
+	}
+}
+
 func TestLingua(t *testing.T) {
 	var l Lingua
 	if got := l.Detect("We are looking for a senior iOS engineer to join our mobile team and build great products."); got != "en" {

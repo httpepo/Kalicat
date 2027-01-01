@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -291,6 +292,112 @@ skills:
 		if got := offered[id.requeue]; !slices.Equal(got, want) {
 			t.Errorf("%s: actions %v, but the commands accept %v", st, got, want)
 		}
+	}
+}
+
+func TestJobsAndStatusFollowTheCurrentRules(t *testing.T) {
+	dir := t.TempDir()
+	setRules := func(titles string) {
+		t.Helper()
+		writeFile(t, filepath.Join(dir, "config", "profile_rules.yaml"), `freshness: {max_age_hours: 24}
+workplace_rules: {remote: {allowed_regions: [{region: "Europe", allowed_languages: ["en"]}]}}
+stack_rules: {must_have_any: ["iOS"], title_must_have_any: [`+titles+`]}
+`, 0o600)
+	}
+	store, err := db.Open(t.Context(), filepath.Join(dir, "data", "jobs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range declaredStatuses(t) {
+		for _, title := range []string{"iOS Engineer", "Media Buyer"} {
+			j := &job.Job{Posting: job.Posting{Source: "himalayas", ExternalID: string(st) + title, Company: "Acme", Title: title,
+				Location: "Remote - Europe", Workplace: job.Remote, PublishedAt: time.Now().AddDate(0, 0, -7),
+				Description: "You will work on the campaigns of our iOS apps."}, Language: "en", Status: st, Reason: "why it stopped",
+				AuditCategory: "GAP_PARCIAL"}
+			if err := store.InsertJob(t.Context(), j); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	store.Close()
+
+	setRules("")
+	before := listJobs(t, dir).Jobs
+	setRules(`"iOS"`)
+	after := listJobs(t, dir).Jobs
+	moved := 0
+	for i, was := range before {
+		want := was
+		if was.Title == "Media Buyer" && (was.Group == groupNeedsYou || was.Group == groupQueue) {
+			want.Status, want.Group, want.Reason = job.StatusSkippedRules, groupOut, "stack: the title mentions none of iOS"
+			want.Actions = []jobAction{actionMarkApplied}
+			moved++
+		}
+		if !reflect.DeepEqual(after[i], want) {
+			t.Errorf("a %s %s under rules that want iOS in the title = %+v, want %+v", was.Status, was.Title, after[i], want)
+		}
+	}
+	if moved == 0 {
+		t.Fatalf("no job waits in %+v", before)
+	}
+
+	out, err := run(t, dir, "status", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var status struct {
+		Counts        []statusCount
+		Queue, Review []statusJob
+	}
+	if err := json.Unmarshal([]byte(out), &status); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[job.Status][]int64{}
+	for _, j := range after {
+		listed[j.Status] = append(listed[j.Status], j.ID)
+	}
+	for _, j := range slices.Concat(status.Queue, status.Review) {
+		if !slices.Contains(listed[j.Status], j.ID) {
+			t.Errorf("status has #%d as %s, and jobs does not", j.ID, j.Status)
+		}
+	}
+	if got, want := len(status.Queue), len(listed[job.StatusQueued]); got != want || got == 0 {
+		t.Errorf("status has %d jobs in the queue, and jobs has %d", got, want)
+	}
+	if got, want := len(status.Review), len(listed[job.StatusReviewGeo])+len(listed[job.StatusGapPartial]); got != want || got == 0 {
+		t.Errorf("status has %d jobs to review, and jobs has %d", got, want)
+	}
+	for _, c := range status.Counts {
+		if !slices.Contains(leftOut, c.Status) && c.Count != len(listed[c.Status]) {
+			t.Errorf("status counts %d %s, and jobs lists %d", c.Count, c.Status, len(listed[c.Status]))
+		}
+	}
+
+	setRules("")
+	if again := listJobs(t, dir).Jobs; !reflect.DeepEqual(again, before) {
+		t.Errorf("the rules are back as they were, but jobs went from %+v to %+v", before, again)
+	}
+}
+
+func TestJobsReadTheLanguageThatWasNotKnown(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "config", "profile_rules.yaml"), `freshness: {max_age_hours: 24}
+workplace_rules: {remote: {allowed_regions: [{region: "Europe", allowed_languages: ["en"]}]}}
+stack_rules: {must_have_any: ["iOS"]}
+`, 0o600)
+	store, err := db.Open(t.Context(), filepath.Join(dir, "data", "jobs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.InsertJob(t.Context(), &job.Job{Posting: job.Posting{Source: "himalayas", ExternalID: "1", Company: "Acme",
+		Title: "iOS Developer", Location: "Remote - Ukraine", Workplace: job.Remote, PublishedAt: time.Now(),
+		Description: "Ми шукаємо розробника мобільних застосунків, який вміє працювати в команді."}, Status: job.StatusSkippedDomain}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	got := listJobs(t, dir).Jobs[0]
+	if got.Group != groupOut || got.Reason != `remote:Europe: language "uk" not in [en]` {
+		t.Errorf("a job in Ukrainian where only English is accepted is in %s: %q", got.Group, got.Reason)
 	}
 }
 
