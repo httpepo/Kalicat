@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- A search field in **Vagas**. It looks in the five groups at once, for words of the company, the title or the place, in any order and with or without accents. A country works in English and in Portuguese, so "Switzerland" and "suíça" find the same jobs, and so do "US" and "Estados Unidos". Command F goes to the field.
+- A search field in **Vagas**. It looks in the five groups at once, for words of the company, the title or the place, in any order and with or without accents. A country works in English and in Portuguese, so "Switzerland" and "suíça" find the same jobs, and so do "United States" and "Estados Unidos". Command F goes to the field.
 
 ### Fixed
 

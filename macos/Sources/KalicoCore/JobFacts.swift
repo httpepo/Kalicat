@@ -11,7 +11,7 @@ extension FoundJob {
 
     var placeText: String {
         let place = place(nil, in: PlaceNames.inPortuguese(locations).joined(separator: ", "))
-        return ([place, workplace(nil).rawValue] + locations).joined(separator: " ")
+        return ([place, workplace(nil).otherNames] + locations).joined(separator: " ")
     }
 
     private func place(_ details: JobDetails?, in names: String) -> String {
@@ -36,6 +36,17 @@ extension FoundJob {
     }
 }
 
+extension Workplace {
+    fileprivate var otherNames: String {
+        switch self {
+        case .unknown: ""
+        case .remote: "remota remote"
+        case .hybrid: "híbrida hybrid"
+        case .onsite: "onsite on-site"
+        }
+    }
+}
+
 enum PlaceNames {
     private static let names: [String: String] = {
         let (english, portuguese) = (Locale(identifier: "en_US"), Locale(identifier: "pt_BR"))
@@ -46,8 +57,10 @@ enum PlaceNames {
         }
         let short = [
             "united states": "EUA", "united states of america": "EUA", "usa": "EUA", "us": "EUA", "u.s.": "EUA",
-            "estados unidos": "EUA", "uk": "Reino Unido", "eu": "União Europeia", "latam": "América Latina",
-            "worldwide": "mundo todo", "anywhere": "mundo todo", "global": "mundo todo",
+            "estados unidos": "EUA", "uk": "Reino Unido", "england": "Reino Unido", "inglaterra": "Reino Unido",
+            "holanda": "Países Baixos", "czech republic": "Tchéquia", "república tcheca": "Tchéquia",
+            "turkey": "Turquia", "korea": "Coreia do Sul", "uae": "Emirados Árabes Unidos", "eu": "União Europeia",
+            "latam": "América Latina", "worldwide": "mundo todo", "anywhere": "mundo todo", "global": "mundo todo",
         ]
         return Dictionary(regions) { first, _ in first }.merging(short) { _, short in short }
     }()

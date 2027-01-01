@@ -139,15 +139,15 @@ struct JobSearchTests {
 
     @Test(arguments: [
         "farol", "FAROL", "Estúdio", "estudio", "ESTÚDIO", "gament", "pagamentos ios", "  zurich   engineer farol ",
-        "switzerland", "suica", "Suíça", "wroclaw",
+        "switzerland", "suica", "Suíça", "wroclaw", "farol, ios", "Estúdio Farol, iOS Engineer",
     ])
     func everyWordIsInTheCompanyTheTitleOrThePlace(_ search: String) throws {
         #expect(try found(search) == [1])
     }
 
     @Test(arguments: [
-        ("hibrido", 1), ("híbrido", 1), ("hybrid", 1), ("remoto", 2), ("remote", 2), ("Remoto (EUA)", 2),
-        ("presencial", 3), ("onsite", 3),
+        ("hibrido", 1), ("híbrida", 1), ("hybrid", 1), ("remoto", 2), ("remota", 2), ("remote", 2),
+        ("Remoto (EUA)", 2), ("presencial", 3), ("onsite", 3), ("on-site", 3),
     ])
     func theWorkplaceIsSearchedInPortugueseAndInEnglish(_ search: String, _ job: FoundJob.ID) throws {
         #expect(try found(search) == [job])
@@ -161,12 +161,20 @@ struct JobSearchTests {
     @Test(arguments: [
         ("US only", "eua"), ("Remote within the U.S.", "estados unidos"), ("Anywhere in the World", "mundo todo"),
         ("Netherlands - HQ", "países baixos"), ("EU/LatAm/US", "américa latina"), ("Bosnia and Herzegovina", "bósnia"),
-        ("Remoto, Brasil", "brazil"), ("São Paulo, Brazil", "brasil"),
+        ("Remoto, Brasil", "brazil"), ("São Paulo, Brazil", "brasil"), ("Amsterdam, Netherlands", "holanda"),
+        ("London, England", "reino unido"), ("Manchester, UK", "inglaterra"), ("Istanbul, Turkey", "turquia"),
+        ("Prague, Czech Republic", "república tcheca"), ("Dubai, UAE", "emirados"), ("Seoul, Korea", "coreia"),
     ])
-    func aCountryIsFoundInsideAPhrase(_ place: String, _ search: String) throws {
+    func aCountryIsFoundHoweverItIsWritten(_ place: String, _ search: String) throws {
         let report = try JobsReport.decode(jobsData([foundJob(1, "Vela Robotics", ["locations": [place]])]))
 
         #expect(report.results(of: search)?.flatMap(\.jobs).map(\.id) == [1])
+    }
+
+    @Test func thePlaceIsSearchedAsTheSiteWroteItToo() throws {
+        let job = foundJob(1, "Vela Robotics", ["workplace": "hybrid", "locations": ["Remote, Berlin"]])
+
+        #expect(try JobsReport.decode(jobsData([job])).results(of: "remote berlin")?.flatMap(\.jobs).map(\.id) == [1])
     }
 
     @Test func aPlaceIsFoundOnlyFromTheStartOfAWord() throws {
@@ -186,7 +194,7 @@ struct JobSearchTests {
         #expect(try found("lever") == [])
     }
 
-    @Test(arguments: ["", "   ", "\t\n"])
+    @Test(arguments: ["", "   ", "\t\n", " , "])
     func aSearchWithoutWordsIsNoSearch(_ search: String) throws {
         #expect(try found(search) == nil)
     }

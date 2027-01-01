@@ -152,7 +152,7 @@ public struct JobsReport: Decodable, Equatable, Sendable {
     }
 
     func results(of search: String) -> [Section]? {
-        let words = search.folded.split(whereSeparator: \.isWhitespace)
+        let words = search.folded.split { $0.isWhitespace || $0 == "," }
         guard !words.isEmpty else { return nil }
         let found = zip(jobs, searchTexts).filter { _, text in words.allSatisfy(text.has) }
         return Self.inSections(found.map(\.0))
