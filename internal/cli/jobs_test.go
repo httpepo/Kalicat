@@ -120,9 +120,11 @@ stack_rules:
 	add(job.StatusSkippedFormat, 17*time.Hour, 16*time.Hour, "Paper Crane", "iOS Engineer, Tools", "Remote", "teamtailor",
 		`required file upload "Portfolio": only the resume is uploaded automatically`, nil)
 	add(job.StatusSkippedRules, 19*time.Hour, 18*time.Hour, "Pebble Legal", "iOS Engineer", "Austin", "greenhouse",
-		"on-site in Austin: city not allowed", func(j *job.Job) { j.AuditCategory = "ALTA_ADERENCIA" })
-	add(job.StatusSkippedCaptcha, 20*time.Hour, 19*time.Hour, "Juniper Fit", "Senior iOS Engineer", "Remote", "lever",
-		"after submit: hCaptcha", nil)
+		"on-site in Austin: city not allowed", func(j *job.Job) {
+			j.Workplace, j.AuditCategory = job.OnSite, "ALTA_ADERENCIA"
+		})
+	add(job.StatusSkippedCaptcha, 20*time.Hour, 19*time.Hour, "Juniper Fit", "Senior iOS Engineer", "", "lever",
+		"after submit: hCaptcha", func(j *job.Job) { j.Locations = []string{"Zurich, Switzerland", "Lisbon", "Lisbon"} })
 	add(job.StatusFailed, 22*time.Hour, 21*time.Hour, "Marble Games", "iOS Engineer, Tools", "Remote", "ashby",
 		"unconfirmed after submit: no confirmation after submit", nil)
 	add(job.StatusSkippedCooldown, 0, 2*day, "Norte Pagamentos", "iOS Engineer, Checkout", "Remote, Brazil", "lever",

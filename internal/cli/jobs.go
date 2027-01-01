@@ -111,18 +111,20 @@ type jobsReport struct {
 }
 
 type unsentJob struct {
-	ID          int64       `json:"id"`
-	Status      job.Status  `json:"status"`
-	Group       jobGroup    `json:"group"`
-	Company     string      `json:"company"`
-	Title       string      `json:"title"`
-	Location    string      `json:"location"`
-	Source      string      `json:"source"`
-	Link        string      `json:"link"`
-	PostedAt    time.Time   `json:"posted_at"`
-	Reason      string      `json:"reason"`
-	AfterSubmit bool        `json:"after_submit"`
-	Actions     []jobAction `json:"actions"`
+	ID          int64         `json:"id"`
+	Status      job.Status    `json:"status"`
+	Group       jobGroup      `json:"group"`
+	Company     string        `json:"company"`
+	Title       string        `json:"title"`
+	Location    string        `json:"location"`
+	Workplace   job.Workplace `json:"workplace"`
+	Locations   []string      `json:"locations"`
+	Source      string        `json:"source"`
+	Link        string        `json:"link"`
+	PostedAt    time.Time     `json:"posted_at"`
+	Reason      string        `json:"reason"`
+	AfterSubmit bool          `json:"after_submit"`
+	Actions     []jobAction   `json:"actions"`
 }
 
 func buildJobs(ctx context.Context, a *app.App, days int) (*jobsReport, error) {
@@ -146,6 +148,7 @@ func buildJobs(ctx context.Context, a *app.App, days int) (*jobsReport, error) {
 		Jobs: mapped(jobs, func(j db.UnsentJob) unsentJob {
 			return unsentJob{ID: j.ID, Status: j.Status, Group: jobGroups[j.Status], Company: j.Company, Title: j.Title,
 				Location: j.Location, Source: j.Source, Link: firstNonEmpty(j.ApplyURL, j.URL, j.ApplyEmail),
+				Workplace: j.Workplace, Locations: distinctLocations(&job.Posting{Location: j.Location, Locations: j.Locations}),
 				PostedAt: in(j.PostedAt), Reason: j.Reason, AfterSubmit: applicator.Unconfirmed(j.Reason),
 				Actions: jobActions(&job.Job{Status: j.Status, AuditCategory: j.AuditCategory, Reason: j.Reason})}
 		})}, nil

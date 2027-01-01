@@ -86,13 +86,8 @@ With --json it prints one JSON object (schema 1) for the macOS app.`,
 }
 
 func describeJob(a *app.App, j *job.Job) *jobDetails {
-	d := &jobDetails{Schema: jobSchema, ID: j.ID, Workplace: j.Workplace, Locations: []string{},
+	d := &jobDetails{Schema: jobSchema, ID: j.ID, Workplace: j.Workplace, Locations: distinctLocations(&j.Posting),
 		Description: textutil.Paragraphs(j.DescriptionHTML, j.Description), Skills: jobSkills{Matched: []string{}, Missing: []string{}}}
-	for _, l := range j.AllLocations() {
-		if !slices.Contains(d.Locations, l) {
-			d.Locations = append(d.Locations, l)
-		}
-	}
 	if text, s, _ := job.PostedSalary(&j.Posting); text != "" {
 		d.Salary = &jobSalary{Text: text, Currency: s.Currency, Min: s.Min, Max: s.Max, Period: periodNames[s.Period]}
 	}
@@ -111,6 +106,16 @@ func describeJob(a *app.App, j *job.Job) *jobDetails {
 	}
 	d.Skills.Missing = append(d.Skills.Missing, matcher.Missing(j, ont, a.Config.CV, ignored)...)
 	return d
+}
+
+func distinctLocations(p *job.Posting) []string {
+	out := []string{}
+	for _, l := range p.AllLocations() {
+		if !slices.Contains(out, l) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 func writeJobText(out io.Writer, j *job.Job, d *jobDetails) {

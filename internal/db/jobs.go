@@ -329,6 +329,8 @@ type UnsentJob struct {
 	Status                           job.Status
 	Reason                           string
 	Company, Title, Location, Source string
+	Locations                        []string
+	Workplace                        job.Workplace
 	ApplyURL, URL, ApplyEmail        string
 	AuditCategory                    string
 	PostedAt                         time.Time
@@ -343,8 +345,9 @@ func (s *Store) UnsentJobs(ctx context.Context, since time.Time, statuses, atAny
 	for _, st := range atAnyAge {
 		args = append(args, string(st))
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, status, reason, company, title, location, source, apply_url, url, apply_email,
-		audit_category, `+effectivePublished+` AS posted_at FROM jobs WHERE status IN (`+placeholders(len(statuses))+`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, status, reason, company, title, location, locations_json, workplace,
+		source, apply_url, url, apply_email, audit_category, `+effectivePublished+` AS posted_at
+		FROM jobs WHERE status IN (`+placeholders(len(statuses))+`)
 		AND (first_seen_at >= ? OR status IN (`+placeholders(len(atAnyAge))+`)) ORDER BY posted_at DESC, id DESC`, args...)
 	if err != nil {
 		return nil, err
@@ -353,13 +356,14 @@ func (s *Store) UnsentJobs(ctx context.Context, since time.Time, statuses, atAny
 	var out []UnsentJob
 	for rows.Next() {
 		var j UnsentJob
-		var status string
+		var status, locations, workplace string
 		var posted int64
-		if err := rows.Scan(&j.ID, &status, &j.Reason, &j.Company, &j.Title, &j.Location, &j.Source, &j.ApplyURL, &j.URL,
-			&j.ApplyEmail, &j.AuditCategory, &posted); err != nil {
+		if err := rows.Scan(&j.ID, &status, &j.Reason, &j.Company, &j.Title, &j.Location, &locations, &workplace, &j.Source,
+			&j.ApplyURL, &j.URL, &j.ApplyEmail, &j.AuditCategory, &posted); err != nil {
 			return nil, err
 		}
-		j.Status, j.PostedAt = job.Status(status), time.Unix(posted, 0)
+		j.Status, j.Locations, j.Workplace = job.Status(status), decodeList(locations), job.Workplace(workplace)
+		j.PostedAt = time.Unix(posted, 0)
 		out = append(out, j)
 	}
 	return out, rows.Err()
