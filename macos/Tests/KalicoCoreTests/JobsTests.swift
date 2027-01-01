@@ -145,9 +145,27 @@ struct JobSearchTests {
         #expect(try found(search) == [1])
     }
 
-    @Test(arguments: [("hibrido", 1), ("híbrido", 1), ("remoto", 2), ("Remoto (EUA)", 2), ("presencial", 3)])
-    func theWorkplaceIsSearchedAsTheAppShowsIt(_ search: String, _ job: FoundJob.ID) throws {
+    @Test(arguments: [
+        ("hibrido", 1), ("híbrido", 1), ("hybrid", 1), ("remoto", 2), ("remote", 2), ("Remoto (EUA)", 2),
+        ("presencial", 3), ("onsite", 3),
+    ])
+    func theWorkplaceIsSearchedInPortugueseAndInEnglish(_ search: String, _ job: FoundJob.ID) throws {
         #expect(try found(search) == [job])
+    }
+
+    @Test(arguments: ["EUA", "Estados Unidos", "United States", "USA", "us"])
+    func aCountryIsFoundByEveryNameItHas(_ search: String) throws {
+        #expect(try found(search) == [2])
+    }
+
+    @Test func aPlaceIsFoundOnlyFromTheStartOfAWord() throws {
+        let report = try JobsReport.decode(jobsData([
+            foundJob(1, "Vela Robotics", ["title": "Designer", "locations": ["Palestinian Territories", "Romania"]]),
+        ]))
+
+        #expect(report.results(of: "ios") == [])
+        #expect(report.results(of: "oman") == [])
+        #expect(report.results(of: "territorios romenia")?.flatMap(\.jobs).map(\.id) == [1])
     }
 
     @Test func aJobWithoutOneOfTheWordsIsNotFound() throws {

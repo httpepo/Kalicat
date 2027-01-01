@@ -6,22 +6,21 @@ extension FoundJob {
     }
 
     public func place(_ details: JobDetails?, _ phrasing: Phrasing) -> String {
-        place(details, joined: phrasing.list)
+        place(details, in: phrasing.list(PlaceNames.inPortuguese(places(details))))
     }
 
-    var searchText: String {
-        let place = place(nil) { $0.joined(separator: ", ") }
-        return ([company, title, place] + locations).joined(separator: " ")
+    var everyNameOfThePlace: String {
+        let names = PlaceNames.inPortuguese(locations)
+        let place = place(nil, in: names.joined(separator: ", "))
+        return ([place, workplace(nil).rawValue] + PlaceNames.synonyms(of: names) + locations).joined(separator: " ")
     }
 
-    private func place(_ details: JobDetails?, joined: ([String]) -> String) -> String {
-        let names = PlaceNames.inPortuguese(places(details))
-        let list = joined(names)
-        return switch workplace(details) {
-        case .remote: names.isEmpty ? "Remoto" : "Remoto (\(list))"
-        case .hybrid: names.isEmpty ? "Híbrido" : "Híbrido em \(list)"
-        case .onsite: names.isEmpty ? "Presencial" : "Presencial em \(list)"
-        case .unknown: list
+    private func place(_ details: JobDetails?, in names: String) -> String {
+        switch workplace(details) {
+        case .remote: names.isEmpty ? "Remoto" : "Remoto (\(names))"
+        case .hybrid: names.isEmpty ? "Híbrido" : "Híbrido em \(names)"
+        case .onsite: names.isEmpty ? "Presencial" : "Presencial em \(names)"
+        case .unknown: names
         }
     }
 
@@ -48,11 +47,18 @@ enum PlaceNames {
         }
         let short = [
             "united states": "EUA", "united states of america": "EUA", "usa": "EUA", "us": "EUA", "u.s.": "EUA",
-            "uk": "Reino Unido", "eu": "União Europeia", "latam": "América Latina", "worldwide": "mundo todo",
-            "anywhere": "mundo todo", "global": "mundo todo",
+            "estados unidos": "EUA", "uk": "Reino Unido", "eu": "União Europeia", "latam": "América Latina",
+            "worldwide": "mundo todo", "anywhere": "mundo todo", "global": "mundo todo",
         ]
         return Dictionary(regions) { first, _ in first }.merging(short) { _, short in short }
     }()
+
+    private static let synonyms = Dictionary(grouping: names, by: \.value)
+        .mapValues { $0.map(\.key).joined(separator: " ") }
+
+    static func synonyms(of places: [String]) -> [String] {
+        places.flatMap { $0.components(separatedBy: ", ") }.compactMap { synonyms[$0] }
+    }
 
     static func inPortuguese(_ locations: [String]) -> [String] {
         var seen = Set<String>()

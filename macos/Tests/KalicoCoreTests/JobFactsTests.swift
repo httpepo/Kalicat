@@ -16,6 +16,7 @@ struct JobFactsTests {
         ("Remote (Germany)", "Remoto (Alemanha)"), ("US (Remote)", "Remoto (EUA)"),
         ("Remoto, Brasil", "Remoto (Brasil)"), ("Remote, LATAM", "Remoto (América Latina)"),
         ("Remote - Anywhere", "Remoto (mundo todo)"), ("FULLY REMOTE, Canada", "Remoto (Canadá)"),
+        ("Remoto, Estados Unidos", "Remoto (EUA)"),
         ("Berlin", "Berlin"), ("São Paulo, Brazil", "São Paulo, Brasil"), ("San Francisco, CA", "San Francisco, CA"),
         ("", ""),
     ])

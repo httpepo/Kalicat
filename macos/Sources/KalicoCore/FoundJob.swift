@@ -127,7 +127,7 @@ public struct JobsReport: Decodable, Equatable, Sendable {
     public let jobs: [FoundJob]
     private let sections: [JobGroup: [Section]]
     private let rows: [JobGroup: [FoundJob]]
-    private let searchTexts: [String]
+    private let searchTexts: [SearchText]
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -135,7 +135,7 @@ public struct JobsReport: Decodable, Equatable, Sendable {
         jobs = try values.decode([FoundJob].self, forKey: .jobs)
         sections = Dictionary(grouping: jobs, by: \.group).mapValues(Self.inSections)
         rows = sections.mapValues { $0.flatMap(\.jobs) }
-        searchTexts = jobs.map(\.searchText.folded)
+        searchTexts = jobs.map(SearchText.init)
     }
 
     private static func inSections(_ jobs: [FoundJob]) -> [Section] {
@@ -154,12 +154,28 @@ public struct JobsReport: Decodable, Equatable, Sendable {
     func results(of search: String) -> [Section]? {
         let words = search.folded.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return nil }
-        let found = zip(jobs, searchTexts).filter { _, text in words.allSatisfy { text.contains($0) } }
+        let found = zip(jobs, searchTexts).filter { _, text in words.allSatisfy(text.has) }
         return Self.inSections(found.map(\.0))
     }
 
     public static func decode(_ data: Data) throws(EngineError) -> JobsReport {
         try EngineJSON.decode(JobsReport.self, from: data)
+    }
+}
+
+private struct SearchText: Equatable {
+    let name: String
+    let place: String
+
+    init(_ job: FoundJob) {
+        name = "\(job.company) \(job.title)".folded
+        place = job.everyNameOfThePlace.folded
+    }
+
+    func has(_ word: Substring) -> Bool {
+        name.contains(word) || place.ranges(of: word).contains { range in
+            range.lowerBound == place.startIndex || !place[place.index(before: range.lowerBound)].isLetter
+        }
     }
 }
 
