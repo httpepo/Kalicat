@@ -141,6 +141,7 @@ private struct Shortcut: Identifiable {
         Shortcut("Mover um item do currículo", ["⌃", "⌘", "↑"], ["⌃", "⌘", "↓"]),
         Shortcut("Remover um item do currículo", ["⌃", "⌘", "⌫"]),
         Shortcut("Desfazer a remoção", ["⌘", "Z"]),
+        Shortcut("Buscar vagas", ["⌘", "F"]),
         Shortcut("Andar entre as vagas", ["↑", "↓"]),
         Shortcut("Escolher várias vagas", ["⇧", "↑"], ["⇧", "↓"]),
         Shortcut("Escolher todas as vagas", ["⌘", "A"]),
