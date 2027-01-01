@@ -61,6 +61,11 @@ static void serveMenu(void (^work)(void)) {
     isServingMenu = wasServing;
 }
 
+static void refresh(NSMenu *menu) {
+    if ([menu.delegate respondsToSelector:@selector(menuNeedsUpdate:)]) [menu.delegate menuNeedsUpdate:menu];
+    [menu update];
+}
+
 static void tellOutside(NSString *what) {
     FILE *log = fopen(getenv("KALICAT_VERIFY_OUTSIDE"), "a");
     if (log) {
@@ -452,7 +457,7 @@ static Answer *choose(NSMenu *menu, NSArray<NSString *> *path) {
     NSMenuItem *item;
     for (NSString *title in path) {
         serveMenu(^{
-            [menu update];
+            refresh(menu);
         });
         item = nil;
         for (NSMenuItem *candidate in menu.itemArray) {
@@ -538,6 +543,7 @@ static Answer *about(void) {
 
 static Answer *activate(void) {
     [mainWindow() becomeMainWindow];
+    [mainWindow() becomeKeyWindow];
     [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
     return done(nil);
 }
@@ -690,6 +696,9 @@ static void passForTheFrontApp(void) {
     replace(NSApplication.class, @selector(isActive), ^BOOL(id app) {
         return YES;
     });
+    replace(NSApplication.class, @selector(mainWindow), ^NSWindow *(id app) {
+        return mainWindow();
+    });
     static NSWindow *(*key)(id, SEL);
     key = (void *)replace(NSApplication.class, @selector(keyWindow), ^NSWindow *(id app) {
         return isServingMenu ? frontWindow() : key(app, @selector(keyWindow));
@@ -698,6 +707,7 @@ static void passForTheFrontApp(void) {
     shortcut = (void *)replace(NSMenu.class, @selector(performKeyEquivalent:), ^BOOL(id menu, NSEvent *event) {
         __block BOOL isTaken;
         serveMenu(^{
+            refresh(menu);
             isTaken = shortcut(menu, @selector(performKeyEquivalent:), event);
         });
         return isTaken;

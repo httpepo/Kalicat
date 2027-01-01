@@ -146,6 +146,9 @@ These took a wrong turn to find out, and the code does not say them:
 
 - A window away from the screens draws and takes keys only while `occlusionState`, `isKeyWindow` and `isActive` answer as if it were in front.
 - `keyWindow` answers only while a menu item is served. Without it Command A does nothing, and with it all the time Tab stops moving between fields.
+- SwiftUI takes what a screen offers to the menu bar from `mainWindow`, so that one answers all the time.
+- macOS refreshes a menu before it looks for a shortcut in it, but not for a simulated key. The driver asks for it, or a command that the screen turned on still looks off.
+- At its first event, macOS takes the keyboard from the window of an app that is not in front. `activate` gives it back, or the first click on a text does nothing.
 - Work enters the main thread through the run loop, not through the main queue, which is blocked while the app shows an alert from one of its tasks.
 - SwiftUI takes the chosen file of a panel from `_securityScopedURLs`, not from `URLs`.
 - The opening film takes the clicks for a third of a second after its text is gone.

@@ -48,7 +48,7 @@ Leave out how the code works. Name only what the person does, stable names, the 
 
 ## Features
 
-- [Vagas](./jobs.md) covers the groups, reading a job, the queue, evaluating again, applying by hand, and acting on several jobs.
+- [Vagas](./jobs.md) covers the groups, reading a job, searching, the queue, evaluating again, applying by hand, and acting on several jobs.
 - [Candidaturas](./board.md) covers the board: moving a card in three ways, writing, changing and erasing its note, and adding and removing an application.
 - [Currículo](./resume.md) covers editing in place, saving, taking changes back, problems, a file that changed outside, and quitting with changes.
 - [Status](./status.md) covers turning Kalicat on and off, the pause, what needs attention, and the states of error.
