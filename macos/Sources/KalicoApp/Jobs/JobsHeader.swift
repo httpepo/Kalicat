@@ -3,6 +3,7 @@ import SwiftUI
 
 struct JobGroupTabs: View {
     let jobs: JobsModel
+    let didOpen: () -> Void
     @State private var width: CGFloat?
 
     var body: some View {
@@ -12,7 +13,10 @@ struct JobGroupTabs: View {
                     ForEach(JobGroup.allCases, id: \.self) { group in
                         JobGroupTab(
                             group: group, count: jobs.report?[group].count, isSelected: group == jobs.openGroup,
-                        ) { jobs.group = group }
+                        ) {
+                            jobs.group = group
+                            didOpen()
+                        }
                     }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

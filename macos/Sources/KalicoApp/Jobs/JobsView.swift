@@ -15,7 +15,7 @@ struct JobsView: View {
         ScrollViewReader { scroller in
             VStack(spacing: 0) {
                 ScreenHeader(title: Screen.jobs.title) {
-                    JobGroupTabs(jobs: jobs)
+                    JobGroupTabs(jobs: jobs) { focus = .list }
                 } trailing: {
                     if jobs.position != nil {
                         JobSteps(jobs: jobs) { scroller.reveal(jobs) }
