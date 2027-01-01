@@ -110,8 +110,8 @@ extension ScrollViewProxy {
     fileprivate func reveal(_ jobs: JobsModel) {
         if jobs.position == 0, let top = jobs.sections.first {
             scrollTo(top.id)
-        } else if let cursor = jobs.selection.cursor {
-            scrollTo(cursor)
+        } else if let position = jobs.position {
+            scrollTo(jobs.rows[position].rowID)
         }
     }
 }

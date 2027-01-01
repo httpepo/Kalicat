@@ -20,7 +20,7 @@ struct JobsList: View {
                 ForEach(jobs.sections) { section in
                     SectionTitle(section: section)
                         .id(section.id)
-                    ForEach(section.jobs) { job in
+                    ForEach(section.jobs, id: \.rowID) { job in
                         JobRow(
                             job: job, jobs: jobs, phrasing: phrasing, isSelected: jobs.selection.ids.contains(job.id),
                             showsFocus: isFocused && showsCursor && jobs.selection.cursor == job.id,
@@ -87,6 +87,17 @@ struct JobsList: View {
         showsCursor = true
         reveal()
         return .handled
+    }
+}
+
+extension FoundJob {
+    struct RowID: Hashable {
+        let section: JobSection
+        let job: FoundJob.ID
+    }
+
+    var rowID: RowID {
+        RowID(section: section, job: id)
     }
 }
 
