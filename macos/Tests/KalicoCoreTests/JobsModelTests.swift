@@ -267,40 +267,37 @@ struct JobsModelTests {
         #expect(model.selection.ids == [3])
     }
 
-    @Test func theSelectionStaysOnAJobThatIsStillListed() async throws {
-        try await listMany()
-        model.select(4)
-
-        model.search = "a"
-        #expect(model.rows.map(\.id) == [1, 3, 4, 5])
-        #expect(model.selection.ids == [4])
-        #expect(model.position == 2)
-        model.search = ""
-        #expect(model.selection.ids == [4])
-        #expect(model.position == 3)
-    }
-
-    @Test func theSelectionGoesToTheFirstResultWhenItsJobIsNotListed() async throws {
-        try await listMany()
-        model.select(2)
-
-        model.search = "a"
-        #expect(model.selection.ids == [1])
-        #expect(model.position == 0)
-        model.search = "co"
-        #expect(model.selected.map(\.company) == ["Çoral"])
-    }
-
-    @Test func onlyTheJobsStillListedStaySelected() async throws {
+    @Test func typingOpensTheFirstResult() async throws {
         try await listMany()
         model.select(4)
         model.extendSelection(to: 2)
 
         model.search = "a"
+        #expect(model.rows.map(\.id) == [1, 3, 4, 5])
+        #expect(model.selection.ids == [1])
+        #expect(model.position == 0)
+
+        model.move(by: 2)
+        #expect(model.selection.ids == [4])
+        model.search = "co"
+        #expect(model.selected.map(\.company) == ["Çoral"])
+    }
+
+    @Test func aJobChosenInTheResultsStaysChosenInItsGroup() async throws {
+        try await listMany()
+        model.search = "a"
+        model.move(by: 1)
+        model.move(by: 1, extending: true)
         #expect(model.selection.ids == [3, 4])
-        #expect(model.position == 1)
-        model.move(by: -1, extending: true)
-        #expect(model.selection.ids == [1, 3, 4])
+
+        model.search = ""
+        #expect(model.selection.ids == [3, 4])
+        #expect(model.position == 3)
+    }
+
+    @Test func allTheResultsAreChosenAtOnce() async throws {
+        try await listMany()
+        model.search = "a"
 
         model.selectAll()
         #expect(model.selection.ids == [1, 3, 4, 5])

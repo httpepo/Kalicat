@@ -53,7 +53,7 @@ struct JobsView: View {
                                 JobSearchField(jobs: jobs, focus: $focus)
                             }
                             JobsList(jobs: jobs, phrasing: phrasing, focus: $focus) { scroller.reveal(jobs) }
-                                .onChange(of: jobs.search) { scroller.followSearch(of: jobs) }
+                                .onChange(of: jobs.search) { scroller.reveal(jobs) }
                         }
                         .frame(width: min(max(area.size.width * 0.42, 280), 436))
                         Rectangle()
@@ -111,15 +111,6 @@ struct JobsView: View {
 }
 
 extension ScrollViewProxy {
-    @MainActor
-    fileprivate func followSearch(of jobs: JobsModel) {
-        if jobs.isSearching, let top = jobs.sections.first {
-            scrollTo(top.id, anchor: .top)
-        } else {
-            reveal(jobs)
-        }
-    }
-
     @MainActor
     fileprivate func reveal(_ jobs: JobsModel) {
         if jobs.position == 0, let top = jobs.sections.first {

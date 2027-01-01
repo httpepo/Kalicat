@@ -45,7 +45,11 @@ public final class JobsModel {
             if search != oldValue {
                 results = report?.results(of: search)
                 let listed = rows.map(\.id)
-                selection.follow(listed, after: listed)
+                if isSearching {
+                    selection.select(listed.first)
+                } else {
+                    selection.follow(listed, after: listed)
+                }
             }
         }
     }
