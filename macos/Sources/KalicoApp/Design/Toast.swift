@@ -62,7 +62,10 @@ private struct ToastLayer: ViewModifier {
             .task(id: toaster.toast) {
                 guard let toast = toaster.toast else { return }
                 AccessibilityNotification.Announcement(toast.text).post()
-                guard (try? await Task.sleep(for: toast.undo == nil ? Self.stay : Self.stayWithUndo)) != nil else { return }
+                guard
+                    (try? await Task.sleep(for: toast.undo == nil ? Self.stay : Self.stayWithUndo)) != nil,
+                    toaster.toast == toast
+                else { return }
                 toaster.dismiss()
             }
     }

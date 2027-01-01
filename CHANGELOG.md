@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Kalicat tells 74 languages apart, and not only 10. A posting in Ukrainian, Russian, Greek, Bulgarian or Japanese passed a place that accepts only English, and one in Finnish was taken for German.
 - A posting of a few words, such as a title alone, is no longer taken for another language when it may be in one that you accept.
 - In **Vagas**, a job that moves to another section of the group on the screen gives its new reason in the list. Its row kept the old one until you opened another group.
+- A message at the bottom of the window, such as "Vela Robotics foi para a fila.", no longer goes away at once when it comes as the one before it is leaving.
 
 ## [1.0.0] - 2026-12-31
 
