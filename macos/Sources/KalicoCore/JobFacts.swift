@@ -20,11 +20,12 @@ extension FoundJob {
         if let workplace = details?.workplace, workplace != .unknown {
             return workplace
         }
+        guard workplace == .unknown else { return workplace }
         return places(details).contains { $0.contains(/(?i)\bremot[eoa]\b/) } ? .remote : .unknown
     }
 
     private func places(_ details: JobDetails?) -> [String] {
-        details.flatMap { $0.locations.isEmpty ? nil : $0.locations } ?? [location]
+        details.flatMap { $0.locations.isEmpty ? nil : $0.locations } ?? locations
     }
 }
 
@@ -50,7 +51,9 @@ enum PlaceNames {
     }
 
     private static func inPortuguese(_ location: String) -> String {
-        location.replacing(/(?i)\b(?:fully |100% )?remot[eoa]\b/, with: "")
+        let place = location.lowercased().contains("remot")
+            ? location.replacing(/(?i)\b(?:fully |100% )?remot[eoa]\b/, with: "") : location
+        return place
             .split { ",;()[]|".contains($0) }
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " -–—/:·•")) }
             .filter { !$0.isEmpty }

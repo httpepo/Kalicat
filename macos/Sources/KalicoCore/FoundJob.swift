@@ -84,7 +84,8 @@ public struct FoundJob: Decodable, Equatable, Identifiable, Sendable {
     public let group: JobGroup
     public let company: String
     public let title: String
-    public let location: String
+    public let workplace: Workplace
+    public let locations: [String]
     public let source: String
     public let link: String
     public let postedAt: Date

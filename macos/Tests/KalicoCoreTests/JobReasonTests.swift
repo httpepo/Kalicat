@@ -11,9 +11,9 @@ func jobDetails(_ changes: [String: Any] = [:], matched: [String] = [], missing:
 }
 
 struct JobReasonTests {
-    private func found(_ status: String, _ reason: String, location: String = "") throws -> FoundJob {
+    private func found(_ status: String, _ reason: String, locations: [String] = []) throws -> FoundJob {
         let job = foundJob(1, "Vela Robotics", [
-            "status": status, "reason": reason, "location": location,
+            "status": status, "reason": reason, "locations": locations,
             "after_submit": reason.hasPrefix("unconfirmed after submit: "),
         ])
         return try #require(JobsReport.decode(jobsData([job])).jobs.first)
@@ -169,7 +169,7 @@ struct JobReasonTests {
         let remote = "A vaga é remota, mas o texto não deixa claro se aceita quem mora no seu país."
 
         #expect(try sentence("REVIEW_GEO", reason, jobDetails(["workplace": "remote"])) == remote)
-        #expect(try found("REVIEW_GEO", reason, location: "Remote, US")
+        #expect(try found("REVIEW_GEO", reason, locations: ["Remote, US"])
             .explanation(nil, cooldownDays: 120, phrasing()) == remote)
         #expect(try sentence("REVIEW_GEO", reason, jobDetails(["workplace": "hybrid"]))
             == "A vaga é híbrida, e o texto não deixa claro se você pode trabalhar nesse lugar.")

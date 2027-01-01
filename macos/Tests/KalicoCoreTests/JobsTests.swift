@@ -5,7 +5,7 @@ import Testing
 func foundJob(_ id: Int64, _ company: String, _ changes: [String: Any] = [:]) -> [String: Any] {
     let job: [String: Any] = [
         "id": id, "status": "REVIEW_GEO", "group": "needs_you", "company": company, "title": "iOS Engineer",
-        "location": "Berlin", "source": "lever", "link": "https://jobs.example.com/\(id)",
+        "workplace": "", "locations": ["Berlin"], "source": "lever", "link": "https://jobs.example.com/\(id)",
         "posted_at": "2026-12-13T09:00:00-03:00", "reason": "geographic concern", "after_submit": false,
         "actions": ["requeue", "mark_applied"],
     ]
@@ -46,13 +46,16 @@ struct FoundJobTests {
         let report = try JobsReport.decode(Golden.data("jobs"))
         let vela = try #require(report.jobs.first { $0.company == "Vela Robotics" })
         let marble = try #require(report.jobs.first { $0.company == "Marble Games" })
+        let juniper = try #require(report.jobs.first { $0.company == "Juniper Fit" })
+        let pebble = try #require(report.jobs.first { $0.company == "Pebble Legal" })
 
         #expect(report.cooldownDays == 120)
         #expect(JobGroup.allCases.map { report[$0].count } == [10, 2, 2, 1, 3])
         #expect(JobGroup.allCases.flatMap { report[$0] }.count == report.jobs.count)
         #expect(vela.group == .needsYou)
         #expect(vela.status == .reviewGeo)
-        #expect(vela.location == "Berlin")
+        #expect(vela.workplace == .remote && pebble.workplace == .onsite)
+        #expect(juniper.locations == ["Zurich, Switzerland", "Lisbon"])
         #expect(vela.link == "https://jobs.example.com/velarobotics")
         #expect(try vela.postedAt == date("2026-12-13T11:00:00Z"))
         #expect(vela.reason == "the posting asks for work authorization in Germany")

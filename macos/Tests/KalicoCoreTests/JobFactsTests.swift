@@ -8,14 +8,14 @@ struct JobFactsTests {
     }
 
     private func place(_ location: String, _ details: JobDetails? = nil) throws -> String {
-        try found(["location": location]).place(details, phrasing())
+        try found(["locations": location.isEmpty ? [] : [location]]).place(details, phrasing())
     }
 
     @Test(arguments: [
         ("Remote", "Remoto"), ("Remote, US", "Remoto (EUA)"), ("Remote - Europe", "Remoto (Europa)"),
         ("Remote (Germany)", "Remoto (Alemanha)"), ("US (Remote)", "Remoto (EUA)"),
         ("Remoto, Brasil", "Remoto (Brasil)"), ("Remote, LATAM", "Remoto (América Latina)"),
-        ("Remote - Anywhere", "Remoto (mundo todo)"),
+        ("Remote - Anywhere", "Remoto (mundo todo)"), ("FULLY REMOTE, Canada", "Remoto (Canadá)"),
         ("Berlin", "Berlin"), ("São Paulo, Brazil", "São Paulo, Brasil"), ("San Francisco, CA", "San Francisco, CA"),
         ("", ""),
     ])
@@ -32,6 +32,15 @@ struct JobFactsTests {
         #expect(try place("", jobDetails(["workplace": "remote"])) == "Remoto")
         #expect(try place("", jobDetails(["workplace": "hybrid"])) == "Híbrido")
         #expect(try place("Remote", jobDetails(["locations": ["Remote", "Remote, Canada"]])) == "Remoto (Canadá)")
+    }
+
+    @Test func theListSaysItUntilTheDetailsAreRead() throws {
+        let job = try found(["workplace": "hybrid", "locations": ["Berlin", "Zurich, Switzerland"]])
+
+        #expect(try job.place(nil, phrasing()) == "Híbrido em Berlin e Zurich, Suíça")
+        #expect(try job.place(jobDetails(), phrasing()) == "Híbrido em Berlin e Zurich, Suíça")
+        #expect(try job.place(jobDetails(["workplace": "onsite", "locations": ["Lisbon"]]), phrasing())
+            == "Presencial em Lisbon")
     }
 
     @Test func aLongListOfPlacesIsCut() throws {
