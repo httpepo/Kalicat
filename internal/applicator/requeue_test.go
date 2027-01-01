@@ -114,7 +114,7 @@ func rejectedJob(t *testing.T, q *Requeuer, title, reason, audit string) *job.Jo
 
 type englishOnly struct{}
 
-func (englishOnly) Detect(string) string { return "en" }
+func (englishOnly) Detect(string) []string { return []string{"en"} }
 
 // A reopened job takes the language and region of the new evaluation: jobs
 // stored without a language never met geo_review.apply_languages
@@ -602,11 +602,11 @@ type cancelOnDetect struct {
 	cancel context.CancelFunc
 }
 
-func (c *cancelOnDetect) Detect(string) string {
+func (c *cancelOnDetect) Detect(string) []string {
 	if c.n--; c.n == 0 {
 		c.cancel()
 	}
-	return "en"
+	return []string{"en"}
 }
 
 // A batch cut short (SIGTERM during the rules check of its last job) does not

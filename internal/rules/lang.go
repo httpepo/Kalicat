@@ -7,10 +7,12 @@ import (
 	"github.com/pemistahl/lingua-go"
 )
 
+const leastChance = 1e-5
+
 // Lingua detects the language of job descriptions offline with lingua-go.
-// Besides English and Portuguese it knows the main European languages, so a
-// German or French posting is recognized as such instead of being forced into
-// en/pt. Models load lazily on first use.
+// Besides English and Portuguese it knows every other living language of the
+// library, so a German or Ukrainian posting is recognized as such instead of
+// being forced into en/pt. Models load lazily on first use.
 type Lingua struct {
 	once     sync.Once
 	detector lingua.LanguageDetector
@@ -18,21 +20,23 @@ type Lingua struct {
 
 func (l *Lingua) init() {
 	l.detector = lingua.NewLanguageDetectorBuilder().
-		FromLanguages(lingua.English, lingua.Portuguese, lingua.Spanish, lingua.German, lingua.French,
-			lingua.Italian, lingua.Dutch, lingua.Polish, lingua.Swedish, lingua.Danish).
+		FromAllSpokenLanguages().
 		WithLowAccuracyMode().
 		Build()
 }
 
-// Detect returns the ISO 639-1 code ("en", "pt", ...) or "" when unsure.
-func (l *Lingua) Detect(text string) string {
+// Detect returns the ISO 639-1 codes ("en", "pt", ...) of every language with
+// a chance, the likeliest first, or none for a text without words.
+func (l *Lingua) Detect(text string) []string {
 	if strings.TrimSpace(text) == "" {
-		return ""
+		return nil
 	}
 	l.once.Do(l.init)
-	lang, ok := l.detector.DetectLanguageOf(text)
-	if !ok {
-		return ""
+	var langs []string
+	for _, c := range l.detector.ComputeLanguageConfidenceValues(text) {
+		if c.Value() >= leastChance {
+			langs = append(langs, strings.ToLower(c.Language().IsoCode639_1().String()))
+		}
 	}
-	return strings.ToLower(lang.IsoCode639_1().String())
+	return langs
 }

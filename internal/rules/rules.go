@@ -19,9 +19,10 @@ type VisaLookup interface {
 	VisaApprovals(ctx context.Context, company string) (approvals int, found bool, err error)
 }
 
-// LanguageDetector returns the ISO 639-1 code of a text ("" when unsure).
+// LanguageDetector returns the ISO 639-1 codes of the languages a text may be
+// in, the likeliest first (none when it cannot tell).
 type LanguageDetector interface {
-	Detect(text string) string
+	Detect(text string) []string
 }
 
 // Engine evaluates profile_rules.yaml.
@@ -112,10 +113,14 @@ func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision
 		return d
 	}
 	text := p.Title + "\n" + p.Requirements + "\n" + p.Description
+	var langs []string
 	if e.Lang != nil {
-		d.Language = e.Lang.Detect(textutil.Truncate(text, 4000))
+		langs = e.Lang.Detect(textutil.Truncate(text, 4000))
 	}
-	region, why := e.workplace(ctx, p, d.Language, text)
+	if len(langs) == 1 {
+		d.Language = langs[0]
+	}
+	region, why := e.workplace(ctx, p, langs, text)
 	if why == "" {
 		why = e.salary(p, region)
 	}
@@ -202,7 +207,7 @@ func dateOf(t time.Time) time.Time {
 }
 
 // workplace returns the label of the accepting rule or a rejection reason.
-func (e *Engine) workplace(ctx context.Context, p *job.Posting, lang, text string) (string, string) {
+func (e *Engine) workplace(ctx context.Context, p *job.Posting, langs []string, text string) (string, string) {
 	locs := p.AllLocations()
 	info := geo.Parse(locs, p.Countries)
 	wp := p.Workplace
@@ -223,7 +228,7 @@ func (e *Engine) workplace(ctx context.Context, p *job.Posting, lang, text strin
 			// "Remote - Lisbon" style titles carry the geography too.
 			info = geo.Parse(append(locs, p.Title), p.Countries)
 		}
-		return e.remote(p, info, lang, text)
+		return e.remote(p, info, langs, text)
 	}
 	return e.onsite(ctx, p, info, text)
 }
@@ -334,7 +339,7 @@ func (e *Engine) visa(ctx context.Context, p *job.Posting, mode, text string) st
 	return fmt.Sprintf("visa: %s has no USCIS H-1B history and the description does not mention sponsorship", p.Company)
 }
 
-func (e *Engine) remote(p *job.Posting, info geo.Info, lang, text string) (string, string) {
+func (e *Engine) remote(p *job.Posting, info geo.Info, langs []string, text string) (string, string) {
 	rules := e.Rules.WorkplaceRules.Remote.AllowedRegions
 	padded := termText(p.Title + "\n" + text)
 	var reasons []string
@@ -348,7 +353,7 @@ func (e *Engine) remote(p *job.Posting, info geo.Info, lang, text string) (strin
 		if r.Disabled || !in {
 			continue
 		}
-		if why := checkRegion(r, p, lang, padded); why != "" {
+		if why := checkRegion(r, p, langs, padded); why != "" {
 			reasons = append(reasons, why)
 			continue
 		}
@@ -364,8 +369,8 @@ func (e *Engine) remote(p *job.Posting, info geo.Info, lang, text string) (strin
 		// Plain "Remote": accepted for the auditor to judge eligibility
 		// (it may answer REVISAO_MANUAL_GEO), if the language and the block
 		// terms of every remote rule allow it.
-		if lang != "" && lang != "en" && lang != "pt" {
-			return "", fmt.Sprintf("remote: unspecified region and language %q", lang)
+		if !anyAccepted(langs, []string{"en", "pt"}) {
+			return "", fmt.Sprintf("remote: unspecified region and language %q", langs[0])
 		}
 		for _, r := range rules {
 			if term, ok := blocked(padded, r.BlockTerms); ok {
@@ -377,18 +382,9 @@ func (e *Engine) remote(p *job.Posting, info geo.Info, lang, text string) (strin
 	return "", fmt.Sprintf("remote: %s is outside the allowed regions", describe(info))
 }
 
-func checkRegion(r config.RemoteRegion, p *job.Posting, lang, padded string) string {
-	if len(r.AllowedLanguages) > 0 && lang != "" {
-		ok := false
-		for _, l := range r.AllowedLanguages {
-			if strings.EqualFold(l, lang) {
-				ok = true
-				break
-			}
-		}
-		if !ok {
-			return fmt.Sprintf("%s: language %q not in %v", r.Label(), lang, r.AllowedLanguages)
-		}
+func checkRegion(r config.RemoteRegion, p *job.Posting, langs []string, padded string) string {
+	if len(r.AllowedLanguages) > 0 && !anyAccepted(langs, r.AllowedLanguages) {
+		return fmt.Sprintf("%s: language %q not in %v", r.Label(), langs[0], r.AllowedLanguages)
 	}
 	if term, ok := blocked(padded, r.BlockTerms); ok {
 		return fmt.Sprintf("%s: blocked term %q", r.Label(), term)
@@ -402,6 +398,10 @@ func checkRegion(r config.RemoteRegion, p *job.Posting, lang, padded string) str
 		return fmt.Sprintf("%s: %s is not in large_company_whitelist", r.Label(), p.Company)
 	}
 	return ""
+}
+
+func anyAccepted(langs, accepted []string) bool {
+	return len(langs) == 0 || slices.ContainsFunc(accepted, func(l string) bool { return slices.Contains(langs, strings.ToLower(l)) })
 }
 
 // termText normalizes text for block-term matching: "U.S. citizens" ->

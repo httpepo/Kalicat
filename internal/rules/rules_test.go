@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,12 @@ func (f fakeVisa) VisaApprovals(_ context.Context, company string) (int, bool, e
 
 type fixedLang string
 
-func (f fixedLang) Detect(string) string { return string(f) }
+func (f fixedLang) Detect(string) []string {
+	if f == "" {
+		return nil
+	}
+	return []string{string(f)}
+}
 
 func engine(t *testing.T, lang string) (*Engine, time.Time) {
 	t.Helper()
@@ -526,9 +532,7 @@ func TestAPlaceTakesOnlyItsLanguages(t *testing.T) {
 		"en": "We are looking for a developer of mobile apps. Requirements: experience with Swift and SwiftUI, teamwork.",
 		"fi": "Etsimme kehittäjää mobiilisovellusten tekemiseen. Vaatimukset: kokemusta Swift- ja SwiftUI-kielistä, tiimityötaidot.",
 		"ja": "モバイルアプリの開発者を募集しています。SwiftとSwiftUIの経験が必要です。",
-		"nb": "Vi ser etter en utvikler av mobilapper. Krav: erfaring med Swift og SwiftUI, og du liker å jobbe hjemmefra i et lite team.",
 		"ru": "Мы ищем разработчика мобильных приложений. Требования: опыт работы со Swift и SwiftUI, умение работать в команде.",
-		"sr": "Tražimo programera mobilnih aplikacija. Uslovi: iskustvo u jezicima Swift i SwiftUI, rad na daljinu sa malim timom.",
 		"uk": "Ми шукаємо розробника мобільних застосунків. Вимоги: досвід роботи зі Swift та SwiftUI, вміння працювати в команді.",
 	}
 	for written, text := range texts {
@@ -544,12 +548,44 @@ func TestAPlaceTakesOnlyItsLanguages(t *testing.T) {
 	}
 }
 
+func TestALanguageCloseToAnotherIsStillNotEnglish(t *testing.T) {
+	e, now := engine(t, "")
+	e.Lang = &Lingua{}
+	e.Rules.WorkplaceRules.Remote.AllowedRegions = []config.RemoteRegion{{Region: "Europe", AllowedLanguages: []string{"en"}}}
+	for language, text := range map[string]string{
+		"Norwegian": "Vi ser etter en utvikler av mobilapper. Krav: erfaring med Swift og SwiftUI, og du liker å jobbe hjemmefra i et lite team.",
+		"Serbian":   "Tražimo programera mobilnih aplikacija. Uslovi: iskustvo u jezicima Swift i SwiftUI, rad na daljinu sa malim timom.",
+	} {
+		p := posting("iOS Developer", "Remote - Europe", job.Remote, now.Add(-time.Hour))
+		p.Description = text
+		if d := e.Evaluate(t.Context(), p, now); d.Accept {
+			t.Errorf("a posting in %s passes where only English is accepted", language)
+		}
+	}
+}
+
+func TestAFewWordsMayBeInALanguageThatIsAccepted(t *testing.T) {
+	e, now := engine(t, "")
+	e.Lang = &Lingua{}
+	e.Rules.WorkplaceRules.Remote.AllowedRegions = []config.RemoteRegion{{Region: "Europe", AllowedLanguages: []string{"en"}}}
+	for _, title := range []string{"Swift Engineer", "iOS Developer", "Principal iOS Developer", "Software Engineer, iOS"} {
+		p := posting(title, "Remote - Europe", job.Remote, now.Add(-time.Hour))
+		p.Description = ""
+		if d := e.Evaluate(t.Context(), p, now); !d.Accept {
+			t.Errorf("a posting that says only %q is out: %s", title, d.Reason)
+		}
+	}
+}
+
 func TestLingua(t *testing.T) {
 	var l Lingua
-	if got := l.Detect("We are looking for a senior iOS engineer to join our mobile team and build great products."); got != "en" {
+	if got := l.Detect("We are looking for a senior iOS engineer to join our mobile team and build great products."); !slices.Equal(got, []string{"en"}) {
 		t.Errorf("english = %q", got)
 	}
-	if got := l.Detect("Estamos procurando uma pessoa desenvolvedora iOS para trabalhar com Swift no nosso time de produto."); got != "pt" {
+	if got := l.Detect("Estamos procurando uma pessoa desenvolvedora iOS para trabalhar com Swift no nosso time de produto."); !slices.Equal(got, []string{"pt"}) {
 		t.Errorf("portuguese = %q", got)
+	}
+	if got := l.Detect(" 2026 - 2027 "); len(got) != 0 {
+		t.Errorf("numbers alone = %q", got)
 	}
 }
