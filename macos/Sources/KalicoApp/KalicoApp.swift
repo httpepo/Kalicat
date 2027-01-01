@@ -33,6 +33,9 @@ struct KalicoApp: App {
                     .keyboardShortcut(",")
                     .disabled(model.isOnboarding)
             }
+            CommandGroup(after: .textEditing) {
+                SearchJobsCommand()
+            }
             CommandGroup(before: .toolbar) {
                 ForEach(Array(Screen.allCases.enumerated()), id: \.element) { index, screen in
                     Button(screen.title) { model.screen = screen }

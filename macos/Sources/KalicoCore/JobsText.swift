@@ -145,7 +145,7 @@ extension JobAction {
 }
 
 extension JobCommand {
-    private var isReevaluation: Bool {
+    public var isReevaluation: Bool {
         jobs.allSatisfy { $0.group == .unfit }
     }
 

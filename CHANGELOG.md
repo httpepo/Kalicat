@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A search field in **Vagas**. It looks in the five groups at once, for words of the company, the title or the place, in any order and with or without accents. A place works in the language of the posting and in Portuguese, so "Switzerland" and "suíça" find the same jobs. Command F goes to the field.
+
 ### Fixed
 
 - **Vagas** and **Status** follow your rules as they are now. A job found under older rules stayed in "Precisa de você" or in "Na fila" after you changed them. Now it shows in "Fora das regras", with the reason, until your rules accept it again. If Kalicat took it out of the queue in the meantime, "Mandar para a fila" puts it back.

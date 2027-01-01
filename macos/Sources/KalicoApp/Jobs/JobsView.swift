@@ -1,9 +1,15 @@
 import KalicoCore
 import SwiftUI
 
+enum JobsFocus {
+    case search
+    case list
+}
+
 struct JobsView: View {
     let jobs: JobsModel
     @Environment(Toaster.self) private var toaster
+    @FocusState private var focus: JobsFocus?
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -37,18 +43,17 @@ struct JobsView: View {
 
     @ViewBuilder
     private func content(_ scroller: ScrollViewProxy) -> some View {
-        if jobs.report != nil {
+        if let report = jobs.report {
             TimelineView(.everyMinute) { moment in
                 let phrasing = Phrasing(now: moment.date)
                 GeometryReader { area in
                     HStack(spacing: 0) {
-                        Group {
-                            if jobs.sections.isEmpty {
-                                Color.clear
-                            } else {
-                                JobsList(jobs: jobs, phrasing: phrasing) { scroller.reveal(jobs) }
-                                    .id(jobs.group)
+                        VStack(spacing: 0) {
+                            if !report.jobs.isEmpty {
+                                JobSearchField(jobs: jobs, focus: $focus)
                             }
+                            JobsList(jobs: jobs, phrasing: phrasing, focus: $focus) { scroller.reveal(jobs) }
+                                .onChange(of: jobs.search) { scroller.followSearch(of: jobs) }
                         }
                         .frame(width: min(max(area.size.width * 0.42, 280), 436))
                         Rectangle()
@@ -106,6 +111,15 @@ struct JobsView: View {
 }
 
 extension ScrollViewProxy {
+    @MainActor
+    fileprivate func followSearch(of jobs: JobsModel) {
+        if jobs.isSearching, let top = jobs.sections.first {
+            scrollTo(top.id, anchor: .top)
+        } else {
+            reveal(jobs)
+        }
+    }
+
     @MainActor
     fileprivate func reveal(_ jobs: JobsModel) {
         if jobs.position == 0, let top = jobs.sections.first {

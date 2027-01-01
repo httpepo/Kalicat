@@ -8,13 +8,41 @@ struct JobsList: View {
 
     let jobs: JobsModel
     let phrasing: Phrasing
+    @FocusState.Binding var focus: JobsFocus?
     let reveal: () -> Void
-    @FocusState private var isFocused: Bool
     @State private var showsCursor = false
     @State private var typed = ""
     @State private var typedAt = Date.distantPast
 
     var body: some View {
+        VStack(spacing: 0) {
+            if jobs.sections.isEmpty {
+                Color.clear
+            } else {
+                rows
+                    .id(jobs.openGroup)
+            }
+        }
+        .focusable()
+        .focused($focus, equals: .list)
+        .focusEffectDisabled()
+        .onAppear {
+            if focus != .search {
+                focus = .list
+            }
+        }
+        .onChange(of: jobs.openGroup) { showsCursor = false }
+        .onKeyPress(keys: [.upArrow, .downArrow], action: move)
+        .onKeyPress(.return) {
+            jobs.selected.openLinks()
+            return .handled
+        }
+        .onKeyPress(characters: .alphanumerics.union(.whitespaces), action: type)
+        .onExitCommand(perform: jobs.isSearching ? { jobs.search = "" } : nil)
+        .onCommand(#selector(NSResponder.selectAll(_:)), perform: jobs.selectAll)
+    }
+
+    private var rows: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(jobs.sections) { section in
@@ -23,7 +51,7 @@ struct JobsList: View {
                     ForEach(section.jobs, id: \.rowID) { job in
                         JobRow(
                             job: job, jobs: jobs, phrasing: phrasing, isSelected: jobs.selection.ids.contains(job.id),
-                            showsFocus: isFocused && showsCursor && jobs.selection.cursor == job.id,
+                            showsFocus: focus == .list && showsCursor && jobs.selection.cursor == job.id,
                             click: { click(job) },
                         )
                         .padding(.bottom, job.id == section.jobs.last?.id ? 10 : 1)
@@ -34,23 +62,12 @@ struct JobsList: View {
         }
         .contentMargins(.vertical, Self.ringRoom, for: .scrollContent)
         .scrollIndicators(.never)
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .onAppear { isFocused = true }
-        .onKeyPress(keys: [.upArrow, .downArrow], action: move)
-        .onKeyPress(.return) {
-            jobs.selected.openLinks()
-            return .handled
-        }
-        .onKeyPress(characters: .alphanumerics.union(.whitespaces), action: type)
-        .onCommand(#selector(NSResponder.selectAll(_:)), perform: jobs.selectAll)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Lista de vagas")
     }
 
     private func click(_ job: FoundJob) {
-        isFocused = true
+        focus = .list
         showsCursor = false
         guard let event = NSApplication.shared.currentEvent, event.type == .leftMouseUp else {
             return jobs.select(job.id)

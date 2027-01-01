@@ -22,10 +22,11 @@ struct JobStepButton: View {
             }
             .help(targets.count > [FoundJob].mostOpened ? "Escolha até \([FoundJob].mostOpened) vagas" : "")
         case let .act(action):
-            Button(action.title(in: jobs.group), systemImage: action.symbol(in: jobs.group)) {
+            let command = JobCommand(action: action, jobs: targets)
+            Button(command.title, systemImage: command.symbol) {
                 Task {
                     if await jobs.choose(action, for: targets) {
-                        toaster.show(Toast(text: JobCommand(action: action, jobs: targets).done))
+                        toaster.show(Toast(text: command.done))
                     }
                 }
             }
@@ -33,10 +34,10 @@ struct JobStepButton: View {
     }
 }
 
-extension JobAction {
-    fileprivate func symbol(in group: JobGroup) -> String {
-        switch self {
-        case .requeue: group == .unfit ? "arrow.clockwise" : "paperplane"
+extension JobCommand {
+    fileprivate var symbol: String {
+        switch action {
+        case .requeue: isReevaluation ? "arrow.clockwise" : "paperplane"
         case .markApplied: "checkmark.circle"
         }
     }

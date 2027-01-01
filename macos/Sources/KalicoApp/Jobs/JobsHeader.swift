@@ -10,9 +10,9 @@ struct JobGroupTabs: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 4) {
                     ForEach(JobGroup.allCases, id: \.self) { group in
-                        JobGroupTab(group: group, count: jobs.report?[group].count, isSelected: group == jobs.group) {
-                            jobs.group = group
-                        }
+                        JobGroupTab(
+                            group: group, count: jobs.report?[group].count, isSelected: group == jobs.openGroup,
+                        ) { jobs.group = group }
                     }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

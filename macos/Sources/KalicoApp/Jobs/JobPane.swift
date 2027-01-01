@@ -10,8 +10,12 @@ struct JobPane: View {
         let selected = jobs.selected
         Group {
             if selected.isEmpty {
-                EmptyState(mood: .working, title: jobs.group.emptyTitle, text: jobs.group.emptyText)
-                    .padding(.bottom, 14)
+                EmptyState(mood: .working, title: jobs.emptyTitle, text: jobs.emptyText) {
+                    if jobs.isSearching {
+                        Button("Limpar a busca") { jobs.search = "" }
+                    }
+                }
+                .padding(.bottom, 14)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {

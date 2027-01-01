@@ -96,7 +96,8 @@ is off.
 you, the queue, those that failed, those that your resume does not fit, and those outside your rules. Next to
 the list you read the posting, why it stopped, and what your resume has and lacks. You can open the posting,
 send the job to the queue, or say that you applied yourself. Queued and failed jobs, and those that wait for
-your decision, stay however old they are.
+your decision, stay however old they are. The field above the list searches the five groups by company, title
+and place, and Command F goes to it.
 
 **Candidaturas** is a board of the applications sent. A card starts in Enviado. It moves to Confirmado,
 Entrevista, Proposta or Encerrado when the company writes to the mailbox. You can also drag it and write a note
