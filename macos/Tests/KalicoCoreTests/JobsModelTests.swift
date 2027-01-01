@@ -315,6 +315,21 @@ struct JobsModelTests {
         #expect(model.selection.ids == [3])
     }
 
+    @Test func aResultStaysChosenWhenItsOwnTabOpens() async throws {
+        try list(vela, cedar.merging(queued) { _, new in new }, tern.merging(queued) { _, new in new })
+        await model.refresh()
+
+        model.search = "tern"
+        model.group = .queue
+        #expect(model.openGroup == .queue)
+        #expect(model.rows.map(\.id) == [2, 3])
+        #expect(model.selection.ids == [3])
+
+        model.group = .needsYou
+        model.group = .queue
+        #expect(model.selection.ids == [2])
+    }
+
     @Test func theTabThatWasOpenEndsTheSearchToo() async throws {
         try list(vela, cedar, tern.merging(queued) { _, new in new })
         await model.refresh()

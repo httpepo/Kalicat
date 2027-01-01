@@ -33,8 +33,9 @@ public final class JobsModel {
 
     public var group = JobGroup.needsYou {
         didSet {
+            let wasSearching = isSearching
             search = ""
-            if group != oldValue {
+            if group != oldValue, !wasSearching {
                 selection.select(rows.first?.id)
             }
         }
