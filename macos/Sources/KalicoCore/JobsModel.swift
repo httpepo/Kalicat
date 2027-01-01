@@ -33,19 +33,34 @@ public final class JobsModel {
 
     public var group = JobGroup.needsYou {
         didSet {
+            search = ""
             if group != oldValue {
                 selection.select(rows.first?.id)
             }
         }
     }
 
+    public var search = "" {
+        didSet {
+            if search != oldValue {
+                results = report?.results(of: search)
+                let listed = rows.map(\.id)
+                selection.follow(listed, after: listed)
+            }
+        }
+    }
+
     public private(set) var selection = JobSelection()
-    public private(set) var report: JobsReport?
+    public private(set) var report: JobsReport? {
+        didSet { results = report?.results(of: search) }
+    }
+
     public private(set) var reportError: EngineError?
     public private(set) var asking: JobCommand?
     public private(set) var running: JobCommand?
     public private(set) var failure: JobsFailure?
     public private(set) var pace: EngineSettings.Application?
+    private var results: [JobsReport.Section]?
     private var stamp: FileStamp?
     private var readings: [FoundJob.ID: Reading] = [:]
 
@@ -64,12 +79,20 @@ public final class JobsModel {
         self.pauseBeforeReading = pauseBeforeReading
     }
 
+    public var isSearching: Bool {
+        results != nil
+    }
+
+    public var openGroup: JobGroup? {
+        isSearching ? nil : group
+    }
+
     public var rows: [FoundJob] {
-        report?[group] ?? []
+        results?.flatMap(\.jobs) ?? report?[group] ?? []
     }
 
     public var sections: [JobsReport.Section] {
-        report?.sections(of: group) ?? []
+        results ?? report?.sections(of: group) ?? []
     }
 
     public var cooldownDays: Int {

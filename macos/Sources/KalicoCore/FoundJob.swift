@@ -127,16 +127,20 @@ public struct JobsReport: Decodable, Equatable, Sendable {
     public let jobs: [FoundJob]
     private let sections: [JobGroup: [Section]]
     private let rows: [JobGroup: [FoundJob]]
+    private let searchTexts: [String]
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         cooldownDays = try values.decode(Int.self, forKey: .cooldownDays)
         jobs = try values.decode([FoundJob].self, forKey: .jobs)
-        sections = Dictionary(grouping: jobs, by: \.group).mapValues { jobs in
-            let sections = Dictionary(grouping: jobs, by: \.section)
-            return JobSection.allCases.compactMap { id in sections[id].map { Section(id: id, jobs: $0) } }
-        }
+        sections = Dictionary(grouping: jobs, by: \.group).mapValues(Self.inSections)
         rows = sections.mapValues { $0.flatMap(\.jobs) }
+        searchTexts = jobs.map(\.searchText.folded)
+    }
+
+    private static func inSections(_ jobs: [FoundJob]) -> [Section] {
+        let sections = Dictionary(grouping: jobs, by: \.section)
+        return JobSection.allCases.compactMap { id in sections[id].map { Section(id: id, jobs: $0) } }
     }
 
     public func sections(of group: JobGroup) -> [Section] {
@@ -147,8 +151,21 @@ public struct JobsReport: Decodable, Equatable, Sendable {
         rows[group] ?? []
     }
 
+    func results(of search: String) -> [Section]? {
+        let words = search.folded.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return nil }
+        let found = zip(jobs, searchTexts).filter { _, text in words.allSatisfy { text.contains($0) } }
+        return Self.inSections(found.map(\.0))
+    }
+
     public static func decode(_ data: Data) throws(EngineError) -> JobsReport {
         try EngineJSON.decode(JobsReport.self, from: data)
+    }
+}
+
+extension String {
+    fileprivate var folded: String {
+        applyingTransform(StringTransform("Latin-ASCII; Lower"), reverse: false) ?? lowercased()
     }
 }
 

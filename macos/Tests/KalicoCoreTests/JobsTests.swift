@@ -117,6 +117,52 @@ struct FoundJobTests {
     }
 }
 
+struct JobSearchTests {
+    private let farol = foundJob(1, "Estúdio Farol", [
+        "title": "iOS Engineer, Pagamentos", "workplace": "hybrid", "locations": ["Zurich, Switzerland", "Wrocław"],
+    ])
+    private let vela = foundJob(2, "Vela Robotics", ["title": "Mobile Developer", "locations": ["Remote, US"]])
+    private let cedar = foundJob(3, "Cedar Bank", ["title": "Mobile Developer", "workplace": "onsite"])
+
+    private func found(_ search: String) throws -> [FoundJob.ID]? {
+        try JobsReport.decode(jobsData([farol, vela, cedar])).results(of: search)?.flatMap(\.jobs).map(\.id)
+    }
+
+    @Test func aSearchLooksInEveryGroupAndKeepsTheOrderOfTheSections() throws {
+        let results = try #require(JobsReport.decode(Golden.data("jobs")).results(of: "engineer"))
+
+        #expect(results.map(\.id) == JobSection.allCases)
+        #expect(results.first { $0.id == .needsYourHands }?.jobs.map(\.company) == [
+            "Tern Weather", "Basil Kitchens", "Drift Cinema", "Paper Crane", "Juniper Fit",
+        ])
+    }
+
+    @Test(arguments: [
+        "farol", "FAROL", "Estúdio", "estudio", "ESTÚDIO", "gament", "pagamentos ios", "  zurich   engineer farol ",
+        "switzerland", "suica", "Suíça", "wroclaw",
+    ])
+    func everyWordIsInTheCompanyTheTitleOrThePlace(_ search: String) throws {
+        #expect(try found(search) == [1])
+    }
+
+    @Test(arguments: [("hibrido", 1), ("híbrido", 1), ("remoto", 2), ("Remoto (EUA)", 2), ("presencial", 3)])
+    func theWorkplaceIsSearchedAsTheAppShowsIt(_ search: String, _ job: FoundJob.ID) throws {
+        #expect(try found(search) == [job])
+    }
+
+    @Test func aJobWithoutOneOfTheWordsIsNotFound() throws {
+        #expect(try found("mobile developer") == [2, 3])
+        #expect(try found("mobile developer cedar") == [3])
+        #expect(try found("mobile farol") == [])
+        #expect(try found("lever") == [])
+    }
+
+    @Test(arguments: ["", "   ", "\t\n"])
+    func aSearchWithoutWordsIsNoSearch(_ search: String) throws {
+        #expect(try found(search) == nil)
+    }
+}
+
 struct JobStepTests {
     private func jobs() throws -> [JobStatus: FoundJob] {
         let jobs = try JobsReport.decode(Golden.data("jobs")).jobs.filter { !$0.afterSubmit }
@@ -241,6 +287,14 @@ struct JobCommandTextTests {
         #expect(queue.progress == "Mandando Vela Robotics para a fila…")
         #expect(evaluate.title == "Avaliar de novo")
         #expect(evaluate.progress == "Mandando 2 vagas para avaliação…")
+    }
+
+    @Test func jobsOfSeveralGroupsGoToTheQueue() throws {
+        let mixed = try command(.requeue, [foundJob(1, "Atlas Grocery", unfit), foundJob(2, "Vela Robotics")])
+
+        #expect(mixed.title == "Mandar para a fila")
+        #expect(mixed.progress == "Mandando 2 vagas para a fila…")
+        #expect(mixed.done == "2 vagas foram para a fila.")
     }
 
     @Test func whatWasDoneAgreesInNumber() throws {

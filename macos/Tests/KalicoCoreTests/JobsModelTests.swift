@@ -234,6 +234,151 @@ struct JobsModelTests {
         #expect(model.selected.map(\.company) == ["Çoral"])
     }
 
+    @Test func typingShowsTheJobsOfEveryGroupUntilTheTextIsErased() async throws {
+        try list(vela, cedar.merging(queued) { _, new in new }, tern.merging(mayHaveArrived) { _, new in new })
+        await model.refresh()
+        model.group = .queue
+
+        model.search = "r"
+        #expect(model.isSearching)
+        #expect(model.openGroup == nil)
+        #expect(model.rows.map(\.id) == [1, 2, 3])
+        #expect(model.sections.map(\.id) == [.needsDecision, .willBeSent, .mayHaveArrived])
+        #expect(JobGroup.allCases.map { model.report?[$0].count } == [1, 1, 1, 0, 0])
+        model.search = "ro"
+        #expect(model.rows.map(\.id) == [1])
+        #expect(model.selection.ids == [1])
+
+        model.search = ""
+        #expect(!model.isSearching)
+        #expect(model.openGroup == .queue)
+        #expect(model.rows.map(\.id) == [2])
+        #expect(model.selection.ids == [2])
+    }
+
+    @Test func aSearchOfOnlySpacesLeavesTheGroupAsItIs() async throws {
+        try await listMany()
+        model.select(3)
+        model.search = "  "
+
+        #expect(!model.isSearching)
+        #expect(model.openGroup == .needsYou)
+        #expect(model.rows.count == 6)
+        #expect(model.selection.ids == [3])
+    }
+
+    @Test func theSelectionStaysOnAJobThatIsStillListed() async throws {
+        try await listMany()
+        model.select(4)
+
+        model.search = "a"
+        #expect(model.rows.map(\.id) == [1, 3, 4, 5])
+        #expect(model.selection.ids == [4])
+        #expect(model.position == 2)
+        model.search = ""
+        #expect(model.selection.ids == [4])
+        #expect(model.position == 3)
+    }
+
+    @Test func theSelectionGoesToTheFirstResultWhenItsJobIsNotListed() async throws {
+        try await listMany()
+        model.select(2)
+
+        model.search = "a"
+        #expect(model.selection.ids == [1])
+        #expect(model.position == 0)
+        model.search = "co"
+        #expect(model.selected.map(\.company) == ["Çoral"])
+    }
+
+    @Test func onlyTheJobsStillListedStaySelected() async throws {
+        try await listMany()
+        model.select(4)
+        model.extendSelection(to: 2)
+
+        model.search = "a"
+        #expect(model.selection.ids == [3, 4])
+        #expect(model.position == 1)
+        model.move(by: -1, extending: true)
+        #expect(model.selection.ids == [1, 3, 4])
+
+        model.selectAll()
+        #expect(model.selection.ids == [1, 3, 4, 5])
+    }
+
+    @Test func aTabEndsTheSearch() async throws {
+        try list(vela, cedar.merging(queued) { _, new in new }, tern.merging(mayHaveArrived) { _, new in new })
+        await model.refresh()
+        model.search = "cedar"
+
+        model.group = .failed
+        #expect(model.search.isEmpty)
+        #expect(model.openGroup == .failed)
+        #expect(model.rows.map(\.id) == [3])
+        #expect(model.selection.ids == [3])
+    }
+
+    @Test func theTabThatWasOpenEndsTheSearchToo() async throws {
+        try list(vela, cedar, tern.merging(queued) { _, new in new })
+        await model.refresh()
+
+        model.search = "tern"
+        model.group = .needsYou
+        #expect(model.search.isEmpty)
+        #expect(model.openGroup == .needsYou)
+        #expect(model.rows.map(\.id) == [1, 2])
+        #expect(model.selection.ids == [1])
+
+        model.search = "cedar"
+        model.group = .needsYou
+        #expect(model.selection.ids == [2])
+    }
+
+    @Test func aRefreshKeepsTheSearchAndTheJobsThatChangedGroup() async throws {
+        try list(vela, cedar, tern)
+        await model.refresh()
+        model.search = "bank"
+
+        try list(vela, cedar.merging(queued) { _, new in new }, foundJob(4, "Coral Bank"))
+        await model.refresh()
+
+        #expect(model.search == "bank")
+        #expect(model.sections.map(\.id) == [.needsDecision, .willBeSent])
+        #expect(model.rows.map(\.id) == [4, 2])
+        #expect(model.selection.ids == [2])
+
+        try list(vela, tern)
+        await model.refresh()
+        #expect(model.isSearching)
+        #expect(model.rows.isEmpty)
+        #expect(model.selection.ids.isEmpty)
+    }
+
+    @Test func aSearchThatFindsNothingSaysWhereItLooked() async throws {
+        try await listMany()
+        #expect(model.emptyTitle == JobGroup.needsYou.emptyTitle)
+        #expect(model.emptyText == JobGroup.needsYou.emptyText)
+
+        model.search = " Zebra "
+        #expect(model.isSearching)
+        #expect(model.sections.isEmpty && model.selected.isEmpty)
+        #expect(model.selection.ids.isEmpty && model.position == nil)
+        #expect(model.emptyTitle == "Nenhuma vaga com “Zebra”")
+        #expect(model.emptyText == "A busca olha a empresa, o cargo e o lugar das vagas dos últimos 30 dias.")
+
+        model.search = "ana"
+        #expect(model.selection.ids == [1])
+    }
+
+    @Test func aLongSearchIsCutWhenItFindsNothing() async throws {
+        try await listMany()
+        model.search = String(repeating: "x", count: 40)
+        #expect(model.emptyTitle == "Nenhuma vaga com “\(model.search)”")
+
+        model.search += "x"
+        #expect(model.emptyTitle == "Nenhuma vaga com “\(String(repeating: "x", count: 40))…”")
+    }
+
     @Test func theCountOfTheSidebarDoesNotDependOnTheGroupOnScreen() async throws {
         #expect(model.needsYouCount == 0)
 

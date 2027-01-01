@@ -30,6 +30,23 @@ extension JobGroup {
     }
 }
 
+extension JobsModel {
+    private static let longestQuote = 40
+
+    public var emptyTitle: String {
+        guard isSearching else { return group.emptyTitle }
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let quote = text.count > Self.longestQuote ? text.prefix(Self.longestQuote) + "…" : text
+        return "Nenhuma vaga com “\(quote)”"
+    }
+
+    public var emptyText: String {
+        isSearching
+            ? "A busca olha a empresa, o cargo e o lugar das vagas dos últimos \(JobsReport.days) dias."
+            : group.emptyText
+    }
+}
+
 extension JobSection {
     public var title: String {
         switch self {
@@ -129,7 +146,7 @@ extension JobAction {
 
 extension JobCommand {
     private var isReevaluation: Bool {
-        jobs.first?.group == .unfit
+        jobs.allSatisfy { $0.group == .unfit }
     }
 
     private var count: String {

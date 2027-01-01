@@ -6,8 +6,17 @@ extension FoundJob {
     }
 
     public func place(_ details: JobDetails?, _ phrasing: Phrasing) -> String {
+        place(details, joined: phrasing.list)
+    }
+
+    var searchText: String {
+        let place = place(nil) { $0.joined(separator: ", ") }
+        return ([company, title, place] + locations).joined(separator: " ")
+    }
+
+    private func place(_ details: JobDetails?, joined: ([String]) -> String) -> String {
         let names = PlaceNames.inPortuguese(places(details))
-        let list = phrasing.list(names)
+        let list = joined(names)
         return switch workplace(details) {
         case .remote: names.isEmpty ? "Remoto" : "Remoto (\(list))"
         case .hybrid: names.isEmpty ? "Híbrido" : "Híbrido em \(list)"
