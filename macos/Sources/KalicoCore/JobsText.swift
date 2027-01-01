@@ -42,7 +42,7 @@ extension JobsModel {
 
     public var emptyText: String {
         isSearching
-            ? "A busca olha a empresa, o cargo e o lugar das vagas dos últimos \(JobsReport.days) dias."
+            ? "A busca olha a empresa, o cargo e o lugar. As vagas já enviadas ficam em Candidaturas."
             : group.emptyText
     }
 }

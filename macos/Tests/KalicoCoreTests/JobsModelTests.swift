@@ -376,7 +376,8 @@ struct JobsModelTests {
         #expect(model.sections.isEmpty && model.selected.isEmpty)
         #expect(model.selection.ids.isEmpty && model.position == nil)
         #expect(model.emptyTitle == "Nenhuma vaga com “Zebra”")
-        #expect(model.emptyText == "A busca olha a empresa, o cargo e o lugar das vagas dos últimos 30 dias.")
+        #expect(model.emptyText
+            == "A busca olha a empresa, o cargo e o lugar. As vagas já enviadas ficam em Candidaturas.")
 
         model.search = "ana"
         #expect(model.selection.ids == [1])
