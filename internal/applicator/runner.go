@@ -120,7 +120,7 @@ func (r *Runner) Apply(ctx context.Context, j *job.Job) Outcome {
 		return out
 	}
 	if r.Rules != nil {
-		if d := r.Rules.EvaluateIgnoringAge(ctx, &j.Posting); !d.Accept {
+		if d := r.Rules.EvaluateIgnoringAge(ctx, j); !d.Accept {
 			return finish(job.StatusSkippedRules, d.Reason)
 		}
 	}

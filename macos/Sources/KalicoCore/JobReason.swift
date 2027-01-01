@@ -77,7 +77,7 @@ extension FoundJob {
         case .rejected:
             lack(details, phrasing) ?? "A avaliação concluiu que a vaga não combina com seu currículo."
         case .skippedRules:
-            brokenRule(details, phrasing) ?? lack(details, phrasing) ?? known([
+            brokenRule(details, phrasing) ?? known([
                 "company: ": "Você pediu para não enviar currículo para esta empresa.",
                 "freshness: ": "A vaga foi publicada há mais tempo do que suas regras aceitam.",
                 "stale: ": "A vaga foi publicada há mais tempo do que suas regras aceitam.",
@@ -187,6 +187,9 @@ extension FoundJob {
     }
 
     private func brokenRule(_ details: JobDetails?, _ phrasing: Phrasing) -> String? {
+        if reason.hasPrefix("negative gate: ") {
+            return lack(details, phrasing)
+        }
         if let match = reason.firstMatch(of: /onsite: (.+) is not an allowed city/) {
             let kind = workplace(details) == .hybrid ? "híbrida" : "presencial"
             guard match.1 != "unknown location" else { return "É \(kind) e não diz em que cidade." }

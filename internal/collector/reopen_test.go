@@ -87,7 +87,7 @@ func TestStoreKeepsTheTextTheRulesAccepted(t *testing.T) {
 	if got.AuditCategory != "" || got.AuditJSON != "" {
 		t.Errorf("the audit of the old text stayed: %q %q", got.AuditCategory, got.AuditJSON)
 	}
-	if d := col.Rules.EvaluateIgnoringAge(ctx, &got.Posting); !d.Accept {
+	if d := col.Rules.EvaluateIgnoringAge(ctx, got); !d.Accept {
 		t.Errorf("the rules refuse the stored text: %s", d.Reason)
 	}
 }

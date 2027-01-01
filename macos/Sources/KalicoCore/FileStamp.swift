@@ -29,7 +29,7 @@ extension KalicoHome {
         FileStamp(of: configFiles)
     }
 
-    var jobStamp: FileStamp {
+    public var jobStamp: FileStamp {
         FileStamp(of: databaseFiles + configFiles)
     }
 }

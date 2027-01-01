@@ -49,7 +49,7 @@ final class KalicoModel {
     private(set) var isCheckingSetup = false
     private(set) var running: Command?
     private(set) var failure: CommandFailure?
-    private(set) var databaseStamp: FileStamp?
+    private(set) var jobStamp: FileStamp?
 
     @ObservationIgnored let engine: EngineClient
     @ObservationIgnored private let statusRefresh = SerialRefresh()
@@ -132,7 +132,7 @@ final class KalicoModel {
                 Self.log.error("status: \(error.kind, privacy: .public)")
                 statusError = error
             }
-            databaseStamp = home.databaseStamp
+            jobStamp = home.jobStamp
         }
     }
 
@@ -196,7 +196,7 @@ final class KalicoModel {
     private func followDatabase() async {
         for await _ in home.databaseChanges() {
             await statusRefresh.waitUntilIdle()
-            if home.databaseStamp != databaseStamp {
+            if home.jobStamp != jobStamp {
                 await refreshStatus()
             }
         }

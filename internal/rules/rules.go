@@ -89,11 +89,11 @@ func (e *Engine) Evaluate(ctx context.Context, p *job.Posting, firstSeen time.Ti
 
 // EvaluateIgnoringAge applies every rule of Evaluate but freshness: a FAILED
 // job sent again after a fix keeps its chance however long the fix took.
-func (e *Engine) EvaluateIgnoringAge(ctx context.Context, p *job.Posting) Decision {
-	if why := e.stackCheck(p); why != "" {
+func (e *Engine) EvaluateIgnoringAge(ctx context.Context, j *job.Job) Decision {
+	if why := e.stackCheck(&j.Posting); why != "" {
 		return reject("%s", why)
 	}
-	return e.place(ctx, p, Decision{})
+	return e.place(ctx, &j.Posting, Decision{Language: j.Language})
 }
 
 // stackCheck returns why the stack and title rules turn a posting down ("" =
@@ -114,7 +114,9 @@ func (e *Engine) place(ctx context.Context, p *job.Posting, d Decision) Decision
 	}
 	text := p.Title + "\n" + p.Requirements + "\n" + p.Description
 	var langs []string
-	if e.Lang != nil {
+	if d.Language != "" {
+		langs = []string{d.Language}
+	} else if e.Lang != nil {
 		langs = e.Lang.Detect(textutil.Truncate(text, 4000))
 	}
 	if len(langs) == 1 {

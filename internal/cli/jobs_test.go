@@ -70,8 +70,11 @@ func jobsFixture(t *testing.T) *app.App {
 	writeFile(t, "config/profile_rules.yaml", `freshness:
   same_day_only: true
   timezone: "America/Sao_Paulo"
+workplace_rules:
+  remote:
+    allowed_regions: [{region: "Europe"}, {region: "LATAM"}]
 stack_rules:
-  must_have_any: ["Swift"]
+  must_have_any: ["iOS", "Mobile"]
 `, 0o600)
 	a, err := app.Open(t.Context(), "config", config.Needs{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -84,8 +87,8 @@ stack_rules:
 	add := func(st job.Status, posted, seen time.Duration, company, title, location, source, reason string, change func(*job.Job)) {
 		t.Helper()
 		j := &job.Job{Posting: job.Posting{Source: source, ExternalID: company, Company: company, Title: title, Location: location,
-			URL: "https://jobs.example.com/" + job.CompanyKey(company), PublishedAt: statusNow.Add(-posted),
-			Description: "never listed"}, FirstSeenAt: statusNow.Add(-seen), Status: st, Reason: reason}
+			Workplace: job.Remote, URL: "https://jobs.example.com/" + job.CompanyKey(company), PublishedAt: statusNow.Add(-posted),
+			Description: "never listed"}, Language: "en", FirstSeenAt: statusNow.Add(-seen), Status: st, Reason: reason}
 		if change != nil {
 			change(j)
 		}
@@ -345,10 +348,7 @@ stack_rules: {must_have_any: ["iOS"], title_must_have_any: [`+titles+`]}
 	if err != nil {
 		t.Fatal(err)
 	}
-	var status struct {
-		Counts        []statusCount
-		Queue, Review []statusJob
-	}
+	var status struct{ Queue, Review []statusJob }
 	if err := json.Unmarshal([]byte(out), &status); err != nil {
 		t.Fatal(err)
 	}
@@ -366,11 +366,6 @@ stack_rules: {must_have_any: ["iOS"], title_must_have_any: [`+titles+`]}
 	}
 	if got, want := len(status.Review), len(listed[job.StatusReviewGeo])+len(listed[job.StatusGapPartial]); got != want || got == 0 {
 		t.Errorf("status has %d jobs to review, and jobs has %d", got, want)
-	}
-	for _, c := range status.Counts {
-		if !slices.Contains(leftOut, c.Status) && c.Count != len(listed[c.Status]) {
-			t.Errorf("status counts %d %s, and jobs lists %d", c.Count, c.Status, len(listed[c.Status]))
-		}
 	}
 
 	setRules("")

@@ -8,6 +8,7 @@ Vagas lists the jobs that Kalicat found in the last 30 days and did not send a r
 - `jobs-read` shows the reason in plain words, the skills that match and that lack, and the text of the posting.
 - `jobs-queue` sends a job to the queue, and asks first when the resume may have arrived before.
 - `jobs-again` sends a job that did not fit the resume back to the evaluation.
+- `jobs-rules` moves a job that waits to `Fora das regras` while the rules refuse it, and back.
 - `jobs-applied` takes a job off the list as applied by hand, after a question, and puts it on the board.
 - `jobs-open` opens the posting in the browser.
 - `jobs-several` acts on several jobs at once.
@@ -40,6 +41,8 @@ Preconditions:
 - **Retry one that may have arrived.** Run `kalicat-verify click "Coral Bank, Senior"`, `kalicat-verify click "Mandar para a fila"`, `kalicat-verify wait "Enviar de novo para Coral Bank?"`, `kalicat-verify proof jobs-question`, `kalicat-verify click "Cancelar"`, `kalicat-verify wait "Enviar de novo" --gone` and `kalicat-verify engine jobs | grep "failed .*Coral Bank"`. The question tells the person to look at their mail first, and Cancel changes nothing.
 - **Evaluate again.** Run `kalicat-verify click "Não combinaram"`, `kalicat-verify click "Pico Frame, Senior"`, `kalicat-verify click "Avaliar de novo"`, `kalicat-verify wait "Pico Frame vai ser avaliada de novo."`, `kalicat-verify click "Na fila"` and `kalicat-verify wait "Esperam a avaliação, 2"`.
 - **See what the rules refused.** Run `kalicat-verify click "Fora das regras"`, `kalicat-verify wait "Já têm seu currículo, 1"` and `kalicat-verify tree "Fechadas, 1"`.
+- **Change the rules under a job.** Ask for a higher pay in dollars. Run `kalicat-verify key cmd+,`, `kalicat-verify click "Busca"`, `kalicat-verify click "Salário mínimo por mês em dólares"`, `kalicat-verify key cmd+a`, `kalicat-verify type "14000"`, `kalicat-verify key return`, `kalicat-verify key esc`, `kalicat-verify wait "Fora das regras\" = \"4"`, `kalicat-verify click "Kite Freight, iOS"`, `kalicat-verify wait "por mês. Seu mínimo é"` and `kalicat-verify engine jobs | grep "out .*Kite Freight"`. Kite Freight pays less, so it left the queue.
+- **Change them back.** Run `kalicat-verify key cmd+,`, `kalicat-verify click "Busca"`, `kalicat-verify click "Salário mínimo por mês em dólares"`, `kalicat-verify key cmd+a`, `kalicat-verify type "6000"`, `kalicat-verify key return`, `kalicat-verify key esc`, `kalicat-verify wait "Fora das regras\" = \"3"` and `kalicat-verify engine jobs | grep "queue .*Kite Freight"`. It is in the queue again.
 - **Proof.** Run `kalicat-verify click "Na fila"` and `kalicat-verify proof jobs-queue`. The picture has six jobs under `Vão ser enviadas` and two under `Esperam a avaliação`.
 
 ## Gotchas

@@ -30,8 +30,11 @@ func statusFixture(t *testing.T) *app.App {
   same_day_only: true
   ideal_max_age_hours: 4
   timezone: "America/Sao_Paulo"
+workplace_rules:
+  remote:
+    allowed_regions: [{region: "Worldwide"}]
 stack_rules:
-  must_have_any: ["Swift"]
+  must_have_any: ["iOS", "Mobile"]
 ignored_gaps: ["WebSockets"]
 `, 0o600)
 	writeFile(t, filepath.Join(dir, "config", "master_cv.yaml"), `personal:
@@ -59,8 +62,8 @@ skills:
 	}
 	add := func(st job.Status, company, title string, updated time.Duration, change func(*job.Job)) int64 {
 		t.Helper()
-		j := &job.Job{Posting: job.Posting{Source: "lever", ExternalID: company, Company: company, Title: title,
-			URL: "https://jobs.example.com/" + job.CompanyKey(company), PublishedAt: ago(30 * time.Hour)}, Status: st}
+		j := &job.Job{Posting: job.Posting{Source: "lever", ExternalID: company, Company: company, Title: title, Workplace: job.Remote,
+			URL: "https://jobs.example.com/" + job.CompanyKey(company), PublishedAt: ago(30 * time.Hour)}, Language: "en", Status: st}
 		if change != nil {
 			change(j)
 		}

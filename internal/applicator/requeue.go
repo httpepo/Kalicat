@@ -221,7 +221,7 @@ func (q *Requeuer) requeue(ctx context.Context, j *job.Job) Requeued {
 // the coverage and the auditor are the next match's.
 func (q *Requeuer) reopen(ctx context.Context, j *job.Job, prefix string) Requeued {
 	res := unchanged(j, "")
-	d := q.Rules.EvaluateIgnoringAge(ctx, &j.Posting)
+	d := q.Rules.EvaluateIgnoringAge(ctx, j)
 	if !d.Accept {
 		if res.Err = q.Store.SetStatusFrom(ctx, j.ID, job.StatusRejected, job.StatusSkippedRules, d.Reason); res.Err == nil {
 			res.Status, res.Detail = job.StatusSkippedRules, d.Reason
@@ -253,7 +253,7 @@ func (q *Requeuer) usableResume(ctx context.Context, j *job.Job) (path string, r
 // refusal returns why the current rules turn the job down, age apart: the
 // rules engine, then the negative gate of match ("" = accepted).
 func (q *Requeuer) refusal(ctx context.Context, j *job.Job) string {
-	if d := q.Rules.EvaluateIgnoringAge(ctx, &j.Posting); !d.Accept {
+	if d := q.Rules.EvaluateIgnoringAge(ctx, j); !d.Accept {
 		return d.Reason
 	}
 	why, _ := matcher.NegativeGate(q.Ontology, j, matcher.CandidateSkills(q.Ontology, q.CV), q.Rules.Rules.StackRules.NegativeGate)

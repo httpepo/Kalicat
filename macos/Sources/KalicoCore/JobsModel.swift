@@ -26,7 +26,7 @@ public final class JobsModel {
 
     private struct DetailsRequest: Equatable {
         let job: FoundJob.ID?
-        let database: FileStamp?
+        let files: FileStamp?
     }
 
     private nonisolated static let log = Logger(subsystem: "com.jobengine.kalico", category: "engine")
@@ -46,7 +46,7 @@ public final class JobsModel {
     public private(set) var running: JobCommand?
     public private(set) var failure: JobsFailure?
     public private(set) var pace: EngineSettings.Application?
-    private var databaseStamp: FileStamp?
+    private var stamp: FileStamp?
     private var readings: [FoundJob.ID: Reading] = [:]
 
     @ObservationIgnored private let engine: EngineClient
@@ -177,7 +177,7 @@ public final class JobsModel {
 
     public func refresh() async {
         await reportRefresh.run { [self] in
-            databaseStamp = home.databaseStamp
+            stamp = home.jobStamp
             do throws(EngineError) {
                 let fresh = try await engine.jobs()
                 if fresh != report {
@@ -195,13 +195,13 @@ public final class JobsModel {
 
     public func refreshIfChanged() async {
         await reportRefresh.waitUntilIdle()
-        if home.databaseStamp != databaseStamp {
+        if home.jobStamp != stamp {
             await refresh()
         }
     }
 
     public var detailsRequest: some Equatable {
-        DetailsRequest(job: selection.ids.count == 1 ? selection.ids.first : nil, database: databaseStamp)
+        DetailsRequest(job: selection.ids.count == 1 ? selection.ids.first : nil, files: stamp)
     }
 
     public func details(of job: FoundJob.ID) -> Result<JobDetails, EngineError>? {

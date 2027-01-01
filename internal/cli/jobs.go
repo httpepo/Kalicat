@@ -69,7 +69,8 @@ failed, unfit (your resume lacks what they ask for) and out (your rules, the
 company cooldown or a closed posting).
 
 It lists the jobs first seen in the last --days days, and those that status
-lists (queued, in review or FAILED) whatever their age.
+lists (queued, in review or FAILED) whatever their age. A job of needs_you or
+queue shows in out while the current profile_rules.yaml refuses it, age apart.
 
 With --json it prints one JSON object (schema 1) for the macOS app, with the
 commands each job accepts: requeue, mark-applied or both.`,
@@ -126,14 +127,20 @@ type unsentJob struct {
 
 func buildJobs(ctx context.Context, a *app.App, days int) (*jobsReport, error) {
 	loc := time.Local
-	if profile, err := config.LoadProfileRules(a.Config.Path(config.ProfileRulesFile)); err == nil {
-		loc = profile.Freshness.Location()
+	profile, profileErr := config.LoadProfileRules(a.Config.Path(config.ProfileRulesFile))
+	if profileErr == nil {
+		loc, a.Config.Rules = profile.Freshness.Location(), profile
 	}
 	in := func(t time.Time) time.Time { return t.In(loc).Truncate(time.Second) }
 	now := a.Store.Now()
 	jobs, err := a.Store.UnsentJobs(ctx, now.AddDate(0, 0, -days), slices.Sorted(maps.Keys(jobGroups)), listedAtAnyAge)
 	if err != nil {
 		return nil, err
+	}
+	if profileErr == nil {
+		if err := moveRefusedOut(ctx, a, jobs); err != nil {
+			return nil, err
+		}
 	}
 	return &jobsReport{Schema: jobsSchema, GeneratedAt: in(now), CooldownDays: a.Engine().Application.CooldownDays,
 		Jobs: mapped(jobs, func(j db.UnsentJob) unsentJob {
@@ -142,6 +149,26 @@ func buildJobs(ctx context.Context, a *app.App, days int) (*jobsReport, error) {
 				PostedAt: in(j.PostedAt), Reason: j.Reason, AfterSubmit: applicator.Unconfirmed(j.Reason),
 				Actions: jobActions(&job.Job{Status: j.Status, AuditCategory: j.AuditCategory, Reason: j.Reason})}
 		})}, nil
+}
+
+func moveRefusedOut(ctx context.Context, a *app.App, jobs []db.UnsentJob) error {
+	engine := a.Rules()
+	for i, listed := range jobs {
+		if group := jobGroups[listed.Status]; group != groupNeedsYou && group != groupQueue {
+			continue
+		}
+		j, err := a.Store.GetJob(ctx, listed.ID)
+		if err != nil {
+			return err
+		}
+		if j == nil {
+			continue
+		}
+		if d := engine.EvaluateIgnoringAge(ctx, j); !d.Accept {
+			jobs[i].Status, jobs[i].Reason, jobs[i].AuditCategory = job.StatusSkippedRules, d.Reason, ""
+		}
+	}
+	return nil
 }
 
 func jobActions(j *job.Job) []jobAction {

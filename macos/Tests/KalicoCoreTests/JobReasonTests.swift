@@ -204,6 +204,11 @@ struct JobReasonTests {
         #expect(try sentence("SKIPPED_RULES", reason).replacing("\u{A0}", with: " ") == expected)
     }
 
+    @Test func aBrokenRuleComesBeforeWhatTheResumeLacks() throws {
+        #expect(try sentence("SKIPPED_RULES", "remote: US is outside the allowed regions", jobDetails(missing: ["GraphQL"]))
+            == "É remota, mas só para lugares fora das suas regras.")
+    }
+
     @Test func aHybridJobOutsideTheRulesIsNotCalledOnSite() throws {
         let reason = "onsite: São Paulo, Brazil is not an allowed city"
 

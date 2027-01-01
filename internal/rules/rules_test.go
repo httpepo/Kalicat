@@ -370,7 +370,7 @@ func TestExcludedCompanies(t *testing.T) {
 	for _, c := range cases {
 		p := posting("iOS Engineer", "Remote - Europe", job.Remote, now.Add(-time.Hour))
 		p.Company, p.CompanySlug = c.company, c.slug
-		for name, d := range map[string]Decision{"Evaluate": e.Evaluate(ctx, p, now), "EvaluateIgnoringAge": e.EvaluateIgnoringAge(ctx, p)} {
+		for name, d := range map[string]Decision{"Evaluate": e.Evaluate(ctx, p, now), "EvaluateIgnoringAge": e.EvaluateIgnoringAge(ctx, &job.Job{Posting: *p})} {
 			if d.Accept == c.excluded || (c.excluded && !strings.Contains(d.Reason, "excluded_companies")) {
 				t.Errorf("%s %q (%s): %+v", name, c.company, c.slug, d)
 			}
@@ -516,9 +516,20 @@ func TestEvaluateIgnoringAge(t *testing.T) {
 			PublishedAt: lastMonth}, "", "stack"},
 	}
 	for _, c := range cases {
-		d := e.EvaluateIgnoringAge(ctx, c.p)
+		d := e.EvaluateIgnoringAge(ctx, &job.Job{Posting: *c.p})
 		if d.Accept != (c.reason == "") || d.Region != c.region || !strings.Contains(d.Reason, c.reason) {
 			t.Errorf("%s: got accept=%v region=%q reason=%q", c.name, d.Accept, d.Region, d.Reason)
+		}
+	}
+}
+
+func TestALanguageReadBeforeIsNotReadAgain(t *testing.T) {
+	e, now := engine(t, "en")
+	old := *posting("Senior iOS Engineer", "Remote - Europe", job.Remote, now.AddDate(0, -1, 0))
+	for lang, reason := range map[string]string{"en": "", "": "", "de": `language "de"`} {
+		d := e.EvaluateIgnoringAge(t.Context(), &job.Job{Posting: old, Language: lang})
+		if d.Accept != (reason == "") || !strings.Contains(d.Reason, reason) {
+			t.Errorf("a job stored in %q: accept=%v reason=%q", lang, d.Accept, d.Reason)
 		}
 	}
 }

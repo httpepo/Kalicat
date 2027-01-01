@@ -51,9 +51,10 @@ Keep these rules when you change the code. Where a rule names a test, that test 
    Some cases still escape this rule. They are in [Known gaps](#known-gaps).
 4. **The engine passes no check made for people.** It solves no CAPTCHA, creates no account, and passes no
    identity or SMS check. It skips the job and says why (`TestCaptchaShownAfterSubmitSkipsTheJob`).
-5. **Your rules are checked twice.** The engine checks them when it stores a job and again right before it sends
-   (`TestQueuedJobThatTheRulesNowTurnDownIsNeverSent`). The second time it leaves out the age, and the negative
-   gate, which belongs to the match.
+5. **Your rules are checked three times.** The engine checks them when it stores a job, each time it lists a job
+   that waits (`TestJobsAndStatusFollowTheCurrentRules`), and right before it sends
+   (`TestQueuedJobThatTheRulesNowTurnDownIsNeverSent`). Only the first time counts the age. The negative gate
+   belongs to the match.
 6. **Secrets stay in the Keychain or in the environment.** `engine.yaml` holds the command that reads a secret,
    never the secret. A command takes a secret on standard input, never as an argument
    (`TestSecretSetStoresTheKeyAndReadsIt`).
@@ -120,7 +121,9 @@ must-have terms is not stored. Any other is stored, and stays in `SKIPPED_RULES`
 - **It is recent.** It was published today in your time zone, or within `max_age_hours`. When a source gives
   only a day, that day must be recent too, and the age counts from the first time the engine saw the posting.
 - **The place fits.** On-site jobs need an allowed city or country. Remote jobs need an allowed region and
-  language. An entry can ask for proof that the company sponsors visas, from the USCIS table or from the text.
+  language. The engine reads the language from the text, offline. A posting fails only when its text has almost
+  no chance to be in an allowed language, so a few words pass. An entry can ask for proof that the company
+  sponsors visas, from the USCIS table or from the text.
   With `visa_check_mode: jd_refusal`, only a posting that refuses sponsorship fails. An entry can also block
   terms such as "US Citizen Only". For on-site jobs, a text that offers sponsorship lifts the block.
 - **The company is allowed.** `excluded_companies` matches whole words, so "Acme" also matches "Acme Payments"
@@ -135,6 +138,12 @@ term, and the auditor judges the place. A place with `disabled: true` accepts no
 still count for those postings.
 
 A posting that the rules refused is checked again, with the current rules, each time a source lists it.
+
+A job that waits for you, for the match or for the daemon is checked again each time `jobs` lists it. While the
+current rules refuse it, `jobs` shows it as `SKIPPED_RULES`, and `status` leaves it out of the queue and of the
+review. The database keeps the status where it stopped, so the job goes back to its place when the rules accept
+it again. A queued job that the daemon reaches in the meantime turns `SKIPPED_RULES` in the database too, and
+then only `requeue` brings it back.
 
 ### 3. Match (`internal/matcher`)
 

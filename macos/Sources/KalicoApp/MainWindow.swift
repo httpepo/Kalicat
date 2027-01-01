@@ -75,8 +75,8 @@ struct MainWindow: View {
         .onChange(of: model.screen) { board.finishNote() }
         .onChange(of: model.settingsPage) { board.finishNote() }
         .savesResumeBeforeClosing(resume, model: model)
-        .task(id: model.databaseStamp) {
-            if model.databaseStamp != nil {
+        .task(id: model.jobStamp) {
+            if model.jobStamp != nil {
                 await board.refresh()
                 await jobs.refreshIfChanged()
             }

@@ -49,6 +49,9 @@ applications and searches of the day, the skills the jobs asked for and the
 resume lacks, the recent activity, and the companies that answered with an
 interview or an offer in the last 7 days.
 
+The queue and the review leave out the jobs that the current profile_rules.yaml
+refuses, which jobs shows in out. The counters keep the status of each job.
+
 --review lists the jobs the auditor sent to manual review (REVIEW_GEO and
 GAP_PARTIAL) with their links, so you can apply to them by hand.
 --reset-breakers resumes adapters paused after 3 consecutive failures.`,
@@ -251,9 +254,13 @@ const (
 
 func buildStatus(ctx context.Context, a *app.App, limit int) (*statusReport, error) {
 	loc, fresh := time.Local, 4.0
+	isRefused := func(*job.Job) bool { return false }
 	profile, profileErr := config.LoadProfileRules(a.Config.Path(config.ProfileRulesFile))
 	if profileErr == nil {
 		loc, fresh = profile.Freshness.Location(), profile.Freshness.IdealMaxAgeHours
+		a.Config.Rules = profile
+		engine := a.Rules()
+		isRefused = func(j *job.Job) bool { return !engine.EvaluateIgnoringAge(ctx, j).Accept }
 	}
 	now := a.Store.Now().In(loc)
 	in := func(t time.Time) time.Time { return t.In(loc).Truncate(time.Second) }
@@ -308,12 +315,13 @@ func buildStatus(ctx context.Context, a *app.App, limit int) (*statusReport, err
 	if err != nil {
 		return nil, err
 	}
-	r.Review = mapped(review, summary)
+	r.Review = mapped(slices.DeleteFunc(review, isRefused), summary)
 
 	queued, err := a.Store.JobsByStatus(ctx, job.StatusQueued)
 	if err != nil {
 		return nil, err
 	}
+	queued = slices.DeleteFunc(queued, isRefused)
 	sort.SliceStable(queued, func(i, k int) bool {
 		fi := now.Sub(queued[i].EffectivePublishedAt()).Hours() <= fresh
 		fk := now.Sub(queued[k].EffectivePublishedAt()).Hours() <= fresh
