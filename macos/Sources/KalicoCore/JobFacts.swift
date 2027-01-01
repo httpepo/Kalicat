@@ -9,10 +9,9 @@ extension FoundJob {
         place(details, in: phrasing.list(PlaceNames.inPortuguese(places(details))))
     }
 
-    var everyNameOfThePlace: String {
-        let names = PlaceNames.inPortuguese(locations)
-        let place = place(nil, in: names.joined(separator: ", "))
-        return ([place, workplace(nil).rawValue] + PlaceNames.synonyms(of: names) + locations).joined(separator: " ")
+    var placeText: String {
+        let place = place(nil, in: PlaceNames.inPortuguese(locations).joined(separator: ", "))
+        return ([place, workplace(nil).rawValue] + locations).joined(separator: " ")
     }
 
     private func place(_ details: JobDetails?, in names: String) -> String {
@@ -53,11 +52,26 @@ enum PlaceNames {
         return Dictionary(regions) { first, _ in first }.merging(short) { _, short in short }
     }()
 
-    private static let synonyms = Dictionary(grouping: names, by: \.value)
-        .mapValues { $0.map(\.key).joined(separator: " ") }
+    private static let synonyms: [[Substring]: String] = {
+        let countries = Dictionary(grouping: names, by: \.value).map { shown, names in
+            ([shown] + names.map(\.key)).map(\.folded)
+        }
+        return Dictionary(countries.flatMap { names in
+            names.map { (words($0), names.joined(separator: " ")) }
+        }) { first, _ in first }
+    }()
 
-    static func synonyms(of places: [String]) -> [String] {
-        places.flatMap { $0.components(separatedBy: ", ") }.compactMap { synonyms[$0] }
+    private static let longestName = synonyms.keys.map(\.count).max() ?? 0
+
+    static func synonyms(in text: String) -> [String] {
+        let words = words(text)
+        return words.indices.flatMap { start in
+            words[start...].prefix(longestName).indices.compactMap { synonyms[Array(words[start ... $0])] }
+        }
+    }
+
+    private static func words(_ text: String) -> [Substring] {
+        text.filter { $0 != "." }.split { !$0.isLetter && !$0.isNumber }.filter { $0 != "and" }
     }
 
     static func inPortuguese(_ locations: [String]) -> [String] {

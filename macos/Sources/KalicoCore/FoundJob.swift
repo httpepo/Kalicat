@@ -169,7 +169,8 @@ private struct SearchText: Equatable {
 
     init(_ job: FoundJob) {
         name = "\(job.company) \(job.title)".folded
-        place = job.everyNameOfThePlace.folded
+        let text = job.placeText.folded
+        place = ([text] + PlaceNames.synonyms(in: text)).joined(separator: " ")
     }
 
     func has(_ word: Substring) -> Bool {
@@ -180,7 +181,7 @@ private struct SearchText: Equatable {
 }
 
 extension String {
-    fileprivate var folded: String {
+    var folded: String {
         applyingTransform(StringTransform("Latin-ASCII; Lower"), reverse: false) ?? lowercased()
     }
 }

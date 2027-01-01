@@ -158,6 +158,17 @@ struct JobSearchTests {
         #expect(try found(search) == [2])
     }
 
+    @Test(arguments: [
+        ("US only", "eua"), ("Remote within the U.S.", "estados unidos"), ("Anywhere in the World", "mundo todo"),
+        ("Netherlands - HQ", "países baixos"), ("EU/LatAm/US", "américa latina"), ("Bosnia and Herzegovina", "bósnia"),
+        ("Remoto, Brasil", "brazil"), ("São Paulo, Brazil", "brasil"),
+    ])
+    func aCountryIsFoundInsideAPhrase(_ place: String, _ search: String) throws {
+        let report = try JobsReport.decode(jobsData([foundJob(1, "Vela Robotics", ["locations": [place]])]))
+
+        #expect(report.results(of: search)?.flatMap(\.jobs).map(\.id) == [1])
+    }
+
     @Test func aPlaceIsFoundOnlyFromTheStartOfAWord() throws {
         let report = try JobsReport.decode(jobsData([
             foundJob(1, "Vela Robotics", ["title": "Designer", "locations": ["Palestinian Territories", "Romania"]]),
