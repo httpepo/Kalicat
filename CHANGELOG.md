@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-01
+
 ### Added
 
 - A search field in **Vagas**. It looks in the five groups at once, for words of the company, the title or the place, in any order and with or without accents. A country works in English and in Portuguese, so "Switzerland" and "suíça" find the same jobs, and so do "United States" and "Estados Unidos". Command F goes to the field.
@@ -230,5 +232,6 @@ The Mac app and new rules for jobs.
 
 - The collector refuses links to addresses that are not public, redirects included.
 
-[Unreleased]: https://github.com/httpepo/Kalicat/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/httpepo/Kalicat/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/httpepo/Kalicat/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/httpepo/Kalicat/releases/tag/v1.0.0
